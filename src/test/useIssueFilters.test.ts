@@ -35,7 +35,7 @@ describe("useIssueFilters", () => {
     const facets = extractFilterFacets(SAMPLE_ISSUES);
     expect(facets.assignees.map((a) => a.displayName)).toEqual(["Alice", "Bob"]);
     expect(facets.sprints.map((s) => s.name)).toEqual(["Sprint 1"]);
-    expect(facets.priorities.map((p) => p.name)).toEqual(["High", "Medium"]);
+    expect(facets.priorities.map((p) => p.name)).toEqual(["Medium", "High"]);
     expect(facets.labels).toEqual(["auth", "frontend", "urgent"]);
   });
 
@@ -63,5 +63,35 @@ describe("useIssueFilters", () => {
         (i) => i.key,
       ),
     ).toEqual(["PROJ-1"]);
+
+    expect(
+      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, statusId: "20" }).map(
+        (i) => i.key,
+      ),
+    ).toEqual(["PROJ-2"]);
+
+    const withDoneAndUnassigned: JiraIssue[] = [
+      ...SAMPLE_ISSUES,
+      {
+        id: "3",
+        key: "PROJ-3",
+        summary: "Archived task",
+        status: { id: "30", name: "Done", statusCategory: "Done" },
+        labels: [],
+        updated: "2026-12-12T00:00:00Z",
+      },
+    ];
+    expect(
+      filterIssues(withDoneAndUnassigned, {
+        ...DEFAULT_FILTERS,
+        statusId: "__not_done__",
+      }).map((i) => i.key),
+    ).toEqual(["PROJ-1", "PROJ-2"]);
+    expect(
+      filterIssues(withDoneAndUnassigned, {
+        ...DEFAULT_FILTERS,
+        assigneeId: "__unassigned__",
+      }).map((i) => i.key),
+    ).toEqual(["PROJ-3"]);
   });
 });

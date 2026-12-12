@@ -1,3 +1,42 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-50: #eff5ff;
+  --color-brand-100: #dbe8fe;
+  --color-brand-200: #bfd7fe;
+  --color-brand-300: #93bcfd;
+  --color-brand-400: #6097fa;
+  --color-brand-500: #2568db;
+  --color-brand-600: #1d55bc;
+  --color-brand-700: #184499;
+  --color-brand-800: #193a7d;
+  --color-brand-900: #1a3367;
+  --color-brand-950: #142142;
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  [role="option"],
+  [role="switch"],
+  a[href],
+  summary,
+  select {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    user-select: none;
+  }
+
+  header,
+  nav,
+  aside[data-testid="sidebar"] {
+    user-select: none;
+  }
+}

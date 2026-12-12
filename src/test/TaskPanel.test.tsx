@@ -1,0 +1,161 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { TaskPanel, type TabDraft } from "../components/TaskPanel";
+import { bootstrapQueryKey } from "../hooks/useBootstrap";
+import { useUpdateIssue } from "../hooks/useIssueMutations";
+import * as tauri from "../lib/tauri";
+import type { BootstrapData, JiraIssue } from "../types/jira";
+
+vi.mock("../lib/tauri", async () => {
+  const actual = await vi.importActual<typeof import("../lib/tauri")>(
+    "../lib/tauri",
+  );
+  return {
+    ...actual,
+    getIssueTransitions: vi.fn().mockResolvedValue([]),
+    getIssueDetails: vi.fn().mockResolvedValue({
+      comments: [
+        {
+          id: "c1",
+          author: { accountId: "u1", displayName: "Alice" },
+          body: "Initial comment",
+          created: "2026-12-12T10:00:00Z",
+        },
+      ],
+      changelog: [],
+      attachments: [],
+    }),
+    updateIssue: vi.fn(),
+  };
+});
+
+const ISSUES: JiraIssue[] = [
+  {
+    id: "1",
+    key: "PROJ-1",
+    summary: "First task",
+    status: { id: "10", name: "To Do", statusCategory: "To Do" },
+    labels: [],
+    updated: "",
+  },
+  {
+    id: "2",
+    key: "PROJ-2",
+    summary: "Second task",
+    status: { id: "10", name: "To Do", statusCategory: "To Do" },
+    labels: [],
+    updated: "",
+  },
+];
+
+describe("TaskPanel multi-tab drafts and optimistic updates", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("preserves unsaved comment drafts when switching between tabs", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    function Wrapper() {
+      const [activeKey, setActiveKey] = useState("PROJ-1");
+      const [drafts, setDrafts] = useState<Record<string, TabDraft>>({});
+      return (
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey={activeKey}
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={drafts}
+          onUpdateDraft={(key, patch) =>
+            setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))
+          }
+          onSelectTab={setActiveKey}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+        />
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Wrapper />
+      </QueryClientProvider>,
+    );
+
+    // Switch to Comments tab and type a draft on PROJ-1
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
+    const commentBox = await screen.findByLabelText("Add a comment");
+    fireEvent.change(commentBox, { target: { value: "Draft for PROJ-1" } });
+
+    // Switch to PROJ-2 tab, verify empty comment box, then switch back to PROJ-1
+    fireEvent.click(screen.getByRole("tab", { name: /PROJ-2/i }));
+    expect(screen.getByLabelText("Add a comment")).toHaveValue("");
+
+    fireEvent.click(screen.getByRole("tab", { name: /PROJ-1/i }));
+    expect(screen.getByLabelText("Add a comment")).toHaveValue(
+      "Draft for PROJ-1",
+    );
+  });
+
+  it("rolls back optimistic field update and shows toast on error", async () => {
+    vi.mocked(tauri.updateIssue).mockRejectedValueOnce({
+      kind: "JiraValidationError",
+      message: "Summary cannot be empty",
+    });
+
+    const queryClient = new QueryClient();
+    const initial: BootstrapData = {
+      statuses: [{ id: "10", name: "To Do", statusCategory: "To Do" }],
+      issues: ISSUES,
+      activeSprint: null,
+      currentUser: { accountId: "u1", displayName: "Alice" },
+    };
+    queryClient.setQueryData(bootstrapQueryKey("PROJ"), initial);
+
+    const onErrorToast = vi.fn();
+
+    function TestUpdate() {
+      const mutation = useUpdateIssue("PROJ", onErrorToast);
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            mutation.mutate({
+              issueKey: "PROJ-1",
+              fields: { summary: "Bad update" },
+            })
+          }
+        >
+          Update Summary
+        </button>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TestUpdate />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Update Summary" }));
+
+    await waitFor(() => {
+      expect(onErrorToast).toHaveBeenCalledWith("Summary cannot be empty");
+    });
+
+    const cached = queryClient.getQueryData<BootstrapData>(
+      bootstrapQueryKey("PROJ"),
+    );
+    expect(cached?.issues[0].summary).toBe("First task");
+  });
+});

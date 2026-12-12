@@ -2,7 +2,10 @@ use crate::config::{
     load_api_token, load_config, save_api_token, save_config_to_disk, AppConfig, DeploymentType,
 };
 use crate::error::AppError;
-use crate::jira_client::{self, BootstrapData, JiraTransition, TestConnectionResult};
+use crate::jira_client::{
+    self, BootstrapData, CreateIssuePayload, IssueDetails, JiraComment, JiraIssue, JiraTransition,
+    JiraUser, PartialIssueFields, TestConnectionResult,
+};
 use reqwest::Client;
 use tauri::State;
 
@@ -147,6 +150,145 @@ pub async fn fetch_avatar(
         &cfg.email,
         &api_token,
         &avatar_url,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn get_issue(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+) -> Result<JiraIssue, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::get_issue(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn get_issue_details(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+) -> Result<IssueDetails, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::get_issue_details(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn update_issue(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+    fields: PartialIssueFields,
+) -> Result<(), AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::update_issue(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        fields,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn add_comment(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+    body_adf: serde_json::Value,
+) -> Result<JiraComment, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::add_comment(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        body_adf,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn create_issue(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    payload: CreateIssuePayload,
+) -> Result<JiraIssue, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::create_issue(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        payload,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn search_assignable_users(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    query: String,
+    project_key: Option<String>,
+) -> Result<Vec<JiraUser>, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    let key = project_key.unwrap_or(cfg.active_project_key);
+    jira_client::search_assignable_users(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &key,
+        &query,
     )
     .await
 }

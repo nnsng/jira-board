@@ -3,7 +3,13 @@ import type { AppConfig, DeploymentType } from "../types/config";
 import type {
   AppError,
   BootstrapData,
+  CreateIssuePayload,
+  IssueDetails,
+  JiraComment,
+  JiraIssue,
   JiraTransition,
+  JiraUser,
+  PartialIssueFields,
   TestConnectionResult,
 } from "../types/jira";
 
@@ -79,4 +85,39 @@ export async function transitionIssue(
 
 export async function fetchAvatar(avatarUrl: string): Promise<string> {
   return invoke<string>("fetch_avatar", { avatarUrl });
+}
+
+export async function getIssue(issueKey: string): Promise<JiraIssue> {
+  return invoke<JiraIssue>("get_issue", { issueKey });
+}
+
+export async function getIssueDetails(issueKey: string): Promise<IssueDetails> {
+  return invoke<IssueDetails>("get_issue_details", { issueKey });
+}
+
+export async function updateIssue(
+  issueKey: string,
+  fields: PartialIssueFields,
+): Promise<void> {
+  return invoke<void>("update_issue", { issueKey, fields });
+}
+
+export async function addComment(
+  issueKey: string,
+  bodyAdf: unknown,
+): Promise<JiraComment> {
+  return invoke<JiraComment>("add_comment", { issueKey, bodyAdf });
+}
+
+export async function createIssue(
+  payload: CreateIssuePayload,
+): Promise<JiraIssue> {
+  return invoke<JiraIssue>("create_issue", { payload });
+}
+
+export async function searchAssignableUsers(
+  query: string,
+  projectKey?: string,
+): Promise<JiraUser[]> {
+  return invoke<JiraUser[]>("search_assignable_users", { query, projectKey });
 }

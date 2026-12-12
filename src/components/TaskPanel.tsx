@@ -5,60 +5,204 @@ import {
   Copy,
   Check,
   CornerDownRight,
-  Calendar,
+  MessageSquare,
+  History,
+  Send,
+  Plus,
+  Loader2,
+  Paperclip,
+  Download,
+  FileText,
+  Minus,
+  Inbox,
 } from "lucide-react";
-import { getIssueTransitions } from "../lib/tauri";
-import type { JiraIssue, JiraStatus, JiraTransition } from "../types/jira";
+import { useIssueDetails } from "../hooks/useIssueDetails";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
+import { adfToMarkdown, markdownToAdf } from "../lib/adf";
+import { fetchAvatar, getIssueTransitions } from "../lib/tauri";
+import type {
+  JiraAttachment,
+  JiraIssue,
+  JiraSprint,
+  JiraStatus,
+  JiraTransition,
+  JiraUser,
+  PartialIssueFields,
+} from "../types/jira";
+import { AssigneePicker } from "./AssigneePicker";
+import { IssueTypeIcon } from "./IssueTypeBadge";
+import { RichTextView } from "./RichTextView";
+import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
+import { PriorityBadge } from "./PriorityBadge";
+import { Select } from "./ui/Select";
+
+export interface TabDraft {
+  description?: string;
+  comment?: string;
+}
 
 interface TaskPanelProps {
+  projectKey: string;
   jiraDomain: string;
   openIssues: JiraIssue[];
   activeKey: string;
+  availablePriorities: { id: string; name: string }[];
+  availableSprints: JiraSprint[];
+  draftsByKey: Record<string, TabDraft>;
+  onUpdateDraft: (issueKey: string, patch: Partial<TabDraft>) => void;
   onSelectTab: (issueKey: string) => void;
   onCloseTab: (issueKey: string) => void;
   onClosePanel: () => void;
   onOpenParent: (parentKey: string) => void;
   onTransitionStatus: (issueKey: string, targetStatus: JiraStatus) => void;
+  onUpdateIssue: (
+    issueKey: string,
+    fields: PartialIssueFields,
+    optimisticPatch?: Partial<JiraIssue>,
+  ) => void;
+  onAddComment: (issueKey: string, bodyAdf: unknown) => Promise<void>;
 }
 
-function extractDescriptionText(desc: unknown): string {
-  if (!desc) return "";
-  if (typeof desc === "string") return desc;
-  if (typeof desc === "object" && desc !== null) {
-    // Extract plain text recursively from Jira Cloud ADF JSON
-    const node = desc as { text?: string; content?: unknown[] };
-    const parts: string[] = [];
-    if (typeof node.text === "string") parts.push(node.text);
-    if (Array.isArray(node.content)) {
-      for (const child of node.content) {
-        const text = extractDescriptionText(child);
-        if (text) parts.push(text);
-      }
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function AttachmentCard({
+  attachment,
+  onPreviewImage,
+}: {
+  attachment: JiraAttachment;
+  onPreviewImage: (att: JiraAttachment) => void;
+}) {
+  const isImage = attachment.mimeType.startsWith("image/");
+  const thumbDataUrl = useJiraAvatar(
+    isImage ? (attachment.thumbnail ?? attachment.content) : undefined,
+  );
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      const dataUrl = await fetchAvatar(attachment.content);
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = attachment.filename;
+      a.click();
+    } finally {
+      setDownloading(false);
     }
-    return parts.join("\n").trim();
   }
-  return "";
+
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-2 text-xs">
+      {isImage && thumbDataUrl ? (
+        <button
+          type="button"
+          onClick={() => onPreviewImage(attachment)}
+          className="h-10 w-10 shrink-0 rounded overflow-hidden border border-slate-200 dark:border-slate-700 hover:opacity-90"
+        >
+          <img
+            src={thumbDataUrl}
+            alt={attachment.filename}
+            className="h-full w-full object-cover"
+          />
+        </button>
+      ) : (
+        <div className="h-10 w-10 shrink-0 rounded bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+          <Paperclip className="h-4 w-4" />
+        </div>
+      )}
+
+      <div className="flex-1 min-w-0">
+        <button
+          type="button"
+          onClick={() =>
+            isImage ? onPreviewImage(attachment) : void handleDownload()
+          }
+          className="font-medium truncate block text-left w-full hover:underline"
+        >
+          {attachment.filename}
+        </button>
+        <div className="text-[11px] text-slate-400">
+          {formatBytes(attachment.size)}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        disabled={downloading}
+        onClick={() => void handleDownload()}
+        title="Download attachment"
+        aria-label={`Download ${attachment.filename}`}
+        className="rounded p-1.5 text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-50"
+      >
+        {downloading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Download className="h-3.5 w-3.5" />
+        )}
+      </button>
+    </div>
+  );
 }
 
 export function TaskPanel({
+  projectKey,
   jiraDomain,
   openIssues,
   activeKey,
+  availablePriorities,
+  availableSprints,
+  draftsByKey,
+  onUpdateDraft,
   onSelectTab,
   onCloseTab,
   onClosePanel,
   onOpenParent,
   onTransitionStatus,
+  onUpdateIssue,
+  onAddComment,
 }: TaskPanelProps) {
   const activeIssue =
     openIssues.find((i) => i.key === activeKey) ?? openIssues[0];
+
+  const [panelTab, setPanelTab] = useState<
+    "details" | "attachments" | "comments" | "history"
+  >("details");
+  const [previewAttachment, setPreviewAttachment] =
+    useState<JiraAttachment | null>(null);
+  const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [transitions, setTransitions] = useState<JiraTransition[]>([]);
-  const avatarDataUrl = useJiraAvatar(activeIssue?.assignee?.avatarUrl);
+
+  // Inline Summary editing
+  const [editingSummary, setEditingSummary] = useState(false);
+  const [summaryInput, setSummaryInput] = useState("");
+
+  // Description editing
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [descMode, setDescMode] = useState<"edit" | "preview">("edit");
+
+  // Labels input
+  const [newLabel, setNewLabel] = useState("");
+  const [submittingComment, setSubmittingComment] = useState(false);
+
+  const detailsQuery = useIssueDetails(
+    activeIssue?.key,
+    Boolean(activeIssue),
+  );
 
   useEffect(() => {
     if (!activeIssue) return;
+    setEditingSummary(false);
+    setSummaryInput(activeIssue.summary);
+    // If there is a saved draft for description on this tab, keep edit mode open
+    const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
+    setEditingDesc(hasDraftDesc);
+    setDescMode("edit");
+
     let active = true;
     setTransitions([]);
     getIssueTransitions(activeIssue.key)
@@ -75,7 +219,10 @@ export function TaskPanel({
 
   if (!activeIssue) return null;
 
-  const descriptionText = extractDescriptionText(activeIssue.description);
+  const baseDescriptionMd = adfToMarkdown(activeIssue.description);
+  const currentDraft = draftsByKey[activeIssue.key] ?? {};
+  const descriptionValue = currentDraft.description ?? baseDescriptionMd;
+  const commentValue = currentDraft.comment ?? "";
   const jiraBrowseUrl = `https://${jiraDomain}/browse/${activeIssue.key}`;
 
   async function handleCopyKey() {
@@ -84,20 +231,79 @@ export function TaskPanel({
       setCopiedKey(activeIssue.key);
       setTimeout(() => setCopiedKey(null), 1500);
     } catch {
-      // Clipboard may be unavailable in test env
+      // Clipboard unavailable
+    }
+  }
+
+  function commitSummary() {
+    setEditingSummary(false);
+    const trimmed = summaryInput.trim();
+    if (trimmed && trimmed !== activeIssue.summary) {
+      onUpdateIssue(activeIssue.key, { summary: trimmed });
+    } else {
+      setSummaryInput(activeIssue.summary);
+    }
+  }
+
+  function saveDescription() {
+    const adf = markdownToAdf(descriptionValue);
+    onUpdateIssue(activeIssue.key, { description: adf });
+    onUpdateDraft(activeIssue.key, { description: undefined });
+    setEditingDesc(false);
+  }
+
+  function handleAddLabel() {
+    const lbl = newLabel.trim();
+    if (!lbl || activeIssue.labels.includes(lbl)) {
+      setNewLabel("");
+      return;
+    }
+    const next = [...activeIssue.labels, lbl];
+    onUpdateIssue(activeIssue.key, { labels: next });
+    setNewLabel("");
+  }
+
+  function handleRemoveLabel(lbl: string) {
+    const next = activeIssue.labels.filter((l) => l !== lbl);
+    onUpdateIssue(activeIssue.key, { labels: next });
+  }
+
+  async function handleSubmitComment() {
+    const trimmed = commentValue.trim();
+    if (!trimmed) return;
+    setSubmittingComment(true);
+    try {
+      await onAddComment(activeIssue.key, markdownToAdf(trimmed));
+      onUpdateDraft(activeIssue.key, { comment: undefined });
+    } finally {
+      setSubmittingComment(false);
+    }
+  }
+
+  async function handlePreviewImage(att: JiraAttachment) {
+    setPreviewAttachment(att);
+    setPreviewDataUrl(null);
+    try {
+      const url = await fetchAvatar(att.content);
+      setPreviewDataUrl(url);
+    } catch {
+      setPreviewDataUrl(null);
     }
   }
 
   return (
     <aside
       data-testid="task-panel"
-      className="w-[420px] xl:w-[480px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+      className="w-[380px] xl:w-[440px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
     >
       {/* Tab Bar */}
       <div className="flex items-center border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
         <div className="flex items-center flex-1 min-w-0 overflow-x-auto">
           {openIssues.map((issue) => {
             const isActive = issue.key === activeIssue.key;
+            const hasUnsaved =
+              draftsByKey[issue.key]?.description !== undefined ||
+              Boolean(draftsByKey[issue.key]?.comment?.trim());
             return (
               <div
                 key={issue.key}
@@ -106,11 +312,18 @@ export function TaskPanel({
                 onClick={() => onSelectTab(issue.key)}
                 className={`group flex items-center gap-1.5 px-3 py-2 text-xs font-mono border-r border-slate-200 dark:border-slate-800 cursor-pointer shrink-0 ${
                   isActive
-                    ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 font-semibold border-b-2 border-b-blue-500"
+                    ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-semibold border-b-2 border-b-brand-500"
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
+                <IssueTypeIcon issueType={issue.issueType} className="h-3 w-3 shrink-0" />
                 <span>{issue.key}</span>
+                {hasUnsaved && (
+                  <span
+                    title="Unsaved draft"
+                    className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                  />
+                )}
                 <button
                   type="button"
                   aria-label={`Close ${issue.key}`}
@@ -139,13 +352,14 @@ export function TaskPanel({
       </div>
 
       {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+      <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
+          <IssueTypeIcon issueType={activeIssue.issueType} />
           <button
             type="button"
             onClick={handleCopyKey}
             title="Copy issue key"
-            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
             {activeIssue.key}
             {copiedKey === activeIssue.key ? (
@@ -154,12 +368,6 @@ export function TaskPanel({
               <Copy className="h-3 w-3 opacity-60" />
             )}
           </button>
-
-          {activeIssue.issueType?.name && (
-            <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              {activeIssue.issueType.name}
-            </span>
-          )}
 
           {activeIssue.parentKey && (
             <button
@@ -186,128 +394,608 @@ export function TaskPanel({
         </a>
       </div>
 
-      {/* Body */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-5">
-        <h2 className="text-base font-semibold leading-snug">
-          {activeIssue.summary}
-        </h2>
+      {/* Sub-tabs: Details | Attachments | Comments | History */}
+      <div className="px-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3.5 text-xs font-medium overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setPanelTab("details")}
+          className={`py-2 border-b-2 inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+            panelTab === "details"
+              ? "border-brand-500 text-brand-700 dark:text-brand-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Details
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab("attachments")}
+          className={`py-2 border-b-2 inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+            panelTab === "attachments"
+              ? "border-brand-500 text-brand-700 dark:text-brand-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+          }`}
+        >
+          <Paperclip className="h-3.5 w-3.5" />
+          Attachments
+          {detailsQuery.data && (
+            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-[10px]">
+              {detailsQuery.data.attachments.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab("comments")}
+          className={`py-2 border-b-2 inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+            panelTab === "comments"
+              ? "border-brand-500 text-brand-700 dark:text-brand-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+          }`}
+        >
+          <MessageSquare className="h-3.5 w-3.5" />
+          Comments
+          {detailsQuery.data && (
+            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-[10px]">
+              {detailsQuery.data.comments.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setPanelTab("history")}
+          className={`py-2 border-b-2 inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+            panelTab === "history"
+              ? "border-brand-500 text-brand-700 dark:text-brand-400"
+              : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+          }`}
+        >
+          <History className="h-3.5 w-3.5" />
+          History
+          {detailsQuery.data && (
+            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-[10px]">
+              {detailsQuery.data.changelog.length}
+            </span>
+          )}
+        </button>
+      </div>
 
-        <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 text-xs">
-          <div>
-            <div className="text-slate-400 mb-1">Status</div>
-            <select
-              aria-label="Issue Status"
-              value={activeIssue.status.id}
-              onChange={(e) => {
-                const target = transitions.find(
-                  (t) => t.to.id === e.target.value,
-                )?.to;
-                if (target) onTransitionStatus(activeIssue.key, target);
+      {panelTab === "details" ? (
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          {/* Editable Summary */}
+          {editingSummary ? (
+            <input
+              type="text"
+              autoFocus
+              aria-label="Edit summary"
+              value={summaryInput}
+              onChange={(e) => setSummaryInput(e.target.value)}
+              onBlur={commitSummary}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitSummary();
+                if (e.key === "Escape") {
+                  setSummaryInput(activeIssue.summary);
+                  setEditingSummary(false);
+                }
               }}
-              className="w-full rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-medium"
+              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-base font-semibold focus:outline-none"
+            />
+          ) : (
+            <h2
+              onClick={() => {
+                setSummaryInput(activeIssue.summary);
+                setEditingSummary(true);
+              }}
+              title="Click to edit summary"
+              className="text-base font-semibold leading-snug cursor-text rounded px-1 -mx-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
             >
-              <option value={activeIssue.status.id}>
-                {activeIssue.status.name}
-              </option>
-              {transitions
-                .filter((t) => t.to.id !== activeIssue.status.id)
-                .map((t) => (
-                  <option key={t.id} value={t.to.id}>
-                    {t.to.name}
-                  </option>
-                ))}
-            </select>
-          </div>
+              {activeIssue.summary}
+            </h2>
+          )}
 
-          <div>
-            <div className="text-slate-400 mb-1">Priority</div>
-            <div className="font-medium py-1">
-              {activeIssue.priority?.name ?? "None"}
+          {/* Properties Grid */}
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 text-xs">
+            <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Status</div>
+              <Select
+                ariaLabel="Issue Status"
+                value={activeIssue.status.id}
+                onChange={(val) => {
+                  const target = transitions.find((t) => t.to.id === val)?.to;
+                  if (target) onTransitionStatus(activeIssue.key, target);
+                }}
+                options={[
+                  {
+                    value: activeIssue.status.id,
+                    label: formatStatusTitleCase(activeIssue.status.name),
+                    icon: <StatusIcon status={activeIssue.status} />,
+                  },
+                  ...transitions
+                    .filter((t) => t.to.id !== activeIssue.status.id)
+                    .map((t) => ({
+                      value: t.to.id,
+                      label: formatStatusTitleCase(t.to.name),
+                      icon: <StatusIcon status={t.to} />,
+                    })),
+                ]}
+              />
+            </div>
+
+            <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Priority</div>
+              <Select
+                ariaLabel="Issue Priority"
+                value={activeIssue.priority?.name ?? ""}
+                onChange={(name) => {
+                  if (!name) return;
+                  const prioObj = availablePriorities.find(
+                    (p) => p.name === name,
+                  );
+                  onUpdateIssue(
+                    activeIssue.key,
+                    { priorityName: name },
+                    prioObj ? { priority: prioObj } : undefined,
+                  );
+                }}
+                options={[
+                  ...(!activeIssue.priority
+                    ? [
+                        {
+                          value: "",
+                          label: "None",
+                          icon: <Minus className="h-3.5 w-3.5 text-slate-400" />,
+                        },
+                      ]
+                    : []),
+                  ...availablePriorities.map((p) => ({
+                    value: p.name,
+                    label: p.name,
+                    icon: <PriorityBadge priority={p} showLabel={false} />,
+                  })),
+                  ...(activeIssue.priority &&
+                  !availablePriorities.some(
+                    (p) => p.name === activeIssue.priority?.name,
+                  )
+                    ? [
+                        {
+                          value: activeIssue.priority.name,
+                          label: activeIssue.priority.name,
+                          icon: (
+                            <PriorityBadge
+                              priority={activeIssue.priority}
+                              showLabel={false}
+                            />
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
+
+            <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Assignee</div>
+              <AssigneePicker
+                projectKey={projectKey}
+                value={activeIssue.assignee}
+                onSelect={(user: JiraUser | null) =>
+                  onUpdateIssue(
+                    activeIssue.key,
+                    { assigneeId: user ? user.accountId : null },
+                    { assignee: user ?? undefined },
+                  )
+                }
+              />
+            </div>
+
+            <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Sprint</div>
+              <Select
+                ariaLabel="Issue Sprint"
+                value={activeIssue.sprint ? String(activeIssue.sprint.id) : ""}
+                onChange={(val) => {
+                  const sid = val ? Number(val) : null;
+                  const sprintObj = sid
+                    ? availableSprints.find((s) => s.id === sid)
+                    : undefined;
+                  onUpdateIssue(
+                    activeIssue.key,
+                    { sprintId: sid },
+                    { sprint: sprintObj },
+                  );
+                }}
+                options={[
+                  {
+                    value: "",
+                    label: "Backlog",
+                    icon: <Inbox className="h-3.5 w-3.5 text-slate-400" />,
+                  },
+                  ...availableSprints.map((s) => ({
+                    value: String(s.id),
+                    label: s.name,
+                    icon: (
+                      <span
+                        className={`h-2 w-2 rounded-full inline-block ${
+                          s.state === "active"
+                            ? "bg-emerald-500"
+                            : "bg-slate-400"
+                        }`}
+                      />
+                    ),
+                  })),
+                ]}
+              />
+            </div>
+
+            <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Story Points</div>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                aria-label="Story Points"
+                defaultValue={activeIssue.storyPoints ?? ""}
+                key={`sp-${activeIssue.key}-${activeIssue.storyPoints ?? ""}`}
+                onBlur={(e) => {
+                  const raw = e.target.value.trim();
+                  const next = raw === "" ? null : Number(raw);
+                  if (next !== (activeIssue.storyPoints ?? null)) {
+                    onUpdateIssue(activeIssue.key, {
+                      storyPoints: Number.isNaN(next) ? null : next,
+                    });
+                  }
+                }}
+                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+
+            <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Due Date</div>
+              <input
+                type="date"
+                aria-label="Due Date"
+                value={activeIssue.dueDate ?? ""}
+                onChange={(e) =>
+                  onUpdateIssue(activeIssue.key, {
+                    dueDate: e.target.value || null,
+                  })
+                }
+                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
             </div>
           </div>
 
-          <div>
-            <div className="text-slate-400 mb-1">Assignee</div>
-            <div className="flex items-center gap-2 py-0.5">
-              {activeIssue.assignee ? (
-                <>
-                  {avatarDataUrl ? (
-                    <img
-                      src={avatarDataUrl}
-                      alt={activeIssue.assignee.displayName}
-                      className="h-5 w-5 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="h-5 w-5 rounded-full bg-blue-600 text-white text-[10px] font-semibold flex items-center justify-center">
-                      {activeIssue.assignee.displayName[0]?.toUpperCase() ?? "?"}
-                    </span>
-                  )}
-                  <span className="font-medium truncate">
-                    {activeIssue.assignee.displayName}
-                  </span>
-                </>
-              ) : (
-                <span className="text-slate-400">Unassigned</span>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-slate-400 mb-1">Sprint</div>
-            <div className="font-medium py-1 truncate">
-              {activeIssue.sprint?.name ?? "Backlog"}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-slate-400 mb-1">Story Points</div>
-            <div className="font-medium py-1">
-              {activeIssue.storyPoints ?? "—"}
-            </div>
-          </div>
-
-          <div>
-            <div className="text-slate-400 mb-1">Due Date</div>
-            <div className="font-medium py-1 inline-flex items-center gap-1">
-              {activeIssue.dueDate ? (
-                <>
-                  <Calendar className="h-3 w-3 text-slate-400" />
-                  {activeIssue.dueDate}
-                </>
-              ) : (
-                "—"
-              )}
-            </div>
-          </div>
-        </div>
-
-        {activeIssue.labels.length > 0 && (
+          {/* Labels */}
           <div className="space-y-1.5">
             <div className="text-xs font-medium text-slate-500">Labels</div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {activeIssue.labels.map((lbl) => (
                 <span
                   key={lbl}
-                  className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300"
+                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300"
                 >
                   {lbl}
+                  <button
+                    type="button"
+                    aria-label={`Remove label ${lbl}`}
+                    onClick={() => handleRemoveLabel(lbl)}
+                    className="text-slate-400 hover:text-red-500"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
                 </span>
               ))}
+              <div className="inline-flex items-center gap-1">
+                <input
+                  type="text"
+                  placeholder="Add label..."
+                  value={newLabel}
+                  onChange={(e) => setNewLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddLabel();
+                    }
+                  }}
+                  className="w-24 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-0.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddLabel}
+                  aria-label="Add label"
+                  className="rounded border border-slate-200 dark:border-slate-700 p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              </div>
             </div>
           </div>
-        )}
 
-        <div className="space-y-1.5">
-          <div className="text-xs font-medium text-slate-500">Description</div>
-          {descriptionText ? (
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 text-sm whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-300">
-              {descriptionText}
+          {/* Editable Description */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-500">
+                Description
+              </span>
+              {editingDesc ? (
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDescMode((m) => (m === "edit" ? "preview" : "edit"))
+                    }
+                    className="text-brand-700 dark:text-brand-400 hover:underline"
+                  >
+                    {descMode === "edit" ? "Preview" : "Edit"}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setEditingDesc(true)}
+                  className="text-xs text-brand-700 dark:text-brand-400 hover:underline"
+                >
+                  Edit
+                </button>
+              )}
             </div>
+
+            {editingDesc ? (
+              <div className="space-y-2">
+                {descMode === "edit" ? (
+                  <textarea
+                    rows={6}
+                    aria-label="Description editor"
+                    value={descriptionValue}
+                    onChange={(e) =>
+                      onUpdateDraft(activeIssue.key, {
+                        description: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                ) : (
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3">
+                    {descriptionValue ? (
+                      <RichTextView
+                        text={descriptionValue}
+                        attachments={detailsQuery.data?.attachments}
+                        onOpenAttachment={(att) => void handlePreviewImage(att)}
+                      />
+                    ) : (
+                      <span className="text-xs italic text-slate-400">
+                        Nothing to preview.
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateDraft(activeIssue.key, {
+                        description: undefined,
+                      });
+                      setEditingDesc(false);
+                    }}
+                    className="rounded border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveDescription}
+                    className="rounded bg-brand-500 px-3 py-1 text-xs font-medium text-white hover:bg-brand-600"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            ) : descriptionValue ? (
+              <div
+                onClick={() => setEditingDesc(true)}
+                className="cursor-text rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300"
+              >
+                <RichTextView
+                  text={descriptionValue}
+                  attachments={detailsQuery.data?.attachments}
+                  onOpenAttachment={(att) => void handlePreviewImage(att)}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditingDesc(true)}
+                className="text-xs italic text-slate-400 hover:text-slate-600"
+              >
+                Add a description...
+              </button>
+            )}
+          </div>
+        </div>
+      ) : panelTab === "attachments" ? (
+        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+          {detailsQuery.isLoading ? (
+            <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading attachments...
+            </div>
+          ) : detailsQuery.isError ? (
+            <div className="text-xs text-red-600 dark:text-red-400">
+              {detailsQuery.error.message}
+            </div>
+          ) : detailsQuery.data && detailsQuery.data.attachments.length > 0 ? (
+            detailsQuery.data.attachments.map((att) => (
+              <AttachmentCard
+                key={att.id}
+                attachment={att}
+                onPreviewImage={(a) => void handlePreviewImage(a)}
+              />
+            ))
           ) : (
-            <p className="text-xs italic text-slate-400">No description.</p>
+            <p className="text-xs text-slate-400">No attachments.</p>
           )}
         </div>
-      </div>
+      ) : panelTab === "comments" ? (
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {detailsQuery.isLoading ? (
+              <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading comments...
+              </div>
+            ) : detailsQuery.isError ? (
+              <div className="text-xs text-red-600 dark:text-red-400">
+                {detailsQuery.error.message}
+              </div>
+            ) : (
+              <>
+                {detailsQuery.data?.comments.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold">
+                        {c.author.displayName}
+                      </span>
+                      <span className="text-slate-400">
+                        {c.created.slice(0, 16).replace("T", " ")}
+                      </span>
+                    </div>
+                    <div className="text-slate-700 dark:text-slate-300">
+                      <RichTextView
+                        text={adfToMarkdown(c.body)}
+                        attachments={detailsQuery.data?.attachments}
+                        onOpenAttachment={(att) =>
+                          void handlePreviewImage(att)
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
+                {detailsQuery.data?.comments.length === 0 && (
+                  <p className="text-xs text-slate-400">No comments yet.</p>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Add Comment Box */}
+          <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+            <textarea
+              rows={2}
+              aria-label="Add a comment"
+              placeholder="Write a comment (Markdown)..."
+              value={commentValue}
+              onChange={(e) =>
+                onUpdateDraft(activeIssue.key, { comment: e.target.value })
+              }
+              onKeyDown={(e) => {
+                if (e.ctrlKey && e.key === "Enter") {
+                  e.preventDefault();
+                  void handleSubmitComment();
+                }
+              }}
+              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            />
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-slate-400">
+                Ctrl+Enter to send
+              </span>
+              <button
+                type="button"
+                disabled={submittingComment || !commentValue.trim()}
+                onClick={() => void handleSubmitComment()}
+                className="inline-flex items-center gap-1.5 rounded-md bg-brand-500 px-3 py-1 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              >
+                <Send className="h-3 w-3" />
+                Comment
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+          {detailsQuery.isLoading ? (
+            <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading history...
+            </div>
+          ) : detailsQuery.isError ? (
+            <div className="text-xs text-red-600 dark:text-red-400">
+              {detailsQuery.error.message}
+            </div>
+          ) : (
+            <ul className="space-y-3 text-xs">
+              {detailsQuery.data?.changelog.map((h) => (
+                <li
+                  key={h.id}
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-2.5 text-slate-600 dark:text-slate-400 space-y-1"
+                >
+                  <div className="flex items-center justify-between">
+                    <strong className="text-slate-800 dark:text-slate-200">
+                      {h.author.displayName}
+                    </strong>
+                    <span className="text-slate-400">
+                      {h.created.slice(0, 16).replace("T", " ")}
+                    </span>
+                  </div>
+                  {h.items.map((item, idx) => (
+                    <div key={idx} className="text-[11px]">
+                      <span className="font-medium text-slate-700 dark:text-slate-300">
+                        {item.field}
+                      </span>
+                      : {item.fromString ?? "—"} → {item.toString ?? "—"}
+                    </div>
+                  ))}
+                </li>
+              ))}
+              {detailsQuery.data?.changelog.length === 0 && (
+                <li className="text-xs text-slate-400">No history recorded.</li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {previewAttachment && (
+        <div
+          onClick={() => setPreviewAttachment(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-4xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-2xl"
+          >
+            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+              <span className="text-xs font-medium truncate">
+                {previewAttachment.filename}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreviewAttachment(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100 dark:bg-slate-950 min-w-[300px] min-h-[200px]">
+              {previewDataUrl ? (
+                <img
+                  src={previewDataUrl}
+                  alt={previewAttachment.filename}
+                  className="max-w-full max-h-[75vh] object-contain"
+                />
+              ) : (
+                <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

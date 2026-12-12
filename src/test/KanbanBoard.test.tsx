@@ -103,7 +103,7 @@ describe("KanbanBoard & useTransitionIssue", () => {
     );
 
     expect(screen.getByText("Parent Story")).toBeInTheDocument();
-    expect(screen.getByText("1/1 subtasks done")).toBeInTheDocument();
+    expect(screen.getByText("1/1")).toBeInTheDocument();
     expect(screen.getByText("Other Issues")).toBeInTheDocument();
     expect(screen.getByText("PROJ-101")).toBeInTheDocument();
   });

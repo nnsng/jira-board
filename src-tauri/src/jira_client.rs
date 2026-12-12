@@ -81,6 +81,10 @@ pub struct JiraIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_status: Option<JiraStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_issue_type: Option<JiraIssueType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub assignee: Option<JiraUser>,
     pub labels: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -90,6 +94,15 @@ pub struct JiraIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprint: Option<JiraSprint>,
     pub updated: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraProjectInfo {
+    pub key: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -102,6 +115,8 @@ pub struct BootstrapData {
     #[serde(default)]
     pub sprints: Vec<JiraSprint>,
     pub current_user: JiraUser,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<JiraProjectInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -110,6 +125,83 @@ pub struct JiraTransition {
     pub id: String,
     pub name: String,
     pub to: JiraStatus,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraComment {
+    pub id: String,
+    pub author: JiraUser,
+    pub body: Value,
+    pub created: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraHistoryChange {
+    pub field: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_string: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub to_string: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraHistoryItem {
+    pub id: String,
+    pub author: JiraUser,
+    pub created: String,
+    pub items: Vec<JiraHistoryChange>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraAttachment {
+    pub id: String,
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
+    pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub thumbnail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueDetails {
+    pub comments: Vec<JiraComment>,
+    pub changelog: Vec<JiraHistoryItem>,
+    #[serde(default)]
+    pub attachments: Vec<JiraAttachment>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PartialIssueFields {
+    pub summary: Option<String>,
+    pub description: Option<Value>,
+    pub priority_name: Option<String>,
+    pub assignee_id: Option<Option<String>>,
+    pub labels: Option<Vec<String>>,
+    pub story_points: Option<Option<f64>>,
+    pub due_date: Option<Option<String>>,
+    pub sprint_id: Option<Option<u64>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateIssuePayload {
+    pub project_key: String,
+    pub issue_type: String,
+    pub summary: String,
+    pub description: Option<Value>,
+    pub priority_name: Option<String>,
+    pub assignee_id: Option<String>,
+    pub sprint_id: Option<u64>,
+    pub labels: Option<Vec<String>>,
 }
 
 fn auth_header_value(deployment_type: DeploymentType, email: &str, api_token: &str) -> String {
@@ -411,6 +503,40 @@ pub fn parse_issues_search(
                 .and_then(|f| f.get("summary"))
                 .and_then(|s| s.as_str())
                 .map(|s| s.to_string());
+            let parent_status = fields
+                .get("parent")
+                .and_then(|p| p.get("fields"))
+                .and_then(|f| f.get("status"))
+                .and_then(|st| {
+                    Some(JiraStatus {
+                        id: st.get("id")?.as_str()?.to_string(),
+                        name: st.get("name")?.as_str()?.to_string(),
+                        status_category: st
+                            .get("statusCategory")
+                            .and_then(|c| c.get("name"))
+                            .and_then(|n| n.as_str())
+                            .unwrap_or("To Do")
+                            .to_string(),
+                    })
+                });
+            let parent_issue_type = fields
+                .get("parent")
+                .and_then(|p| p.get("fields"))
+                .and_then(|f| f.get("issuetype"))
+                .and_then(|it| {
+                    Some(JiraIssueType {
+                        id: it.get("id")?.as_str()?.to_string(),
+                        name: it.get("name")?.as_str()?.to_string(),
+                        icon_url: it
+                            .get("iconUrl")
+                            .and_then(|u| u.as_str())
+                            .map(|s| s.to_string()),
+                        subtask: it
+                            .get("subtask")
+                            .and_then(|v| v.as_bool())
+                            .unwrap_or(false),
+                    })
+                });
 
             let assignee = fields
                 .get("assignee")
@@ -453,6 +579,8 @@ pub fn parse_issues_search(
                 issue_type,
                 parent_key,
                 parent_summary,
+                parent_status,
+                parent_issue_type,
                 assignee,
                 labels,
                 story_points,
@@ -566,6 +694,25 @@ fn detect_custom_fields(fields_json: Option<&Value>) -> (String, String) {
     (sprint_field, story_points_field)
 }
 
+fn parse_project_info(value: &Value, fallback_key: &str) -> Option<JiraProjectInfo> {
+    let name = value.get("name")?.as_str()?.to_string();
+    let key = value
+        .get("key")
+        .and_then(|v| v.as_str())
+        .unwrap_or(fallback_key)
+        .to_string();
+    let avatar_url = value
+        .get("avatarUrls")
+        .and_then(|a| a.get("48x48").or_else(|| a.get("24x24")))
+        .and_then(|u| u.as_str())
+        .map(|s| s.to_string());
+    Some(JiraProjectInfo {
+        key,
+        name,
+        avatar_url,
+    })
+}
+
 pub async fn fetch_project_bootstrap(
     client: &Client,
     jira_domain: &str,
@@ -584,12 +731,14 @@ pub async fn fetch_project_bootstrap(
     };
 
     let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
+    let project_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}");
     let statuses_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
     let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
     let search_url = format!("https://{domain}/{search_path}");
 
-    let (myself_res, statuses_res, fields_res, sprints) = tokio::join!(
+    let (myself_res, project_res, statuses_res, fields_res, sprints) = tokio::join!(
         send_json(client.get(myself_url), deployment_type, email, api_token),
+        send_json(client.get(project_url), deployment_type, email, api_token),
         send_json(client.get(statuses_url), deployment_type, email, api_token),
         send_json(client.get(fields_url), deployment_type, email, api_token),
         fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id)
@@ -600,39 +749,141 @@ pub async fn fetch_project_bootstrap(
     let jql = format!(
         "project = {project_key} AND (sprint in openSprints() OR statusCategory != Done) ORDER BY updated DESC"
     );
-    let search_body = json!({
-        "jql": jql,
-        "maxResults": 100,
-        "fields": [
-            "summary",
-            "description",
-            "status",
-            "priority",
-            "issuetype",
-            "parent",
-            "assignee",
-            "labels",
-            "duedate",
-            "updated",
-            story_points_field_id.as_str(),
-            sprint_field_id.as_str()
-        ]
-    });
+    let fields_list = vec![
+        "summary".to_string(),
+        "description".to_string(),
+        "status".to_string(),
+        "priority".to_string(),
+        "issuetype".to_string(),
+        "parent".to_string(),
+        "subtasks".to_string(),
+        "assignee".to_string(),
+        "labels".to_string(),
+        "duedate".to_string(),
+        "updated".to_string(),
+        story_points_field_id.clone(),
+        sprint_field_id.clone(),
+    ];
 
-    let search_res = send_json(
-        client
-            .post(search_url)
-            .header(CONTENT_TYPE, "application/json")
-            .json(&search_body),
-        deployment_type,
-        email,
-        api_token,
-    )
-    .await;
+    let mut issues: Vec<JiraIssue> = Vec::new();
+    let mut seen_keys: HashSet<String> = HashSet::new();
+    let mut missing_subtask_keys: Vec<String> = Vec::new();
+
+    let mut start_at: u64 = 0;
+    let mut next_page_token: Option<String> = None;
+
+    for _page in 0..5 {
+        let mut search_body = json!({
+            "jql": jql,
+            "maxResults": 100,
+            "fields": fields_list
+        });
+        if let Some(obj) = search_body.as_object_mut() {
+            match deployment_type {
+                DeploymentType::DataCenter => {
+                    obj.insert("startAt".into(), json!(start_at));
+                }
+                DeploymentType::Cloud => {
+                    if let Some(ref token) = next_page_token {
+                        obj.insert("nextPageToken".into(), json!(token));
+                    }
+                }
+            }
+        }
+
+        let page_json = send_json(
+            client
+                .post(&search_url)
+                .header(CONTENT_TYPE, "application/json")
+                .json(&search_body),
+            deployment_type,
+            email,
+            api_token,
+        )
+        .await?;
+
+        let page_issues =
+            parse_issues_search(&page_json, &sprint_field_id, &story_points_field_id);
+        let page_count = page_issues.len() as u64;
+
+        for issue in page_issues {
+            if seen_keys.insert(issue.key.clone()) {
+                issues.push(issue);
+            }
+        }
+
+        if let Some(raw_items) = page_json.get("issues").and_then(|v| v.as_array()) {
+            for raw_item in raw_items {
+                if let Some(subs) = raw_item
+                    .get("fields")
+                    .and_then(|f| f.get("subtasks"))
+                    .and_then(|s| s.as_array())
+                {
+                    for sub in subs {
+                        if let Some(sub_key) = sub.get("key").and_then(|k| k.as_str()) {
+                            missing_subtask_keys.push(sub_key.to_string());
+                        }
+                    }
+                }
+            }
+        }
+
+        match deployment_type {
+            DeploymentType::DataCenter => {
+                let total = page_json.get("total").and_then(|v| v.as_u64()).unwrap_or(0);
+                start_at += page_count;
+                if page_count < 100 || start_at >= total {
+                    break;
+                }
+            }
+            DeploymentType::Cloud => {
+                next_page_token = page_json
+                    .get("nextPageToken")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string());
+                if next_page_token.is_none() || page_count == 0 {
+                    break;
+                }
+            }
+        }
+    }
+
+    // Fetch any subtasks referenced by active Stories that weren't returned by the main JQL (e.g., Done subtasks)
+    let to_fetch: Vec<String> = missing_subtask_keys
+        .into_iter()
+        .filter(|k| seen_keys.insert(k.clone()))
+        .take(100)
+        .collect();
+
+    if !to_fetch.is_empty() {
+        let sub_jql = format!("key in ({})", to_fetch.join(","));
+        let sub_body = json!({
+            "jql": sub_jql,
+            "maxResults": 100,
+            "fields": fields_list
+        });
+        if let Ok(sub_json) = send_json(
+            client
+                .post(&search_url)
+                .header(CONTENT_TYPE, "application/json")
+                .json(&sub_body),
+            deployment_type,
+            email,
+            api_token,
+        )
+        .await
+        {
+            let sub_issues =
+                parse_issues_search(&sub_json, &sprint_field_id, &story_points_field_id);
+            issues.extend(sub_issues);
+        }
+    }
 
     let current_user = parse_myself(&myself_res?)?;
+    let project = project_res
+        .ok()
+        .and_then(|v| parse_project_info(&v, project_key));
     let statuses = parse_project_statuses(&statuses_res?);
-    let issues = parse_issues_search(&search_res?, &sprint_field_id, &story_points_field_id);
     let active_sprint = sprints
         .iter()
         .find(|s| s.state.eq_ignore_ascii_case("active"))
@@ -644,7 +895,39 @@ pub async fn fetch_project_bootstrap(
         active_sprint,
         sprints,
         current_user,
+        project,
     })
+}
+
+pub async fn get_issue(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+) -> Result<JiraIssue, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
+    let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
+        .await
+        .ok();
+    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_json.as_ref());
+
+    let url = format!(
+        "https://{domain}/rest/api/{api_ver}/issue/{}",
+        urlencoding::encode(issue_key)
+    );
+    let full_issue = send_json(client.get(url), deployment_type, email, api_token).await?;
+    let wrapped = json!({ "issues": [full_issue] });
+    parse_issues_search(&wrapped, &sprint_field_id, &story_points_field_id)
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::NetworkError(format!("Failed to parse issue {issue_key}")))
 }
 
 pub fn parse_transitions(value: &Value) -> Vec<JiraTransition> {
@@ -722,6 +1005,438 @@ pub async fn transition_issue(
         api_token,
     )
     .await
+}
+
+pub fn adf_to_plain_text(value: &Value) -> String {
+    if let Some(s) = value.as_str() {
+        return s.to_string();
+    }
+    let mut parts = Vec::new();
+    if let Some(t) = value.get("text").and_then(|v| v.as_str()) {
+        parts.push(t.to_string());
+    }
+    if let Some(arr) = value.get("content").and_then(|v| v.as_array()) {
+        for child in arr {
+            let text = adf_to_plain_text(child);
+            if !text.is_empty() {
+                parts.push(text);
+            }
+        }
+    }
+    parts.join("\n")
+}
+
+pub fn parse_comment(item: &Value) -> Option<JiraComment> {
+    let id = item.get("id")?.as_str()?.to_string();
+    let author = item
+        .get("author")
+        .and_then(|a| parse_myself(a).ok())
+        .unwrap_or(JiraUser {
+            account_id: "unknown".into(),
+            display_name: "Unknown".into(),
+            avatar_url: None,
+        });
+    let body = item.get("body").cloned().unwrap_or(Value::String(String::new()));
+    let created = item
+        .get("created")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let updated = item
+        .get("updated")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
+    Some(JiraComment {
+        id,
+        author,
+        body,
+        created,
+        updated,
+    })
+}
+
+pub fn parse_issue_details(value: &Value) -> IssueDetails {
+    let comments = value
+        .get("fields")
+        .and_then(|f| f.get("comment"))
+        .and_then(|c| c.get("comments"))
+        .and_then(|arr| arr.as_array())
+        .map(|arr| arr.iter().filter_map(parse_comment).collect())
+        .unwrap_or_default();
+
+    let changelog = value
+        .get("changelog")
+        .and_then(|c| c.get("histories"))
+        .and_then(|arr| arr.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|h| {
+                    let id = h.get("id")?.as_str()?.to_string();
+                    let author = h
+                        .get("author")
+                        .and_then(|a| parse_myself(a).ok())
+                        .unwrap_or(JiraUser {
+                            account_id: "unknown".into(),
+                            display_name: "Unknown".into(),
+                            avatar_url: None,
+                        });
+                    let created = h
+                        .get("created")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let items = h
+                        .get("items")
+                        .and_then(|i| i.as_array())
+                        .map(|list| {
+                            list.iter()
+                                .filter_map(|chg| {
+                                    Some(JiraHistoryChange {
+                                        field: chg.get("field")?.as_str()?.to_string(),
+                                        from_string: chg
+                                            .get("fromString")
+                                            .and_then(|v| v.as_str())
+                                            .map(|s| s.to_string()),
+                                        to_string: chg
+                                            .get("toString")
+                                            .and_then(|v| v.as_str())
+                                            .map(|s| s.to_string()),
+                                    })
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    Some(JiraHistoryItem {
+                        id,
+                        author,
+                        created,
+                        items,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let attachments = value
+        .get("fields")
+        .and_then(|f| f.get("attachment"))
+        .and_then(|arr| arr.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|att| {
+                    Some(JiraAttachment {
+                        id: att.get("id")?.as_str()?.to_string(),
+                        filename: att.get("filename")?.as_str()?.to_string(),
+                        mime_type: att
+                            .get("mimeType")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("application/octet-stream")
+                            .to_string(),
+                        size: att.get("size").and_then(|v| v.as_u64()).unwrap_or(0),
+                        content: att.get("content")?.as_str()?.to_string(),
+                        thumbnail: att
+                            .get("thumbnail")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string()),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    IssueDetails {
+        comments,
+        changelog,
+        attachments,
+    }
+}
+
+pub async fn get_issue_details(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+) -> Result<IssueDetails, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!(
+        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}?expand=changelog&fields=comment,attachment"
+    );
+    let json = send_json(client.get(url), deployment_type, email, api_token).await?;
+    Ok(parse_issue_details(&json))
+}
+
+pub async fn update_issue(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    fields: PartialIssueFields,
+) -> Result<(), AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}");
+
+    let mut map = serde_json::Map::new();
+    if let Some(summary) = fields.summary {
+        map.insert("summary".into(), Value::String(summary));
+    }
+    if let Some(desc) = fields.description {
+        let val = match deployment_type {
+            DeploymentType::Cloud => desc,
+            DeploymentType::DataCenter => Value::String(adf_to_plain_text(&desc)),
+        };
+        map.insert("description".into(), val);
+    }
+    if let Some(priority_name) = fields.priority_name {
+        map.insert("priority".into(), json!({ "name": priority_name }));
+    }
+    if let Some(assignee_opt) = fields.assignee_id {
+        match assignee_opt {
+            Some(id) => match deployment_type {
+                DeploymentType::Cloud => {
+                    map.insert("assignee".into(), json!({ "accountId": id }));
+                }
+                DeploymentType::DataCenter => {
+                    map.insert("assignee".into(), json!({ "name": id }));
+                }
+            },
+            None => {
+                map.insert("assignee".into(), Value::Null);
+            }
+        }
+    }
+    if let Some(labels) = fields.labels {
+        map.insert("labels".into(), json!(labels));
+    }
+    if let Some(due_date_opt) = fields.due_date {
+        match due_date_opt {
+            Some(d) => {
+                map.insert("duedate".into(), Value::String(d));
+            }
+            None => {
+                map.insert("duedate".into(), Value::Null);
+            }
+        }
+    }
+
+    // Detect custom field IDs if story_points or sprint_id are being updated
+    if fields.story_points.is_some() || fields.sprint_id.is_some() {
+        let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
+        let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
+            .await
+            .ok();
+        let (sprint_field_id, story_points_field_id) =
+            detect_custom_fields(fields_json.as_ref());
+
+        if let Some(sp_opt) = fields.story_points {
+            match sp_opt {
+                Some(sp) => {
+                    map.insert(story_points_field_id, json!(sp));
+                }
+                None => {
+                    map.insert(story_points_field_id, Value::Null);
+                }
+            }
+        }
+        if let Some(sprint_opt) = fields.sprint_id {
+            match sprint_opt {
+                Some(sid) => {
+                    map.insert(sprint_field_id, json!(sid));
+                }
+                None => {
+                    map.insert(sprint_field_id, Value::Null);
+                }
+            }
+        }
+    }
+
+    let body = json!({ "fields": Value::Object(map) });
+    send_empty(
+        client
+            .put(url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&body),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await
+}
+
+pub async fn add_comment(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    body_adf: Value,
+) -> Result<JiraComment, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment");
+    let body_value = match deployment_type {
+        DeploymentType::Cloud => body_adf,
+        DeploymentType::DataCenter => Value::String(adf_to_plain_text(&body_adf)),
+    };
+    let payload = json!({ "body": body_value });
+    let resp = send_json(
+        client
+            .post(url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&payload),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await?;
+
+    parse_comment(&resp)
+        .ok_or_else(|| AppError::NetworkError("Invalid comment response from Jira".into()))
+}
+
+pub async fn create_issue(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    payload: CreateIssuePayload,
+) -> Result<JiraIssue, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
+    let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
+        .await
+        .ok();
+    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_json.as_ref());
+
+    let mut map = serde_json::Map::new();
+    map.insert(
+        "project".into(),
+        json!({ "key": payload.project_key }),
+    );
+    map.insert(
+        "issuetype".into(),
+        json!({ "name": payload.issue_type }),
+    );
+    map.insert("summary".into(), Value::String(payload.summary));
+
+    if let Some(desc) = payload.description {
+        let val = match deployment_type {
+            DeploymentType::Cloud => desc,
+            DeploymentType::DataCenter => Value::String(adf_to_plain_text(&desc)),
+        };
+        map.insert("description".into(), val);
+    }
+    if let Some(priority_name) = payload.priority_name {
+        if !priority_name.is_empty() {
+            map.insert("priority".into(), json!({ "name": priority_name }));
+        }
+    }
+    if let Some(assignee_id) = payload.assignee_id {
+        if !assignee_id.is_empty() {
+            match deployment_type {
+                DeploymentType::Cloud => {
+                    map.insert("assignee".into(), json!({ "accountId": assignee_id }));
+                }
+                DeploymentType::DataCenter => {
+                    map.insert("assignee".into(), json!({ "name": assignee_id }));
+                }
+            }
+        }
+    }
+    if let Some(sprint_id) = payload.sprint_id {
+        map.insert(sprint_field_id.clone(), json!(sprint_id));
+    }
+    if let Some(labels) = payload.labels {
+        if !labels.is_empty() {
+            map.insert("labels".into(), json!(labels));
+        }
+    }
+
+    let create_url = format!("https://{domain}/rest/api/{api_ver}/issue");
+    let created = send_json(
+        client
+            .post(create_url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&json!({ "fields": Value::Object(map) })),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await?;
+
+    let new_key = created
+        .get("key")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| AppError::NetworkError("Missing key in create_issue response".into()))?;
+
+    let get_url = format!(
+        "https://{domain}/rest/api/{api_ver}/issue/{}",
+        urlencoding::encode(new_key)
+    );
+    let full_issue = send_json(client.get(get_url), deployment_type, email, api_token).await?;
+    let wrapped = json!({ "issues": [full_issue] });
+    parse_issues_search(&wrapped, &sprint_field_id, &story_points_field_id)
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::NetworkError("Failed to parse created issue".into()))
+}
+
+pub async fn search_assignable_users(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+    query: &str,
+) -> Result<Vec<JiraUser>, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let url = match deployment_type {
+        DeploymentType::Cloud => format!(
+            "https://{domain}/rest/api/3/user/assignable/search?project={}&query={}",
+            urlencoding::encode(project_key),
+            urlencoding::encode(query)
+        ),
+        DeploymentType::DataCenter => format!(
+            "https://{domain}/rest/api/2/user/assignable/search?project={}&username={}",
+            urlencoding::encode(project_key),
+            urlencoding::encode(query)
+        ),
+    };
+    let json = send_json(client.get(url), deployment_type, email, api_token).await?;
+    let users = json
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|u| parse_myself(u).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(users)
 }
 
 pub async fn fetch_avatar_data_url(
@@ -860,6 +1575,41 @@ mod tests {
         assert_eq!(sprint.id, 456);
         assert_eq!(sprint.name, "Sprint 42");
         assert_eq!(sprint.state, "active");
+    }
+
+    #[test]
+    fn parses_issue_details_comments_and_changelog() {
+        let raw = json!({
+            "fields": {
+                "comment": {
+                    "comments": [
+                        {
+                            "id": "c1",
+                            "author": { "accountId": "u1", "displayName": "Alice" },
+                            "body": "Looks good!",
+                            "created": "2026-12-12T10:00:00Z"
+                        }
+                    ]
+                }
+            },
+            "changelog": {
+                "histories": [
+                    {
+                        "id": "h1",
+                        "author": { "name": "alice", "displayName": "Alice" },
+                        "created": "2026-12-12T09:00:00Z",
+                        "items": [
+                            { "field": "status", "fromString": "To Do", "toString": "In Progress" }
+                        ]
+                    }
+                ]
+            }
+        });
+        let details = parse_issue_details(&raw);
+        assert_eq!(details.comments.len(), 1);
+        assert_eq!(details.comments[0].author.display_name, "Alice");
+        assert_eq!(details.changelog.len(), 1);
+        assert_eq!(details.changelog[0].items[0].field, "status");
     }
 
     #[test]

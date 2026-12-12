@@ -1,11 +1,13 @@
 import { useMemo } from "react";
-import type { JiraIssue, JiraSprint, JiraUser } from "../types/jira";
+import { getPriorityRank } from "../components/PriorityBadge";
+import type { JiraIssue, JiraSprint, JiraStatus, JiraUser } from "../types/jira";
 
 export interface IssueFilters {
   search: string;
   myIssuesOnly: boolean;
   hideSubtasks: boolean;
   issueType: string;
+  statusId: string;
   assigneeId: string;
   sprintId: string;
   priorityId: string;
@@ -17,6 +19,7 @@ export const DEFAULT_FILTERS: IssueFilters = {
   myIssuesOnly: false,
   hideSubtasks: false,
   issueType: "",
+  statusId: "",
   assigneeId: "",
   sprintId: "",
   priorityId: "",
@@ -26,6 +29,7 @@ export const DEFAULT_FILTERS: IssueFilters = {
 export interface FilterFacets {
   assignees: JiraUser[];
   sprints: JiraSprint[];
+  statuses: JiraStatus[];
   priorities: { id: string; name: string }[];
   issueTypes: string[];
   labels: string[];
@@ -34,15 +38,20 @@ export interface FilterFacets {
 export function extractFilterFacets(
   issues: JiraIssue[],
   bootstrapSprints: JiraSprint[] = [],
+  bootstrapStatuses: JiraStatus[] = [],
 ): FilterFacets {
   const assigneeMap = new Map<string, JiraUser>();
   const sprintMap = new Map<number, JiraSprint>();
+  const statusMap = new Map<string, JiraStatus>();
   const priorityMap = new Map<string, { id: string; name: string }>();
   const issueTypeSet = new Set<string>();
   const labelSet = new Set<string>();
 
   for (const s of bootstrapSprints) {
     sprintMap.set(s.id, s);
+  }
+  for (const st of bootstrapStatuses) {
+    statusMap.set(st.id, st);
   }
 
   for (const issue of issues) {
@@ -51,6 +60,9 @@ export function extractFilterFacets(
     }
     if (issue.sprint) {
       sprintMap.set(issue.sprint.id, issue.sprint);
+    }
+    if (issue.status?.id && !statusMap.has(issue.status.id)) {
+      statusMap.set(issue.status.id, issue.status);
     }
     if (issue.priority) {
       priorityMap.set(issue.priority.id, {
@@ -71,7 +83,11 @@ export function extractFilterFacets(
       a.displayName.localeCompare(b.displayName),
     ),
     sprints: Array.from(sprintMap.values()),
-    priorities: Array.from(priorityMap.values()),
+    statuses: Array.from(statusMap.values()),
+    priorities: Array.from(priorityMap.values()).sort((a, b) => {
+      const diff = getPriorityRank(a.name) - getPriorityRank(b.name);
+      return diff !== 0 ? diff : a.name.localeCompare(b.name);
+    }),
     issueTypes: Array.from(issueTypeSet).sort((a, b) => a.localeCompare(b)),
     labels: Array.from(labelSet).sort((a, b) => a.localeCompare(b)),
   };
@@ -100,13 +116,24 @@ export function filterIssues(
     if (filters.issueType && issue.issueType?.name !== filters.issueType) {
       return false;
     }
+    if (filters.statusId) {
+      if (filters.statusId === "__not_done__") {
+        if (issue.status.statusCategory.toLowerCase() === "done") return false;
+      } else if (issue.status.id !== filters.statusId) {
+        return false;
+      }
+    }
     if (filters.myIssuesOnly) {
       if (!currentUserId || issue.assignee?.accountId !== currentUserId) {
         return false;
       }
     }
-    if (filters.assigneeId && issue.assignee?.accountId !== filters.assigneeId) {
-      return false;
+    if (filters.assigneeId) {
+      if (filters.assigneeId === "__unassigned__") {
+        if (issue.assignee) return false;
+      } else if (issue.assignee?.accountId !== filters.assigneeId) {
+        return false;
+      }
     }
     if (filters.sprintId) {
       if (filters.sprintId === "__backlog__") {
@@ -143,10 +170,11 @@ export function useIssueFilters(
   filters: IssueFilters,
   currentUserId?: string,
   bootstrapSprints: JiraSprint[] = [],
+  bootstrapStatuses: JiraStatus[] = [],
 ) {
   const facets = useMemo(
-    () => extractFilterFacets(issues, bootstrapSprints),
-    [issues, bootstrapSprints],
+    () => extractFilterFacets(issues, bootstrapSprints, bootstrapStatuses),
+    [issues, bootstrapSprints, bootstrapStatuses],
   );
   const filteredIssues = useMemo(
     () => filterIssues(issues, filters, currentUserId),

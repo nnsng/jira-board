@@ -18,15 +18,19 @@ Right-hand inspector panel supporting **multiple open task tabs** (`Ctrl+Click`,
   - Editable `Summary` (saves on Enter or blur).
   - Editable `Description` with Markdown editor/preview, converted to/from Jira Atlassian Document Format (ADF).
   - Property controls: `Status` (valid transitions dropdown), `Assignee` (searchable user picker), `Priority`, `Sprint`, `Labels`, `Story Points`, `Due Date`.
-- **Tab 2 — Comments & History:**
+- **Tab 2 — Comments:**
   - Lazy-loaded (`get_issue_details(issueKey)`) only when the task is opened.
-  - View comments & changelog; add new comment.
+  - View comments and add new comment.
+- **Tab 3 — History:**
+  - View issue changelog history.
+- **Attachments (in Details):**
+  - View image attachment previews/lightbox and download/open non-image attachments.
 - **Quick Create Modal (`C` or `Ctrl+N`):**
   - Fields: `Issue Type` (Task / Bug / Story), `Summary` (required), `Description`, `Priority`, `Assignee`, `Sprint`, `Labels`.
   - Submitting optimistically adds or refreshes the board via `create_issue`.
 
 ## 4. Tauri Commands
-- `get_issue_details(issueKey: string) -> { comments: JiraComment[]; changelog: JiraHistoryItem[] }`
+- `get_issue_details(issueKey: string) -> { comments: JiraComment[]; changelog: JiraHistoryItem[]; attachments: JiraAttachment[] }`
 - `update_issue(issueKey: string, fields: PartialIssueFields) -> void`
 - `add_comment(issueKey: string, bodyAdf: unknown) -> JiraComment`
 - `create_issue(payload: CreateIssuePayload) -> JiraIssue`

@@ -24,6 +24,12 @@ pub fn run() {
             commands::get_issue_transitions,
             commands::transition_issue,
             commands::fetch_avatar,
+            commands::get_issue,
+            commands::get_issue_details,
+            commands::update_issue,
+            commands::add_comment,
+            commands::create_issue,
+            commands::search_assignable_users,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

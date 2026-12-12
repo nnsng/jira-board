@@ -127,7 +127,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               placeholder="company.atlassian.net or jira.company.com"
               value={jiraDomain}
               onChange={(e) => handleDomainChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -141,7 +141,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                 onClick={() => setDeploymentType("cloud")}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
                   deploymentType === "cloud"
-                    ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                    ? "border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
                     : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400"
                 }`}
               >
@@ -152,7 +152,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                 onClick={() => setDeploymentType("datacenter")}
                 className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
                   deploymentType === "datacenter"
-                    ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                    ? "border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
                     : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400"
                 }`}
               >
@@ -175,7 +175,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               placeholder="you@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -195,7 +195,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               placeholder="ATATT3xFfGF0..."
               value={apiToken}
               onChange={(e) => setApiToken(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -214,7 +214,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                 placeholder="PROJ"
                 value={projectKey}
                 onChange={(e) => setProjectKey(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
 
@@ -232,7 +232,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                 placeholder="e.g. 42"
                 value={boardId}
                 onChange={(e) => setBoardId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
           </div>
@@ -276,7 +276,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

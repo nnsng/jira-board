@@ -1,8 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { X, Plus, Trash2, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  X,
+  Plus,
+  Trash2,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  Cloud,
+  Server,
+  Monitor,
+  Sun,
+  Moon,
+} from "lucide-react";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
 import type { AppConfig, DeploymentType, ProjectConfig, ThemeMode } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
+import { Select } from "./ui/Select";
 
 interface SettingsModalProps {
   config: AppConfig;
@@ -233,33 +246,53 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               Jira Type
             </label>
-            <select
+            <Select
+              ariaLabel="Jira Type"
+              size="md"
               value={deploymentType}
-              onChange={(e) =>
-                setDeploymentType(e.target.value as DeploymentType)
-              }
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm"
-            >
-              <option value="cloud">Jira Cloud (Basic + API Token)</option>
-              <option value="datacenter">
-                Jira Data Center / Server (Bearer PAT)
-              </option>
-            </select>
+              onChange={(val) => setDeploymentType(val as DeploymentType)}
+              options={[
+                {
+                  value: "cloud",
+                  label: "Jira Cloud (Basic + API Token)",
+                  icon: <Cloud className="h-3.5 w-3.5 text-sky-500" />,
+                },
+                {
+                  value: "datacenter",
+                  label: "Jira Data Center / Server (Bearer PAT)",
+                  icon: <Server className="h-3.5 w-3.5 text-slate-500" />,
+                },
+              ]}
+            />
           </div>
 
           <div className="space-y-1">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               Theme
             </label>
-            <select
+            <Select
+              ariaLabel="Theme"
+              size="md"
               value={theme}
-              onChange={(e) => setTheme(e.target.value as ThemeMode)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm"
-            >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
+              onChange={(val) => setTheme(val as ThemeMode)}
+              options={[
+                {
+                  value: "system",
+                  label: "System",
+                  icon: <Monitor className="h-3.5 w-3.5 text-slate-500" />,
+                },
+                {
+                  value: "light",
+                  label: "Light",
+                  icon: <Sun className="h-3.5 w-3.5 text-amber-500" />,
+                },
+                {
+                  value: "dark",
+                  label: "Dark",
+                  icon: <Moon className="h-3.5 w-3.5 text-indigo-400" />,
+                },
+              ]}
+            />
           </div>
 
           {testResult && (
@@ -289,7 +322,7 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               Save Changes

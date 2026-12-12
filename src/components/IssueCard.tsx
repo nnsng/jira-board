@@ -1,14 +1,9 @@
 import type { DragEvent, MouseEvent } from "react";
-import {
-  Calendar,
-  Bug,
-  Bookmark,
-  CheckSquare,
-  ArrowUp,
-  CornerDownRight,
-} from "lucide-react";
-import { useJiraAvatar } from "../hooks/useJiraAvatar";
+import { Calendar } from "lucide-react";
 import type { JiraIssue } from "../types/jira";
+import { IssueTypeIcon } from "./IssueTypeBadge";
+import { PriorityBadge } from "./PriorityBadge";
+import { UserAvatar } from "./UserAvatar";
 
 interface IssueCardProps {
   issue: JiraIssue;
@@ -16,34 +11,6 @@ interface IssueCardProps {
   onSelect: (issueKey: string, openInNewTab: boolean) => void;
   onDragStart?: (e: DragEvent<HTMLDivElement>, issue: JiraIssue) => void;
   onDragEnd?: () => void;
-}
-
-const AVATAR_COLORS = [
-  "bg-blue-600",
-  "bg-emerald-600",
-  "bg-violet-600",
-  "bg-amber-600",
-  "bg-rose-600",
-  "bg-cyan-600",
-  "bg-indigo-600",
-  "bg-teal-600",
-];
-
-function getAvatarColor(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-  }
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
-
-function getInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }
 
 function isOverdue(dueDate?: string): boolean {
@@ -61,20 +28,6 @@ export function isSubtaskIssue(issue: JiraIssue): boolean {
   );
 }
 
-function IssueTypeIcon({ issue }: { issue: JiraIssue }) {
-  if (isSubtaskIssue(issue)) {
-    return <CornerDownRight className="h-3.5 w-3.5 text-indigo-500 shrink-0" />;
-  }
-  const lower = issue.issueType?.name.toLowerCase() ?? "";
-  if (lower.includes("bug")) {
-    return <Bug className="h-3.5 w-3.5 text-red-500 shrink-0" />;
-  }
-  if (lower.includes("story")) {
-    return <Bookmark className="h-3.5 w-3.5 text-emerald-500 shrink-0" />;
-  }
-  return <CheckSquare className="h-3.5 w-3.5 text-blue-500 shrink-0" />;
-}
-
 export function IssueCard({
   issue,
   selected = false,
@@ -82,7 +35,6 @@ export function IssueCard({
   onDragStart,
   onDragEnd,
 }: IssueCardProps) {
-  const avatarDataUrl = useJiraAvatar(issue.assignee?.avatarUrl);
   const overdue = isOverdue(issue.dueDate);
   const subtask = isSubtaskIssue(issue);
   const visibleLabels = issue.labels.slice(0, 2);
@@ -106,31 +58,23 @@ export function IssueCard({
       onClick={handleClick}
       onAuxClick={handleAuxClick}
       data-testid={`issue-card-${issue.key}`}
-      className={`[content-visibility:auto] cursor-pointer rounded-lg border bg-white dark:bg-slate-900 p-2.5 space-y-2 shadow-xs transition-colors ${
+      className={`[content-visibility:auto] select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-2.5 space-y-2 shadow-xs transition-colors ${
         subtask ? "border-l-2 border-l-indigo-400 dark:border-l-indigo-500 " : ""
       }${
         selected
-          ? "border-blue-500 ring-1 ring-blue-500"
+          ? "border-brand-500 ring-1 ring-brand-500"
           : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
       }`}
     >
       {/* Row 1: [Type Icon] [Key (whitespace-nowrap)] | [Priority] */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <IssueTypeIcon issue={issue} />
+          <IssueTypeIcon issueType={issue.issueType} />
           <span className="font-mono text-xs font-medium whitespace-nowrap text-slate-500 dark:text-slate-400">
             {issue.key}
           </span>
         </div>
-        {issue.priority && (
-          <span
-            title={`Priority: ${issue.priority.name}`}
-            className="inline-flex items-center gap-0.5 shrink-0 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap"
-          >
-            <ArrowUp className="h-3 w-3 text-amber-500" />
-            {issue.priority.name}
-          </span>
-        )}
+        {issue.priority && <PriorityBadge priority={issue.priority} />}
       </div>
 
       {/* Row 2: Summary (line-clamp-2) */}
@@ -168,24 +112,7 @@ export function IssueCard({
           )}
         </div>
 
-        {issue.assignee &&
-          (avatarDataUrl ? (
-            <img
-              src={avatarDataUrl}
-              alt={issue.assignee.displayName}
-              title={issue.assignee.displayName}
-              className="h-6 w-6 shrink-0 rounded-full object-cover border border-slate-200 dark:border-slate-700"
-            />
-          ) : (
-            <span
-              title={issue.assignee.displayName}
-              className={`h-6 w-6 shrink-0 rounded-full text-white text-[10px] font-semibold flex items-center justify-center ${getAvatarColor(
-                issue.assignee.accountId || issue.assignee.displayName,
-              )}`}
-            >
-              {getInitials(issue.assignee.displayName)}
-            </span>
-          ))}
+        {issue.assignee && <UserAvatar user={issue.assignee} />}
       </div>
     </div>
   );

@@ -59,6 +59,8 @@ export interface JiraIssue {
   issueType?: JiraIssueType;
   parentKey?: string;
   parentSummary?: string;
+  parentStatus?: JiraStatus;
+  parentIssueType?: JiraIssueType;
   assignee?: JiraUser;
   labels: string[];
   storyPoints?: number;
@@ -67,16 +69,81 @@ export interface JiraIssue {
   updated: string;
 }
 
+export interface JiraProjectInfo {
+  key: string;
+  name: string;
+  avatarUrl?: string;
+}
+
 export interface BootstrapData {
   statuses: JiraStatus[];
   issues: JiraIssue[];
   activeSprint?: JiraSprint | null;
   sprints?: JiraSprint[];
   currentUser: JiraUser;
+  project?: JiraProjectInfo | null;
 }
 
 export interface JiraTransition {
   id: string;
   name: string;
   to: JiraStatus;
+}
+
+export interface JiraComment {
+  id: string;
+  author: JiraUser;
+  body: unknown;
+  created: string;
+  updated?: string;
+}
+
+export interface JiraHistoryChange {
+  field: string;
+  fromString?: string;
+  toString?: string;
+}
+
+export interface JiraHistoryItem {
+  id: string;
+  author: JiraUser;
+  created: string;
+  items: JiraHistoryChange[];
+}
+
+export interface JiraAttachment {
+  id: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  content: string;
+  thumbnail?: string;
+}
+
+export interface IssueDetails {
+  comments: JiraComment[];
+  changelog: JiraHistoryItem[];
+  attachments: JiraAttachment[];
+}
+
+export interface PartialIssueFields {
+  summary?: string;
+  description?: unknown;
+  priorityName?: string;
+  assigneeId?: string | null;
+  labels?: string[];
+  storyPoints?: number | null;
+  dueDate?: string | null;
+  sprintId?: number | null;
+}
+
+export interface CreateIssuePayload {
+  projectKey: string;
+  issueType: string;
+  summary: string;
+  description?: unknown;
+  priorityName?: string;
+  assigneeId?: string;
+  sprintId?: number;
+  labels?: string[];
 }

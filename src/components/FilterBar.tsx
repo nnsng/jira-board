@@ -1,135 +1,476 @@
-import { Search, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Search,
+  X,
+  EyeOff,
+  Tag,
+  Tags,
+  CircleDot,
+  CircleDashed,
+  UserX,
+  Users,
+  Shapes,
+  Flag,
+  Plus,
+  ChevronRight,
+  ChevronLeft,
+  Check,
+} from "lucide-react";
 import {
   DEFAULT_FILTERS,
   type FilterFacets,
   type IssueFilters,
 } from "../hooks/useIssueFilters";
+import { IssueTypeIcon } from "./IssueTypeBadge";
+import { PriorityBadge } from "./PriorityBadge";
+import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
+import { UserAvatar } from "./UserAvatar";
+import type { JiraUser } from "../types/jira";
+import type { WorkspaceView } from "./Sidebar";
+import { Select } from "./ui/Select";
 
 interface FilterBarProps {
+  view: WorkspaceView;
   filters: IssueFilters;
   facets: FilterFacets;
+  currentUser?: JiraUser;
   onChange: (next: IssueFilters) => void;
-  hideMyIssuesToggle?: boolean;
-  totalCount: number;
-  filteredCount: number;
 }
 
+interface PageFilterConfig {
+  searchPlaceholder: string;
+  showType: boolean;
+  showStatus: boolean;
+  showAssignee: boolean;
+  showUnassigned: boolean;
+  showPriority: boolean;
+  showLabel: boolean;
+}
+
+type FilterCategory = "type" | "priority" | "label";
+
+const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
+  board: {
+    searchPlaceholder: "Search board...",
+    showType: true,
+    showStatus: false,
+    showAssignee: true,
+    showUnassigned: true,
+    showPriority: true,
+    showLabel: true,
+  },
+  "my-issues": {
+    searchPlaceholder: "Search my issues...",
+    showType: true,
+    showStatus: true,
+    showAssignee: false,
+    showUnassigned: false,
+    showPriority: true,
+    showLabel: true,
+  },
+  sprint: {
+    searchPlaceholder: "Search sprint & backlog...",
+    showType: true,
+    showStatus: true,
+    showAssignee: true,
+    showUnassigned: true,
+    showPriority: true,
+    showLabel: false,
+  },
+};
+
 export function FilterBar({
+  view,
   filters,
   facets,
+  currentUser,
   onChange,
-  hideMyIssuesToggle = false,
-  totalCount,
-  filteredCount,
 }: FilterBarProps) {
+  const cfg = PAGE_FILTER_CONFIG[view];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState<FilterCategory | null>(
+    null,
+  );
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handleMouseDown(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+        setActiveCategory(null);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setActiveCategory(null);
+      }
+    }
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const hasTypeFilter =
+    cfg.showType && (filters.hideSubtasks || Boolean(filters.issueType));
+  const hasPriorityFilter = cfg.showPriority && Boolean(filters.priorityId);
+  const hasLabelFilter = cfg.showLabel && Boolean(filters.label);
+
   const hasActiveFilter =
     Boolean(filters.search) ||
-    (!hideMyIssuesToggle && filters.myIssuesOnly) ||
-    filters.hideSubtasks ||
-    Boolean(filters.issueType) ||
-    Boolean(filters.assigneeId) ||
-    Boolean(filters.priorityId) ||
-    Boolean(filters.label);
+    hasTypeFilter ||
+    (cfg.showStatus && Boolean(filters.statusId)) ||
+    (cfg.showAssignee && Boolean(filters.assigneeId)) ||
+    hasPriorityFilter ||
+    hasLabelFilter;
 
-  const typeSelectValue = filters.hideSubtasks
-    ? "__hide_subtasks__"
-    : filters.issueType;
+  const selectedPriority = facets.priorities.find(
+    (p) => p.id === filters.priorityId,
+  );
 
-  function handleTypeChange(value: string) {
+  const typeLabel = filters.hideSubtasks
+    ? "Hide Sub-tasks"
+    : filters.issueType || "";
+
+  const availableCategories: {
+    id: FilterCategory;
+    label: string;
+    icon: React.ReactNode;
+    activeText?: string;
+  }[] = [
+    ...(cfg.showType
+      ? [
+          {
+            id: "type" as const,
+            label: "Type",
+            icon: <Shapes className="h-3.5 w-3.5 text-slate-400" />,
+            activeText: typeLabel || undefined,
+          },
+        ]
+      : []),
+    ...(cfg.showPriority
+      ? [
+          {
+            id: "priority" as const,
+            label: "Priority",
+            icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
+            activeText: selectedPriority?.name,
+          },
+        ]
+      : []),
+    ...(cfg.showLabel && facets.labels.length > 0
+      ? [
+          {
+            id: "label" as const,
+            label: "Label",
+            icon: <Tags className="h-3.5 w-3.5 text-slate-400" />,
+            activeText: filters.label || undefined,
+          },
+        ]
+      : []),
+  ];
+
+  function closeMenu() {
+    setMenuOpen(false);
+    setActiveCategory(null);
+  }
+
+  function handleSelectType(value: string) {
     if (value === "__hide_subtasks__") {
       onChange({ ...filters, hideSubtasks: true, issueType: "" });
     } else {
       onChange({ ...filters, hideSubtasks: false, issueType: value });
     }
+    closeMenu();
   }
 
   return (
-    <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 flex items-center gap-2 overflow-x-auto">
-      <div className="relative flex-1 min-w-[160px] max-w-xs">
+    <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 flex flex-wrap items-center gap-2 select-none">
+      <div className="relative flex-1 min-w-[140px] max-w-xs">
         <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           aria-label="Filter issues"
-          placeholder="Search key or summary..."
+          placeholder={cfg.searchPlaceholder}
           value={filters.search}
           onChange={(e) => onChange({ ...filters, search: e.target.value })}
-          className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-8 pr-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="h-7 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 select-text"
         />
       </div>
 
-      {!hideMyIssuesToggle && (
-        <button
-          type="button"
-          onClick={() =>
-            onChange({ ...filters, myIssuesOnly: !filters.myIssuesOnly })
-          }
-          className={`shrink-0 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-            filters.myIssuesOnly
-              ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
-              : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          My Issues
-        </button>
+      {cfg.showStatus && (
+        <Select
+          ariaLabel="Filter by Status"
+          value={filters.statusId}
+          onChange={(val) => onChange({ ...filters, statusId: val })}
+          options={[
+            {
+              value: "",
+              label: "All Statuses",
+              icon: <CircleDashed className="h-3.5 w-3.5 text-slate-400" />,
+            },
+            {
+              value: "__not_done__",
+              label: "Hide Done",
+              icon: <CircleDot className="h-3.5 w-3.5 text-brand-500" />,
+            },
+            ...facets.statuses.map((st) => ({
+              value: st.id,
+              label: formatStatusTitleCase(st.name),
+              icon: <StatusIcon status={st} />,
+            })),
+          ]}
+        />
       )}
 
-      <select
-        aria-label="Filter by Type"
-        value={typeSelectValue}
-        onChange={(e) => handleTypeChange(e.target.value)}
-        className="shrink-0 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs"
-      >
-        <option value="">All Types</option>
-        <option value="__hide_subtasks__">Hide Sub-tasks</option>
-        {facets.issueTypes.map((t) => (
-          <option key={t} value={t}>
-            {t}
-          </option>
-        ))}
-      </select>
+      {cfg.showAssignee && (
+        <Select
+          ariaLabel="Filter by Assignee"
+          value={filters.assigneeId}
+          onChange={(val) => onChange({ ...filters, assigneeId: val })}
+          options={[
+            {
+              value: "",
+              label: "All Assignees",
+              icon: <Users className="h-3.5 w-3.5 text-slate-400" />,
+            },
+            ...(currentUser
+              ? [
+                  {
+                    value: currentUser.accountId,
+                    label: `${currentUser.displayName} (Me)`,
+                    icon: <UserAvatar user={currentUser} sizeClass="h-4 w-4" />,
+                  },
+                ]
+              : []),
+            ...(cfg.showUnassigned
+              ? [
+                  {
+                    value: "__unassigned__",
+                    label: "Unassigned",
+                    icon: <UserX className="h-3.5 w-3.5 text-slate-400" />,
+                  },
+                ]
+              : []),
+            ...facets.assignees
+              .filter((a) => a.accountId !== currentUser?.accountId)
+              .map((a) => ({
+                value: a.accountId,
+                label: a.displayName,
+                icon: <UserAvatar user={a} sizeClass="h-4 w-4" />,
+              })),
+          ]}
+        />
+      )}
 
-      <select
-        aria-label="Filter by Assignee"
-        value={filters.assigneeId}
-        onChange={(e) => onChange({ ...filters, assigneeId: e.target.value })}
-        className="shrink-0 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs"
-      >
-        <option value="">All Assignees</option>
-        {facets.assignees.map((a) => (
-          <option key={a.accountId} value={a.accountId}>
-            {a.displayName}
-          </option>
-        ))}
-      </select>
+      {availableCategories.length > 0 && (
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            aria-label="Add Filter"
+            aria-expanded={menuOpen}
+            onClick={() => {
+              setMenuOpen((prev) => !prev);
+              setActiveCategory(null);
+            }}
+            className={`h-7 inline-flex items-center gap-1 rounded-lg border px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+              menuOpen
+                ? "border-brand-500 ring-2 ring-brand-500/20 bg-brand-50/50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900"
+            }`}
+          >
+            <Plus className="h-3.5 w-3.5 text-slate-400" />
+            <span>Filter</span>
+          </button>
 
-      <select
-        aria-label="Filter by Priority"
-        value={filters.priorityId}
-        onChange={(e) => onChange({ ...filters, priorityId: e.target.value })}
-        className="shrink-0 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs"
-      >
-        <option value="">All Priorities</option>
-        {facets.priorities.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+          {menuOpen && (
+            <div className="absolute left-0 top-full mt-1 z-50 min-w-[200px] max-w-[260px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-xs">
+              {activeCategory === null ? (
+                availableCategories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setActiveCategory(cat.id)}
+                    className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      {cat.icon}
+                      <span>{cat.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                      {cat.activeText && (
+                        <span className="max-w-[90px] truncate text-brand-600 dark:text-brand-400 font-medium">
+                          {cat.activeText}
+                        </span>
+                      )}
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory(null)}
+                    className="w-full px-2.5 py-1.5 flex items-center gap-1.5 text-left font-medium text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer mb-0.5"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>
+                      {activeCategory === "type"
+                        ? "Type"
+                        : activeCategory === "priority"
+                          ? "Priority"
+                          : "Label"}
+                    </span>
+                  </button>
 
-      {facets.labels.length > 0 && (
-        <select
-          aria-label="Filter by Label"
-          value={filters.label}
-          onChange={(e) => onChange({ ...filters, label: e.target.value })}
-          className="shrink-0 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1 text-xs"
-        >
-          <option value="">All Labels</option>
-          {facets.labels.map((lbl) => (
-            <option key={lbl} value={lbl}>
-              {lbl}
-            </option>
-          ))}
-        </select>
+                  <div className="max-h-60 overflow-y-auto py-0.5">
+                    {activeCategory === "type" && (
+                      <>
+                        <FilterMenuItem
+                          icon={<Shapes className="h-3.5 w-3.5 text-slate-400" />}
+                          label="All Types"
+                          selected={!filters.hideSubtasks && !filters.issueType}
+                          onClick={() => handleSelectType("")}
+                        />
+                        <FilterMenuItem
+                          icon={<EyeOff className="h-3.5 w-3.5 text-slate-400" />}
+                          label="Hide Sub-tasks"
+                          selected={filters.hideSubtasks}
+                          onClick={() => handleSelectType("__hide_subtasks__")}
+                        />
+                        {facets.issueTypes.map((t) => (
+                          <FilterMenuItem
+                            key={t}
+                            icon={
+                              <IssueTypeIcon
+                                issueType={{ id: t, name: t }}
+                                className="h-3.5 w-3.5"
+                              />
+                            }
+                            label={t}
+                            selected={!filters.hideSubtasks && filters.issueType === t}
+                            onClick={() => handleSelectType(t)}
+                          />
+                        ))}
+                      </>
+                    )}
+
+                    {activeCategory === "priority" && (
+                      <>
+                        <FilterMenuItem
+                          icon={<Flag className="h-3.5 w-3.5 text-slate-400" />}
+                          label="All Priorities"
+                          selected={!filters.priorityId}
+                          onClick={() => {
+                            onChange({ ...filters, priorityId: "" });
+                            closeMenu();
+                          }}
+                        />
+                        {facets.priorities.map((p) => (
+                          <FilterMenuItem
+                            key={p.id}
+                            icon={<PriorityBadge priority={p} showLabel={false} />}
+                            label={p.name}
+                            selected={filters.priorityId === p.id}
+                            onClick={() => {
+                              onChange({ ...filters, priorityId: p.id });
+                              closeMenu();
+                            }}
+                          />
+                        ))}
+                      </>
+                    )}
+
+                    {activeCategory === "label" && (
+                      <>
+                        <FilterMenuItem
+                          icon={<Tags className="h-3.5 w-3.5 text-slate-400" />}
+                          label="All Labels"
+                          selected={!filters.label}
+                          onClick={() => {
+                            onChange({ ...filters, label: "" });
+                            closeMenu();
+                          }}
+                        />
+                        {facets.labels.map((lbl) => (
+                          <FilterMenuItem
+                            key={lbl}
+                            icon={<Tag className="h-3 w-3 text-slate-400" />}
+                            label={lbl}
+                            selected={filters.label === lbl}
+                            onClick={() => {
+                              onChange({ ...filters, label: lbl });
+                              closeMenu();
+                            }}
+                          />
+                        ))}
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {hasTypeFilter && (
+        <span className="h-7 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2 text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+          {filters.hideSubtasks ? (
+            <EyeOff className="h-3.5 w-3.5" />
+          ) : (
+            <IssueTypeIcon
+              issueType={{ id: filters.issueType, name: filters.issueType }}
+              className="h-3.5 w-3.5"
+            />
+          )}
+          <span>{typeLabel}</span>
+          <button
+            type="button"
+            aria-label="Remove type filter"
+            onClick={() =>
+              onChange({ ...filters, hideSubtasks: false, issueType: "" })
+            }
+            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+
+      {hasPriorityFilter && selectedPriority && (
+        <span className="h-7 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2 text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+          <PriorityBadge priority={selectedPriority} showLabel={false} />
+          <span>{selectedPriority.name}</span>
+          <button
+            type="button"
+            aria-label="Remove priority filter"
+            onClick={() => onChange({ ...filters, priorityId: "" })}
+            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+
+      {hasLabelFilter && (
+        <span className="h-7 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2 text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+          <Tag className="h-3 w-3" />
+          <span>{filters.label}</span>
+          <button
+            type="button"
+            aria-label="Remove label filter"
+            onClick={() => onChange({ ...filters, label: "" })}
+            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
       )}
 
       {hasActiveFilter && (
@@ -139,18 +480,44 @@ export function FilterBar({
             onChange({
               ...DEFAULT_FILTERS,
               sprintId: filters.sprintId,
-              myIssuesOnly: hideMyIssuesToggle ? filters.myIssuesOnly : false,
+              myIssuesOnly: view === "my-issues",
             })
           }
-          className="shrink-0 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="shrink-0 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
         >
           <X className="h-3 w-3" /> Clear
         </button>
       )}
-
-      <span className="ml-auto shrink-0 text-xs text-slate-400">
-        {filteredCount} / {totalCount}
-      </span>
     </div>
+  );
+}
+
+function FilterMenuItem({
+  icon,
+  label,
+  selected,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer ${
+        selected
+          ? "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 font-medium"
+          : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+      }`}
+    >
+      <span className="flex items-center gap-2 min-w-0">
+        <span className="shrink-0 flex items-center">{icon}</span>
+        <span className="truncate">{label}</span>
+      </span>
+      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-brand-600" />}
+    </button>
   );
 }

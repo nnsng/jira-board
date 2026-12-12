@@ -1,15 +1,18 @@
 import {
   Kanban,
-  List,
   Layers,
   UserCheck,
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
+  FolderKanban,
 } from "lucide-react";
 import type { ProjectConfig } from "../types/config";
+import type { JiraUser } from "../types/jira";
+import { Select } from "./ui/Select";
+import { UserAvatar } from "./UserAvatar";
 
-export type WorkspaceView = "board" | "list" | "sprint" | "my-issues";
+export type WorkspaceView = "board" | "sprint" | "my-issues";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -20,11 +23,11 @@ interface SidebarProps {
   projects: ProjectConfig[];
   activeProjectKey: string;
   onSwitchProject: (projectKey: string) => void;
+  currentUser?: JiraUser;
 }
 
 const NAV_ITEMS: { id: WorkspaceView; label: string; icon: typeof Kanban }[] = [
   { id: "board", label: "Board", icon: Kanban },
-  { id: "list", label: "List", icon: List },
   { id: "sprint", label: "Sprint & Backlog", icon: Layers },
   { id: "my-issues", label: "My Issues", icon: UserCheck },
 ];
@@ -38,6 +41,7 @@ export function Sidebar({
   projects,
   activeProjectKey,
   onSwitchProject,
+  currentUser,
 }: SidebarProps) {
   return (
     <aside
@@ -72,19 +76,18 @@ export function Sidebar({
           <label className="block text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-1 px-1">
             Project
           </label>
-          <select
-            aria-label="Project Switcher"
+          <Select
+            ariaLabel="Project Switcher"
             value={activeProjectKey}
-            onChange={(e) => onSwitchProject(e.target.value)}
-            className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5 text-xs font-medium"
-          >
-            {projects.map((p, idx) => (
-              <option key={p.projectKey} value={p.projectKey}>
-                {p.label ? `${p.label} (${p.projectKey})` : p.projectKey}
-                {idx < 9 ? ` · Ctrl+${idx + 1}` : ""}
-              </option>
-            ))}
-          </select>
+            onChange={onSwitchProject}
+            options={projects.map((p, idx) => ({
+              value: p.projectKey,
+              label: `${p.label ? `${p.label} (${p.projectKey})` : p.projectKey}${
+                idx < 9 ? ` · Ctrl+${idx + 1}` : ""
+              }`,
+              icon: <FolderKanban className="h-3.5 w-3.5 text-brand-500" />,
+            }))}
+          />
         </div>
       )}
 
@@ -99,7 +102,7 @@ export function Sidebar({
               title={collapsed ? label : undefined}
               className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
                 active
-                  ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                  ? "bg-brand-50 text-brand-800 dark:bg-brand-950/60 dark:text-brand-300"
                   : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
@@ -110,7 +113,22 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="p-2 border-t border-slate-200 dark:border-slate-800">
+      <div className="p-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+        {currentUser && (
+          <div
+            title={currentUser.displayName}
+            className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${
+              collapsed ? "justify-center" : ""
+            }`}
+          >
+            <UserAvatar user={currentUser} sizeClass="h-6 w-6" />
+            {!collapsed && (
+              <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+                {currentUser.displayName}
+              </span>
+            )}
+          </div>
+        )}
         <button
           type="button"
           onClick={onOpenSettings}
