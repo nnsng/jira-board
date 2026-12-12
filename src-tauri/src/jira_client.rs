@@ -172,6 +172,8 @@ pub struct JiraAttachment {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueDetails {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<Value>,
     pub comments: Vec<JiraComment>,
     pub changelog: Vec<JiraHistoryItem>,
     #[serde(default)]
@@ -713,45 +715,9 @@ fn parse_project_info(value: &Value, fallback_key: &str) -> Option<JiraProjectIn
     })
 }
 
-pub async fn fetch_project_bootstrap(
-    client: &Client,
-    jira_domain: &str,
-    deployment_type: DeploymentType,
-    email: &str,
-    api_token: &str,
-    project_key: &str,
-    board_id: Option<u64>,
-) -> Result<BootstrapData, AppError> {
-    let domain = normalize_domain(jira_domain);
-    let encoded_key = urlencoding::encode(project_key);
-
-    let (api_ver, search_path) = match deployment_type {
-        DeploymentType::Cloud => ("3", "rest/api/3/search/jql"),
-        DeploymentType::DataCenter => ("2", "rest/api/2/search"),
-    };
-
-    let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
-    let project_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}");
-    let statuses_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
-    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
-    let search_url = format!("https://{domain}/{search_path}");
-
-    let (myself_res, project_res, statuses_res, fields_res, sprints) = tokio::join!(
-        send_json(client.get(myself_url), deployment_type, email, api_token),
-        send_json(client.get(project_url), deployment_type, email, api_token),
-        send_json(client.get(statuses_url), deployment_type, email, api_token),
-        send_json(client.get(fields_url), deployment_type, email, api_token),
-        fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id)
-    );
-
-    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_res.ok().as_ref());
-
-    let jql = format!(
-        "project = {project_key} AND (sprint in openSprints() OR statusCategory != Done) ORDER BY updated DESC"
-    );
-    let fields_list = vec![
+fn build_slim_fields_list(sprint_field_id: &str, story_points_field_id: &str) -> Vec<String> {
+    vec![
         "summary".to_string(),
-        "description".to_string(),
         "status".to_string(),
         "priority".to_string(),
         "issuetype".to_string(),
@@ -761,9 +727,27 @@ pub async fn fetch_project_bootstrap(
         "labels".to_string(),
         "duedate".to_string(),
         "updated".to_string(),
-        story_points_field_id.clone(),
-        sprint_field_id.clone(),
-    ];
+        story_points_field_id.to_string(),
+        sprint_field_id.to_string(),
+    ]
+}
+
+async fn search_jql_with_subtasks(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    jql: &str,
+    sprint_field_id: &str,
+    story_points_field_id: &str,
+) -> Result<Vec<JiraIssue>, AppError> {
+    let search_path = match deployment_type {
+        DeploymentType::Cloud => "rest/api/3/search/jql",
+        DeploymentType::DataCenter => "rest/api/2/search",
+    };
+    let search_url = format!("https://{domain}/{search_path}");
+    let fields_list = build_slim_fields_list(sprint_field_id, story_points_field_id);
 
     let mut issues: Vec<JiraIssue> = Vec::new();
     let mut seen_keys: HashSet<String> = HashSet::new();
@@ -803,7 +787,7 @@ pub async fn fetch_project_bootstrap(
         .await?;
 
         let page_issues =
-            parse_issues_search(&page_json, &sprint_field_id, &story_points_field_id);
+            parse_issues_search(&page_json, sprint_field_id, story_points_field_id);
         let page_count = page_issues.len() as u64;
 
         for issue in page_issues {
@@ -848,7 +832,7 @@ pub async fn fetch_project_bootstrap(
         }
     }
 
-    // Fetch any subtasks referenced by active Stories that weren't returned by the main JQL (e.g., Done subtasks)
+    // Fetch any subtasks referenced by parent Stories that weren't returned by the main JQL (e.g., Done subtasks)
     let to_fetch: Vec<String> = missing_subtask_keys
         .into_iter()
         .filter(|k| seen_keys.insert(k.clone()))
@@ -874,10 +858,61 @@ pub async fn fetch_project_bootstrap(
         .await
         {
             let sub_issues =
-                parse_issues_search(&sub_json, &sprint_field_id, &story_points_field_id);
+                parse_issues_search(&sub_json, sprint_field_id, story_points_field_id);
             issues.extend(sub_issues);
         }
     }
+
+    Ok(issues)
+}
+
+pub async fn fetch_project_bootstrap(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+    board_id: Option<u64>,
+) -> Result<BootstrapData, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(project_key);
+
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+
+    let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
+    let project_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}");
+    let statuses_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
+    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
+
+    let (myself_res, project_res, statuses_res, fields_res, sprints) = tokio::join!(
+        send_json(client.get(myself_url), deployment_type, email, api_token),
+        send_json(client.get(project_url), deployment_type, email, api_token),
+        send_json(client.get(statuses_url), deployment_type, email, api_token),
+        send_json(client.get(fields_url), deployment_type, email, api_token),
+        fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id)
+    );
+
+    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_res.ok().as_ref());
+
+    // Phase 1 (Immediate UI): fetch open-sprint issues first for fast initial Board render
+    let jql = format!(
+        "project = {project_key} AND sprint in openSprints() ORDER BY updated DESC"
+    );
+    let issues = search_jql_with_subtasks(
+        client,
+        &domain,
+        deployment_type,
+        email,
+        api_token,
+        &jql,
+        &sprint_field_id,
+        &story_points_field_id,
+    )
+    .await?;
 
     let current_user = parse_myself(&myself_res?)?;
     let project = project_res
@@ -897,6 +932,39 @@ pub async fn fetch_project_bootstrap(
         current_user,
         project,
     })
+}
+
+pub async fn fetch_project_backlog(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+) -> Result<Vec<JiraIssue>, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
+    let fields_res = send_json(client.get(fields_url), deployment_type, email, api_token).await;
+    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_res.ok().as_ref());
+
+    let jql = format!(
+        "project = {project_key} AND (sprint is EMPTY OR sprint not in openSprints()) AND statusCategory != Done ORDER BY updated DESC"
+    );
+    search_jql_with_subtasks(
+        client,
+        &domain,
+        deployment_type,
+        email,
+        api_token,
+        &jql,
+        &sprint_field_id,
+        &story_points_field_id,
+    )
+    .await
 }
 
 pub async fn get_issue(
@@ -1145,7 +1213,14 @@ pub fn parse_issue_details(value: &Value) -> IssueDetails {
         })
         .unwrap_or_default();
 
+    let description = value
+        .get("fields")
+        .and_then(|f| f.get("description"))
+        .filter(|v| !v.is_null())
+        .cloned();
+
     IssueDetails {
+        description,
         comments,
         changelog,
         attachments,
@@ -1167,7 +1242,7 @@ pub async fn get_issue_details(
         DeploymentType::DataCenter => "2",
     };
     let url = format!(
-        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}?expand=changelog&fields=comment,attachment"
+        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}?expand=changelog&fields=description,comment,attachment"
     );
     let json = send_json(client.get(url), deployment_type, email, api_token).await?;
     Ok(parse_issue_details(&json))

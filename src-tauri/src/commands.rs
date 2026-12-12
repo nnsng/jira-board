@@ -294,6 +294,28 @@ pub async fn search_assignable_users(
 }
 
 #[tauri::command]
+pub async fn fetch_project_backlog(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    project_key: String,
+) -> Result<Vec<JiraIssue>, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::fetch_project_backlog(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &project_key,
+    )
+    .await
+}
+
+#[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), AppError> {
     let trimmed = url.trim();
     if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {

@@ -121,6 +121,7 @@ export interface JiraAttachment {
 }
 
 export interface IssueDetails {
+  description?: unknown;
   comments: JiraComment[];
   changelog: JiraHistoryItem[];
   attachments: JiraAttachment[];

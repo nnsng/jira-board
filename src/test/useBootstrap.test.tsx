@@ -12,6 +12,7 @@ vi.mock("../lib/tauri", async () => {
   return {
     ...actual,
     fetchProjectBootstrap: vi.fn(),
+    fetchProjectBacklog: vi.fn().mockResolvedValue([]),
   };
 });
 
@@ -66,5 +67,55 @@ describe("useBootstrap", () => {
       expect(result.current.connectionState).toBe("disconnected");
     });
     expect(result.current.error?.kind).toBe("NetworkError");
+  });
+
+  it("merges Phase 2 background backlog issues without duplicating Phase 1 issues", async () => {
+    vi.mocked(tauri.fetchProjectBootstrap).mockResolvedValueOnce({
+      statuses: [{ id: "1", name: "To Do", statusCategory: "To Do" }],
+      issues: [
+        {
+          id: "1",
+          key: "PROJ-1",
+          summary: "Open sprint issue",
+          status: { id: "1", name: "To Do", statusCategory: "To Do" },
+          labels: [],
+          updated: "",
+        },
+      ],
+      activeSprint: null,
+      currentUser: { accountId: "acc-1", displayName: "Jane Doe" },
+    });
+
+    vi.mocked(tauri.fetchProjectBacklog).mockResolvedValueOnce([
+      {
+        id: "1",
+        key: "PROJ-1",
+        summary: "Duplicate open sprint issue",
+        status: { id: "1", name: "To Do", statusCategory: "To Do" },
+        labels: [],
+        updated: "",
+      },
+      {
+        id: "2",
+        key: "PROJ-2",
+        summary: "Backlog issue",
+        status: { id: "1", name: "To Do", statusCategory: "To Do" },
+        labels: [],
+        updated: "",
+      },
+    ]);
+
+    const { result } = renderHook(() => useBootstrap("PROJ"), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => {
+      expect(result.current.data?.issues).toHaveLength(2);
+    });
+    expect(result.current.data?.issues.map((i) => i.key)).toEqual([
+      "PROJ-1",
+      "PROJ-2",
+    ]);
+    expect(result.current.data?.issues[0].summary).toBe("Open sprint issue");
   });
 });

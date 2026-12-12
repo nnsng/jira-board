@@ -64,6 +64,13 @@ export function useUpdateIssue(
             }),
           });
         }
+        if (fields.description !== undefined) {
+          queryClient.setQueryData<IssueDetails>(
+            issueDetailsQueryKey(issueKey),
+            (prev) =>
+              prev ? { ...prev, description: fields.description } : prev,
+          );
+        }
         return { previous };
       },
       onError: (err, _vars, context) => {
@@ -72,8 +79,13 @@ export function useUpdateIssue(
         }
         onErrorToast(parseAppError(err).message);
       },
-      onSettled: () => {
+      onSettled: (_data, _err, vars) => {
         void queryClient.invalidateQueries({ queryKey });
+        if (vars.fields.description !== undefined) {
+          void queryClient.invalidateQueries({
+            queryKey: issueDetailsQueryKey(vars.issueKey),
+          });
+        }
       },
     },
   );

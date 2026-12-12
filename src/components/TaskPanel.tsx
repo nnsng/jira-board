@@ -226,7 +226,9 @@ export function TaskPanel({
 
   if (!activeIssue) return null;
 
-  const baseDescriptionMd = adfToMarkdown(activeIssue.description);
+  const effectiveDescription =
+    detailsQuery.data?.description ?? activeIssue.description;
+  const baseDescriptionMd = adfToMarkdown(effectiveDescription);
   const currentDraft = draftsByKey[activeIssue.key] ?? {};
   const descriptionValue = currentDraft.description ?? baseDescriptionMd;
   const commentValue = currentDraft.comment ?? "";
@@ -828,6 +830,13 @@ export function TaskPanel({
                   attachments={detailsQuery.data?.attachments}
                   onOpenAttachment={(att) => void handlePreviewImage(att)}
                 />
+              </div>
+            ) : !descriptionValue &&
+              detailsQuery.isLoading &&
+              activeIssue.description === undefined ? (
+              <div className="flex items-center gap-2 text-sm text-slate-400 py-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Loading description...
               </div>
             ) : (
               <button

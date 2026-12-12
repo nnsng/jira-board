@@ -3,8 +3,6 @@ import {
   Search,
   X,
   EyeOff,
-  Tag,
-  Tags,
   CircleDot,
   CircleDashed,
   UserX,
@@ -43,10 +41,9 @@ interface PageFilterConfig {
   showAssignee: boolean;
   showUnassigned: boolean;
   showPriority: boolean;
-  showLabel: boolean;
 }
 
-type FilterCategory = "status" | "assignee" | "type" | "priority" | "label";
+type FilterCategory = "status" | "assignee" | "type" | "priority";
 
 const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
   board: {
@@ -56,7 +53,6 @@ const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
     showAssignee: true,
     showUnassigned: true,
     showPriority: true,
-    showLabel: true,
   },
   "my-issues": {
     searchPlaceholder: "Search my issues...",
@@ -65,7 +61,6 @@ const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
     showAssignee: false,
     showUnassigned: false,
     showPriority: true,
-    showLabel: true,
   },
   sprint: {
     searchPlaceholder: "Search sprint & backlog...",
@@ -74,7 +69,6 @@ const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
     showAssignee: true,
     showUnassigned: true,
     showPriority: true,
-    showLabel: false,
   },
 };
 
@@ -119,15 +113,13 @@ export function FilterBar({
   const hasTypeFilter =
     cfg.showType && (filters.hideSubtasks || Boolean(filters.issueType));
   const hasPriorityFilter = cfg.showPriority && Boolean(filters.priorityId);
-  const hasLabelFilter = cfg.showLabel && Boolean(filters.label);
 
   const hasActiveFilter =
     Boolean(filters.search) ||
     hasStatusFilter ||
     hasAssigneeFilter ||
     hasTypeFilter ||
-    hasPriorityFilter ||
-    hasLabelFilter;
+    hasPriorityFilter;
 
   const selectedStatus = facets.statuses.find((s) => s.id === filters.statusId);
   const statusLabel =
@@ -203,16 +195,6 @@ export function FilterBar({
             label: "Priority",
             icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
             activeText: selectedPriority?.name,
-          },
-        ]
-      : []),
-    ...(cfg.showLabel && facets.labels.length > 0
-      ? [
-          {
-            id: "label" as const,
-            label: "Label",
-            icon: <Tags className="h-3.5 w-3.5 text-slate-400" />,
-            activeText: filters.label || undefined,
           },
         ]
       : []),
@@ -305,9 +287,7 @@ export function FilterBar({
                           ? "Assignee"
                           : activeCategory === "type"
                             ? "Type"
-                            : activeCategory === "priority"
-                              ? "Priority"
-                              : "Label"}
+                            : "Priority"}
                     </span>
                   </button>
 
@@ -459,32 +439,6 @@ export function FilterBar({
                         ))}
                       </>
                     )}
-
-                    {activeCategory === "label" && (
-                      <>
-                        <FilterMenuItem
-                          icon={<Tags className="h-3.5 w-3.5 text-slate-400" />}
-                          label="All Labels"
-                          selected={!filters.label}
-                          onClick={() => {
-                            onChange({ ...filters, label: "" });
-                            closeMenu();
-                          }}
-                        />
-                        {facets.labels.map((lbl) => (
-                          <FilterMenuItem
-                            key={lbl}
-                            icon={<Tag className="h-3 w-3 text-slate-400" />}
-                            label={lbl}
-                            selected={filters.label === lbl}
-                            onClick={() => {
-                              onChange({ ...filters, label: lbl });
-                              closeMenu();
-                            }}
-                          />
-                        ))}
-                      </>
-                    )}
                   </div>
                 </>
               )}
@@ -565,21 +519,6 @@ export function FilterBar({
             type="button"
             aria-label="Remove priority filter"
             onClick={() => onChange({ ...filters, priorityId: "" })}
-            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </span>
-      )}
-
-      {hasLabelFilter && (
-        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
-          <Tag className="h-3 w-3" />
-          <span>{filters.label}</span>
-          <button
-            type="button"
-            aria-label="Remove label filter"
-            onClick={() => onChange({ ...filters, label: "" })}
             className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
           >
             <X className="h-3 w-3" />

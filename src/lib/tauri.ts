@@ -70,6 +70,12 @@ export async function fetchProjectBootstrap(
   return invoke<BootstrapData>("fetch_project_bootstrap", { projectKey });
 }
 
+export async function fetchProjectBacklog(
+  projectKey: string,
+): Promise<JiraIssue[]> {
+  return invoke<JiraIssue[]>("fetch_project_backlog", { projectKey });
+}
+
 export async function getIssueTransitions(
   issueKey: string,
 ): Promise<JiraTransition[]> {

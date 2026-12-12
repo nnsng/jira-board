@@ -10,7 +10,9 @@ import {
   FolderKanban,
   Search,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useBootstrap } from "../hooks/useBootstrap";
+import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
 import {
   DEFAULT_FILTERS,
   useIssueFilters,
@@ -135,9 +137,19 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     }
   }, [config.activeProjectKey, filtersByView]);
 
+  const queryClient = useQueryClient();
   const { data, error, connectionState, refetch, isFetching } = useBootstrap(
     config.activeProjectKey,
   );
+
+  const handleManualSync = useCallback(() => {
+    void refetch();
+    for (const key of openTabKeys) {
+      void queryClient.invalidateQueries({
+        queryKey: issueDetailsQueryKey(key),
+      });
+    }
+  }, [refetch, openTabKeys, queryClient]);
 
   const pushErrorToast = useCallback((message: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -423,7 +435,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
       }
       if (e.key.toLowerCase() === "r") {
         e.preventDefault();
-        void refetch();
+        handleManualSync();
         return;
       }
       if (e.key.toLowerCase() === "s") {
@@ -454,7 +466,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     handleCloseTab,
     handleSelectIssue,
     handleMoveIssue,
-    refetch,
+    handleManualSync,
     cmdkOpen,
     quickCreateOpen,
     settingsOpen,
@@ -581,7 +593,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
             <button
               type="button"
               data-testid="connection-indicator"
-              onClick={() => refetch()}
+              onClick={handleManualSync}
               disabled={isFetching}
               title={
                 connectionState === "disconnected"
@@ -645,7 +657,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               )}
               <button
                 type="button"
-                onClick={() => refetch()}
+                onClick={handleManualSync}
                 className="rounded-md border border-amber-400 dark:border-amber-700 px-2.5 py-1 font-medium hover:bg-amber-100 dark:hover:bg-amber-900"
               >
                 Retry
@@ -776,7 +788,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onSwitchProject={(key) => void handleSwitchProject(key)}
         onOpenQuickCreate={() => setQuickCreateOpen(true)}
-        onRefresh={() => void refetch()}
+        onRefresh={handleManualSync}
         onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
         onToggleTheme={() => void handleToggleTheme()}
         onTransitionStatus={handleMoveIssue}
