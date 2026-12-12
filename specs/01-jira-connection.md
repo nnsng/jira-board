@@ -14,7 +14,8 @@ export interface ProjectConfig {
 }
 
 export interface AppConfig {
-  jiraDomain: string;     // e.g. "company.atlassian.net"
+  jiraDomain: string;     // e.g. "company.atlassian.net" or "jira.company.com"
+  deploymentType?: "cloud" | "datacenter"; // "cloud" = Basic Auth + API v3, "datacenter" = Bearer PAT + API v2
   email: string;
   projects: ProjectConfig[];
   activeProjectKey: string;
