@@ -292,3 +292,24 @@ pub async fn search_assignable_users(
     )
     .await
 }
+
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), AppError> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
+        return Err(AppError::JiraValidationError {
+            status: 400,
+            message: "Only http:// and https:// URLs can be opened externally.".into(),
+        });
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| AppError::NetworkError(format!("Failed to open browser: {e}")))?;
+    }
+
+    Ok(())
+}

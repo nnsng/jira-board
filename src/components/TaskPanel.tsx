@@ -20,7 +20,7 @@ import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToMarkdown, markdownToAdf } from "../lib/adf";
-import { fetchAvatar, getIssueTransitions } from "../lib/tauri";
+import { fetchAvatar, getIssueTransitions, openExternalUrl } from "../lib/tauri";
 import type {
   JiraAttachment,
   JiraIssue,
@@ -397,6 +397,10 @@ export function TaskPanel({
           href={jiraBrowseUrl}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void openExternalUrl(jiraBrowseUrl);
+          }}
           title="Open in Jira"
           className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 px-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-colors"
         >

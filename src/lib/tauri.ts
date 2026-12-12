@@ -121,3 +121,10 @@ export async function searchAssignableUsers(
 ): Promise<JiraUser[]> {
   return invoke<JiraUser[]>("search_assignable_users", { query, projectKey });
 }
+
+export async function openExternalUrl(url: string): Promise<void> {
+  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+    return invoke<void>("open_external_url", { url });
+  }
+  window.open(url, "_blank", "noopener,noreferrer");
+}

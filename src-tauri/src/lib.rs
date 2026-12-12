@@ -30,6 +30,7 @@ pub fn run() {
             commands::add_comment,
             commands::create_issue,
             commands::search_assignable_users,
+            commands::open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

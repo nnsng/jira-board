@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Image as ImageIcon } from "lucide-react";
+import { openExternalUrl } from "../lib/tauri";
 import type { JiraAttachment } from "../types/jira";
 
 interface RichTextViewProps {
@@ -91,12 +92,17 @@ function renderInlineTokens(
       );
     } else if (g.jLabel !== undefined && g.jUrl !== undefined) {
       // Jira link: [label|url]
+      const url = g.jUrl;
       nodes.push(
         <a
           key={`jlink-${keyIdx++}`}
-          href={g.jUrl}
+          href={url}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void openExternalUrl(url);
+          }}
           className="text-brand-600 dark:text-brand-400 hover:underline break-all"
         >
           {g.jLabel}
@@ -104,12 +110,17 @@ function renderInlineTokens(
       );
     } else if (g.mdLabel !== undefined && g.mdUrl !== undefined) {
       // Markdown link: [label](url)
+      const url = g.mdUrl;
       nodes.push(
         <a
           key={`mlink-${keyIdx++}`}
-          href={g.mdUrl}
+          href={url}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void openExternalUrl(url);
+          }}
           className="text-brand-600 dark:text-brand-400 hover:underline break-all"
         >
           {g.mdLabel}
@@ -117,15 +128,20 @@ function renderInlineTokens(
       );
     } else if (g.jBracketUrl !== undefined) {
       // Jira bracket link: [https://...]
+      const url = g.jBracketUrl;
       nodes.push(
         <a
           key={`burl-${keyIdx++}`}
-          href={g.jBracketUrl}
+          href={url}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void openExternalUrl(url);
+          }}
           className="text-brand-600 dark:text-brand-400 hover:underline break-all"
         >
-          {g.jBracketUrl}
+          {url}
         </a>,
       );
     } else if (g.wikiCode !== undefined || g.mdCode !== undefined) {
@@ -148,6 +164,10 @@ function renderInlineTokens(
           href={trimmedUrl}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void openExternalUrl(trimmedUrl);
+          }}
           className="text-brand-600 dark:text-brand-400 hover:underline break-all"
         >
           {trimmedUrl}
