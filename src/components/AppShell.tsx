@@ -8,6 +8,7 @@ import {
   Layers,
   Inbox,
   FolderKanban,
+  Search,
 } from "lucide-react";
 import { useBootstrap } from "../hooks/useBootstrap";
 import {
@@ -21,14 +22,20 @@ import {
   useUpdateIssue,
 } from "../hooks/useIssueMutations";
 import { useTransitionIssue } from "../hooks/useTransitionIssue";
+import { usePersistedState } from "../hooks/usePersistedState";
 import { getIssue, saveConfig } from "../lib/tauri";
 import type { AppConfig } from "../types/config";
 import type { JiraIssue, JiraStatus, PartialIssueFields } from "../types/jira";
 import { FilterBar } from "./FilterBar";
-import { KanbanBoard } from "./KanbanBoard";
+import { KanbanBoard, sortStatusesByWorkflow } from "./KanbanBoard";
+import {
+  CommandPalette,
+  type CommandPaletteMode,
+} from "./CommandPalette";
 import { ListView } from "./ListView";
 import { QuickCreateModal } from "./QuickCreateModal";
 import { SettingsModal } from "./SettingsModal";
+import { ShortcutsModal } from "./ShortcutsModal";
 import { Sidebar, type WorkspaceView } from "./Sidebar";
 import { SprintBacklogView } from "./SprintBacklogView";
 import { TaskPanel, type TabDraft } from "./TaskPanel";
@@ -76,14 +83,21 @@ function loadSavedFilters(projectKey: string): FiltersByView {
 
 export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [cmdkOpen, setCmdkOpen] = useState(false);
+  const [cmdkMode, setCmdkMode] = useState<CommandPaletteMode>("root");
+  const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState(
+    "jiraboard:sidebarCollapsed",
+    false,
+  );
   const [activeView, setActiveView] = useState<WorkspaceView>("board");
   const [filtersByView, setFiltersByView] = useState<FiltersByView>(() =>
     loadSavedFilters(config.activeProjectKey),
   );
   const [openTabKeys, setOpenTabKeys] = useState<string[]>([]);
   const [activeTabKey, setActiveTabKey] = useState<string | null>(null);
+  const [focusedIssueKey, setFocusedIssueKey] = useState<string | null>(null);
   const [fetchedIssuesByKey, setFetchedIssuesByKey] = useState<
     Record<string, JiraIssue>
   >({});
@@ -182,7 +196,90 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     [activeTabKey],
   );
 
-  // Global shortcuts: Ctrl+S (toggle sidebar), Ctrl+W (close tab), Ctrl+Tab (cycle tabs), C / Ctrl+N (quick create), Escape, Ctrl+1..9
+  const effectiveFilters: IssueFilters =
+    activeView === "my-issues"
+      ? { ...filters, myIssuesOnly: true }
+      : filters;
+
+  const allIssues = data?.issues ?? [];
+  const { facets, filteredIssues } = useIssueFilters(
+    allIssues,
+    effectiveFilters,
+    data?.currentUser.accountId,
+    data?.sprints,
+    data?.statuses,
+  );
+
+  const selectedSprint =
+    filters.sprintId && filters.sprintId !== "__backlog__"
+      ? facets.sprints.find((s) => String(s.id) === filters.sprintId) ??
+        data?.activeSprint
+      : data?.activeSprint;
+
+  const contextIssueKey = focusedIssueKey ?? activeTabKey;
+  const contextIssue = contextIssueKey
+    ? allIssues.find((i) => i.key === contextIssueKey) ??
+      fetchedIssuesByKey[contextIssueKey] ??
+      null
+    : null;
+
+  const handleToggleTheme = useCallback(async () => {
+    const prefersDark =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    const isCurrentlyDark =
+      config.theme === "dark" || (config.theme === "system" && prefersDark);
+    const nextTheme = isCurrentlyDark ? "light" : "dark";
+    const updated: AppConfig = { ...config, theme: nextTheme };
+    onConfigUpdated(updated);
+    await saveConfig(updated);
+  }, [config, onConfigUpdated]);
+
+  const handleSelectIssue = useCallback(
+    (issueKey: string, openInNewTab: boolean) => {
+      setFocusedIssueKey(issueKey);
+      setOpenTabKeys((prev) => {
+        if (prev.includes(issueKey)) {
+          return prev;
+        }
+        if (openInNewTab || prev.length === 0 || !activeTabKey) {
+          return [...prev, issueKey];
+        }
+        return prev.map((k) => (k === activeTabKey ? issueKey : k));
+      });
+      setActiveTabKey(issueKey);
+
+      if (
+        !allIssues.some((i) => i.key === issueKey) &&
+        !fetchedIssuesByKey[issueKey]
+      ) {
+        void getIssue(issueKey)
+          .then((issue) => {
+            setFetchedIssuesByKey((prev) => ({ ...prev, [issueKey]: issue }));
+          })
+          .catch(() => {
+            pushErrorToast(`Could not load issue ${issueKey}`);
+          });
+      }
+    },
+    [activeTabKey, allIssues, fetchedIssuesByKey, pushErrorToast],
+  );
+
+  const handleMoveIssue = useCallback(
+    (issueKey: string, targetStatus: JiraStatus) => {
+      transitionMutation.mutate({ issueKey, targetStatus });
+    },
+    [transitionMutation],
+  );
+
+  const openIssues = openTabKeys
+    .map(
+      (key) =>
+        allIssues.find((i) => i.key === key) ?? fetchedIssuesByKey[key],
+    )
+    .filter((i): i is NonNullable<typeof i> => Boolean(i));
+
+  // Global shortcuts: Ctrl+K, C/Ctrl+N, Ctrl+S, Ctrl+W, Ctrl+Tab, ↑/↓, Enter, [/], A/P/S, Ctrl+Enter, Ctrl+1..9, Escape
   useEffect(() => {
     function isTextInput(target: EventTarget | null): boolean {
       const el = target as HTMLElement | null;
@@ -197,7 +294,18 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     }
 
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdkMode("root");
+        setCmdkOpen((prev) => !prev);
+        return;
+      }
+
       if (e.key === "Escape") {
+        if (cmdkOpen) {
+          setCmdkOpen(false);
+          return;
+        }
         if (quickCreateOpen) {
           setQuickCreateOpen(false);
           return;
@@ -206,21 +314,93 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           setSettingsOpen(false);
           return;
         }
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          return;
+        }
+        if (focusedIssueKey) {
+          setFocusedIssueKey(null);
+          return;
+        }
       }
 
-      if (
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.metaKey &&
-        e.key.toLowerCase() === "c" &&
-        !isTextInput(e.target)
-      ) {
-        e.preventDefault();
-        setQuickCreateOpen(true);
-        return;
+      if (cmdkOpen || quickCreateOpen || settingsOpen || shortcutsOpen) return;
+
+      const typing = isTextInput(e.target);
+
+      if (!e.ctrlKey && !e.altKey && !e.metaKey && !typing) {
+        if (e.key === "?") {
+          e.preventDefault();
+          setShortcutsOpen(true);
+          return;
+        }
+        const lower = e.key.toLowerCase();
+        if (lower === "c") {
+          e.preventDefault();
+          setQuickCreateOpen(true);
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (filteredIssues.length === 0) return;
+          e.preventDefault();
+          const currentKey = focusedIssueKey ?? activeTabKey;
+          const idx = currentKey
+            ? filteredIssues.findIndex((i) => i.key === currentKey)
+            : -1;
+          const nextIdx =
+            e.key === "ArrowDown"
+              ? idx < 0
+                ? 0
+                : Math.min(idx + 1, filteredIssues.length - 1)
+              : idx < 0
+                ? filteredIssues.length - 1
+                : Math.max(idx - 1, 0);
+          setFocusedIssueKey(filteredIssues[nextIdx].key);
+          return;
+        }
+        if (e.key === "Enter" && focusedIssueKey) {
+          const el = e.target as HTMLElement | null;
+          if (el && (el.tagName === "BUTTON" || el.tagName === "A")) return;
+          e.preventDefault();
+          handleSelectIssue(focusedIssueKey, false);
+          return;
+        }
+        if ((e.key === "[" || e.key === "]") && contextIssue && data?.statuses) {
+          const ordered = sortStatusesByWorkflow(data.statuses);
+          const curIdx = ordered.findIndex(
+            (s) => s.id === contextIssue.status.id,
+          );
+          if (curIdx !== -1) {
+            const nextIdx = e.key === "]" ? curIdx + 1 : curIdx - 1;
+            const targetStatus = ordered[nextIdx];
+            if (targetStatus) {
+              e.preventDefault();
+              handleMoveIssue(contextIssue.key, targetStatus);
+            }
+          }
+          return;
+        }
+        if (contextIssue && (lower === "s" || lower === "p" || lower === "a")) {
+          e.preventDefault();
+          setCmdkMode(
+            lower === "s" ? "status" : lower === "p" ? "priority" : "assignee",
+          );
+          setCmdkOpen(true);
+          return;
+        }
       }
 
       if (!e.ctrlKey || e.altKey) return;
+      if (e.key === "Enter" && !e.shiftKey && !typing && contextIssue && data?.statuses) {
+        const doneStatus = data.statuses.find(
+          (s) => s.statusCategory.toLowerCase() === "done",
+        );
+        if (doneStatus && doneStatus.id !== contextIssue.status.id) {
+          e.preventDefault();
+          handleMoveIssue(contextIssue.key, doneStatus);
+        }
+        return;
+      }
       if (e.key === "Tab" && openTabKeys.length > 1 && activeTabKey) {
         e.preventDefault();
         const idx = openTabKeys.indexOf(activeTabKey);
@@ -238,6 +418,11 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
       if (e.key.toLowerCase() === "w" && activeTabKey) {
         e.preventDefault();
         handleCloseTab(activeTabKey);
+        return;
+      }
+      if (e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        void refetch();
         return;
       }
       if (e.key.toLowerCase() === "s") {
@@ -261,67 +446,19 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     handleSwitchProject,
     openTabKeys,
     activeTabKey,
+    focusedIssueKey,
+    contextIssue,
+    filteredIssues,
+    data?.statuses,
     handleCloseTab,
+    handleSelectIssue,
+    handleMoveIssue,
+    refetch,
+    cmdkOpen,
     quickCreateOpen,
     settingsOpen,
+    shortcutsOpen,
   ]);
-
-  const effectiveFilters: IssueFilters =
-    activeView === "my-issues"
-      ? { ...filters, myIssuesOnly: true }
-      : filters;
-
-  const allIssues = data?.issues ?? [];
-  const { facets, filteredIssues } = useIssueFilters(
-    allIssues,
-    effectiveFilters,
-    data?.currentUser.accountId,
-    data?.sprints,
-    data?.statuses,
-  );
-
-  const selectedSprint =
-    filters.sprintId && filters.sprintId !== "__backlog__"
-      ? facets.sprints.find((s) => String(s.id) === filters.sprintId) ??
-        data?.activeSprint
-      : data?.activeSprint;
-
-  function handleSelectIssue(issueKey: string, openInNewTab: boolean) {
-    setOpenTabKeys((prev) => {
-      if (prev.includes(issueKey)) {
-        return prev;
-      }
-      if (openInNewTab || prev.length === 0 || !activeTabKey) {
-        return [...prev, issueKey];
-      }
-      return prev.map((k) => (k === activeTabKey ? issueKey : k));
-    });
-    setActiveTabKey(issueKey);
-
-    if (
-      !allIssues.some((i) => i.key === issueKey) &&
-      !fetchedIssuesByKey[issueKey]
-    ) {
-      void getIssue(issueKey)
-        .then((issue) => {
-          setFetchedIssuesByKey((prev) => ({ ...prev, [issueKey]: issue }));
-        })
-        .catch(() => {
-          pushErrorToast(`Could not load issue ${issueKey}`);
-        });
-    }
-  }
-
-  const openIssues = openTabKeys
-    .map(
-      (key) =>
-        allIssues.find((i) => i.key === key) ?? fetchedIssuesByKey[key],
-    )
-    .filter((i): i is NonNullable<typeof i> => Boolean(i));
-
-  function handleMoveIssue(issueKey: string, targetStatus: JiraStatus) {
-    transitionMutation.mutate({ issueKey, targetStatus });
-  }
 
   function handleUpdateDraft(issueKey: string, patch: Partial<TabDraft>) {
     setDraftsByKey((prev) => ({
@@ -350,6 +487,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         activeView={activeView}
         onSelectView={setActiveView}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
         projects={config.projects}
         activeProjectKey={config.activeProjectKey}
         onSwitchProject={handleSwitchProject}
@@ -409,7 +547,23 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCmdkMode("root");
+                setCmdkOpen(true);
+              }}
+              title="Command Palette (Ctrl+K)"
+              className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Command...</span>
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1 py-0.2 text-[10px] font-mono">
+                Ctrl+K
+              </kbd>
+            </button>
+
             <button
               type="button"
               onClick={() => setQuickCreateOpen(true)}
@@ -510,7 +664,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   projectKey={config.activeProjectKey}
                   statuses={data.statuses}
                   issues={filteredIssues}
-                  selectedIssueKey={activeTabKey}
+                  selectedIssueKey={focusedIssueKey ?? activeTabKey}
                   onSelectIssue={handleSelectIssue}
                   onMoveIssue={handleMoveIssue}
                 />
@@ -520,7 +674,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 <ListView
                   projectKey={config.activeProjectKey}
                   issues={filteredIssues}
-                  selectedIssueKey={activeTabKey}
+                  selectedIssueKey={focusedIssueKey ?? activeTabKey}
                   hideAssignee
                   onSelectIssue={handleSelectIssue}
                 />
@@ -533,7 +687,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   activeSprint={selectedSprint}
                   selectedSprintId={filters.sprintId}
                   issues={filteredIssues}
-                  selectedIssueKey={activeTabKey}
+                  selectedIssueKey={focusedIssueKey ?? activeTabKey}
                   onSelectIssue={handleSelectIssue}
                 />
               )}
@@ -580,6 +734,10 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         />
       )}
 
+      {shortcutsOpen && (
+        <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
+      )}
+
       {quickCreateOpen && (
         <QuickCreateModal
           projectKey={config.activeProjectKey}
@@ -591,6 +749,32 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           }}
         />
       )}
+
+      <CommandPalette
+        open={cmdkOpen}
+        initialMode={cmdkMode}
+        onClose={() => setCmdkOpen(false)}
+        issues={allIssues}
+        statuses={data?.statuses ?? []}
+        availablePriorities={facets.priorities}
+        availableAssignees={facets.assignees}
+        currentUser={data?.currentUser}
+        projects={config.projects}
+        activeProjectKey={config.activeProjectKey}
+        jiraDomain={config.jiraDomain}
+        contextIssue={contextIssue}
+        onSelectIssue={handleSelectIssue}
+        onNavigate={setActiveView}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onSwitchProject={(key) => void handleSwitchProject(key)}
+        onOpenQuickCreate={() => setQuickCreateOpen(true)}
+        onRefresh={() => void refetch()}
+        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+        onToggleTheme={() => void handleToggleTheme()}
+        onTransitionStatus={handleMoveIssue}
+        onUpdateIssue={handleUpdateIssue}
+      />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </div>

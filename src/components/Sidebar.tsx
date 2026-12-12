@@ -6,6 +6,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   FolderKanban,
+  Keyboard,
 } from "lucide-react";
 import type { ProjectConfig } from "../types/config";
 import type { JiraUser } from "../types/jira";
@@ -20,6 +21,7 @@ interface SidebarProps {
   activeView: WorkspaceView;
   onSelectView: (view: WorkspaceView) => void;
   onOpenSettings: () => void;
+  onOpenShortcuts?: () => void;
   projects: ProjectConfig[];
   activeProjectKey: string;
   onSwitchProject: (projectKey: string) => void;
@@ -38,6 +40,7 @@ export function Sidebar({
   activeView,
   onSelectView,
   onOpenSettings,
+  onOpenShortcuts,
   projects,
   activeProjectKey,
   onSwitchProject,
@@ -114,6 +117,39 @@ export function Sidebar({
       </nav>
 
       <div className="p-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+        {onOpenShortcuts && (
+          <button
+            type="button"
+            onClick={onOpenShortcuts}
+            title={collapsed ? "Keyboard Shortcuts (?)" : undefined}
+            className={`w-full flex items-center ${
+              collapsed ? "justify-center" : "justify-between"
+            } gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Keyboard className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Shortcuts</span>}
+            </span>
+            {!collapsed && (
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+                ?
+              </kbd>
+            )}
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          title={collapsed ? "Settings" : undefined}
+          className={`w-full flex items-center ${
+            collapsed ? "justify-center" : ""
+          } gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
+        >
+          <Settings className="h-4 w-4 shrink-0" />
+          {!collapsed && <span>Settings</span>}
+        </button>
+
         {currentUser && (
           <div
             title={currentUser.displayName}
@@ -129,15 +165,6 @@ export function Sidebar({
             )}
           </div>
         )}
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          title={collapsed ? "Settings" : undefined}
-          className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-        >
-          <Settings className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>Settings</span>}
-        </button>
       </div>
     </aside>
   );
