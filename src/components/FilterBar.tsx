@@ -27,7 +27,6 @@ import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { UserAvatar } from "./UserAvatar";
 import type { JiraUser } from "../types/jira";
 import type { WorkspaceView } from "./Sidebar";
-import { Select } from "./ui/Select";
 
 interface FilterBarProps {
   view: WorkspaceView;
@@ -47,7 +46,7 @@ interface PageFilterConfig {
   showLabel: boolean;
 }
 
-type FilterCategory = "type" | "priority" | "label";
+type FilterCategory = "status" | "assignee" | "type" | "priority" | "label";
 
 const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
   board: {
@@ -115,6 +114,8 @@ export function FilterBar({
     };
   }, [menuOpen]);
 
+  const hasStatusFilter = cfg.showStatus && Boolean(filters.statusId);
+  const hasAssigneeFilter = cfg.showAssignee && Boolean(filters.assigneeId);
   const hasTypeFilter =
     cfg.showType && (filters.hideSubtasks || Boolean(filters.issueType));
   const hasPriorityFilter = cfg.showPriority && Boolean(filters.priorityId);
@@ -122,11 +123,34 @@ export function FilterBar({
 
   const hasActiveFilter =
     Boolean(filters.search) ||
+    hasStatusFilter ||
+    hasAssigneeFilter ||
     hasTypeFilter ||
-    (cfg.showStatus && Boolean(filters.statusId)) ||
-    (cfg.showAssignee && Boolean(filters.assigneeId)) ||
     hasPriorityFilter ||
     hasLabelFilter;
+
+  const selectedStatus = facets.statuses.find((s) => s.id === filters.statusId);
+  const statusLabel =
+    filters.statusId === "__not_done__"
+      ? "Hide Done"
+      : selectedStatus
+        ? formatStatusTitleCase(selectedStatus.name)
+        : "";
+
+  const selectedAssignee =
+    filters.assigneeId && filters.assigneeId !== "__unassigned__"
+      ? currentUser?.accountId === filters.assigneeId
+        ? currentUser
+        : facets.assignees.find((a) => a.accountId === filters.assigneeId)
+      : undefined;
+  const assigneeLabel =
+    filters.assigneeId === "__unassigned__"
+      ? "Unassigned"
+      : selectedAssignee
+        ? selectedAssignee.accountId === currentUser?.accountId
+          ? `${selectedAssignee.displayName} (Me)`
+          : selectedAssignee.displayName
+        : "";
 
   const selectedPriority = facets.priorities.find(
     (p) => p.id === filters.priorityId,
@@ -142,6 +166,26 @@ export function FilterBar({
     icon: React.ReactNode;
     activeText?: string;
   }[] = [
+    ...(cfg.showStatus
+      ? [
+          {
+            id: "status" as const,
+            label: "Status",
+            icon: <CircleDashed className="h-3.5 w-3.5 text-slate-400" />,
+            activeText: statusLabel || undefined,
+          },
+        ]
+      : []),
+    ...(cfg.showAssignee
+      ? [
+          {
+            id: "assignee" as const,
+            label: "Assignee",
+            icon: <Users className="h-3.5 w-3.5 text-slate-400" />,
+            activeText: assigneeLabel || undefined,
+          },
+        ]
+      : []),
     ...(cfg.showType
       ? [
           {
@@ -189,7 +233,7 @@ export function FilterBar({
   }
 
   return (
-    <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 flex flex-wrap items-center gap-2 select-none">
+    <div className="min-h-12 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 flex flex-wrap items-center gap-2 select-none">
       <div className="relative flex-1 min-w-[140px] max-w-xs">
         <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
         <input
@@ -198,74 +242,9 @@ export function FilterBar({
           placeholder={cfg.searchPlaceholder}
           value={filters.search}
           onChange={(e) => onChange({ ...filters, search: e.target.value })}
-          className="h-7 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-2.5 text-xs focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
+          className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
         />
       </div>
-
-      {cfg.showStatus && (
-        <Select
-          ariaLabel="Filter by Status"
-          value={filters.statusId}
-          onChange={(val) => onChange({ ...filters, statusId: val })}
-          options={[
-            {
-              value: "",
-              label: "All Statuses",
-              icon: <CircleDashed className="h-3.5 w-3.5 text-slate-400" />,
-            },
-            {
-              value: "__not_done__",
-              label: "Hide Done",
-              icon: <CircleDot className="h-3.5 w-3.5 text-brand-500" />,
-            },
-            ...facets.statuses.map((st) => ({
-              value: st.id,
-              label: formatStatusTitleCase(st.name),
-              icon: <StatusIcon status={st} />,
-            })),
-          ]}
-        />
-      )}
-
-      {cfg.showAssignee && (
-        <Select
-          ariaLabel="Filter by Assignee"
-          value={filters.assigneeId}
-          onChange={(val) => onChange({ ...filters, assigneeId: val })}
-          options={[
-            {
-              value: "",
-              label: "All Assignees",
-              icon: <Users className="h-3.5 w-3.5 text-slate-400" />,
-            },
-            ...(currentUser
-              ? [
-                  {
-                    value: currentUser.accountId,
-                    label: `${currentUser.displayName} (Me)`,
-                    icon: <UserAvatar user={currentUser} sizeClass="h-4 w-4" />,
-                  },
-                ]
-              : []),
-            ...(cfg.showUnassigned
-              ? [
-                  {
-                    value: "__unassigned__",
-                    label: "Unassigned",
-                    icon: <UserX className="h-3.5 w-3.5 text-slate-400" />,
-                  },
-                ]
-              : []),
-            ...facets.assignees
-              .filter((a) => a.accountId !== currentUser?.accountId)
-              .map((a) => ({
-                value: a.accountId,
-                label: a.displayName,
-                icon: <UserAvatar user={a} sizeClass="h-4 w-4" />,
-              })),
-          ]}
-        />
-      )}
 
       {availableCategories.length > 0 && (
         <div ref={menuRef} className="relative">
@@ -277,7 +256,7 @@ export function FilterBar({
               setMenuOpen((prev) => !prev);
               setActiveCategory(null);
             }}
-            className={`h-7 inline-flex items-center gap-1 rounded-lg border px-2.5 text-xs font-medium cursor-pointer transition-colors ${
+            className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-3 text-sm font-medium cursor-pointer transition-colors ${
               menuOpen
                 ? "border-brand-500 ring-2 ring-brand-500/20 bg-brand-50/50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
                 : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900"
@@ -288,7 +267,7 @@ export function FilterBar({
           </button>
 
           {menuOpen && (
-            <div className="absolute left-0 top-full mt-1 z-50 min-w-[200px] max-w-[260px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-xs">
+            <div className="absolute left-0 top-full mt-1 z-50 min-w-[220px] max-w-[280px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm">
               {activeCategory === null ? (
                 availableCategories.map((cat) => (
                   <button
@@ -320,15 +299,110 @@ export function FilterBar({
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>
-                      {activeCategory === "type"
-                        ? "Type"
-                        : activeCategory === "priority"
-                          ? "Priority"
-                          : "Label"}
+                      {activeCategory === "status"
+                        ? "Status"
+                        : activeCategory === "assignee"
+                          ? "Assignee"
+                          : activeCategory === "type"
+                            ? "Type"
+                            : activeCategory === "priority"
+                              ? "Priority"
+                              : "Label"}
                     </span>
                   </button>
 
                   <div className="max-h-60 overflow-y-auto py-0.5">
+                    {activeCategory === "status" && (
+                      <>
+                        <FilterMenuItem
+                          icon={<CircleDashed className="h-3.5 w-3.5 text-slate-400" />}
+                          label="All Statuses"
+                          selected={!filters.statusId}
+                          onClick={() => {
+                            onChange({ ...filters, statusId: "" });
+                            closeMenu();
+                          }}
+                        />
+                        <FilterMenuItem
+                          icon={<CircleDot className="h-3.5 w-3.5 text-brand-500" />}
+                          label="Hide Done"
+                          selected={filters.statusId === "__not_done__"}
+                          onClick={() => {
+                            onChange({ ...filters, statusId: "__not_done__" });
+                            closeMenu();
+                          }}
+                        />
+                        {facets.statuses.map((st) => (
+                          <FilterMenuItem
+                            key={st.id}
+                            icon={<StatusIcon status={st} />}
+                            label={formatStatusTitleCase(st.name)}
+                            selected={filters.statusId === st.id}
+                            onClick={() => {
+                              onChange({ ...filters, statusId: st.id });
+                              closeMenu();
+                            }}
+                          />
+                        ))}
+                      </>
+                    )}
+
+                    {activeCategory === "assignee" && (
+                      <>
+                        <FilterMenuItem
+                          icon={<Users className="h-3.5 w-3.5 text-slate-400" />}
+                          label="All Assignees"
+                          selected={!filters.assigneeId}
+                          onClick={() => {
+                            onChange({ ...filters, assigneeId: "" });
+                            closeMenu();
+                          }}
+                        />
+                        {currentUser && (
+                          <FilterMenuItem
+                            icon={<UserAvatar user={currentUser} sizeClass="h-4 w-4" />}
+                            label={`${currentUser.displayName} (Me)`}
+                            selected={filters.assigneeId === currentUser.accountId}
+                            onClick={() => {
+                              onChange({
+                                ...filters,
+                                assigneeId: currentUser.accountId,
+                              });
+                              closeMenu();
+                            }}
+                          />
+                        )}
+                        {cfg.showUnassigned && (
+                          <FilterMenuItem
+                            icon={<UserX className="h-3.5 w-3.5 text-slate-400" />}
+                            label="Unassigned"
+                            selected={filters.assigneeId === "__unassigned__"}
+                            onClick={() => {
+                              onChange({
+                                ...filters,
+                                assigneeId: "__unassigned__",
+                              });
+                              closeMenu();
+                            }}
+                          />
+                        )}
+                        {facets.assignees
+                          .filter((a) => a.accountId !== currentUser?.accountId)
+                          .map((a) => (
+                            <FilterMenuItem
+                              key={a.accountId}
+                              icon={<UserAvatar user={a} sizeClass="h-4 w-4" />}
+                              label={a.displayName}
+                              selected={filters.assigneeId === a.accountId}
+                              onClick={() => {
+                                onChange({ ...filters, assigneeId: a.accountId });
+                                closeMenu();
+                              }}
+                            />
+                          ))}
+                      </>
+                    )}
+
                     {activeCategory === "type" && (
                       <>
                         <FilterMenuItem
@@ -419,8 +493,48 @@ export function FilterBar({
         </div>
       )}
 
+      {hasStatusFilter && statusLabel && (
+        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+          {filters.statusId === "__not_done__" ? (
+            <CircleDot className="h-3.5 w-3.5" />
+          ) : selectedStatus ? (
+            <StatusIcon status={selectedStatus} />
+          ) : (
+            <CircleDashed className="h-3.5 w-3.5" />
+          )}
+          <span>{statusLabel}</span>
+          <button
+            type="button"
+            aria-label="Remove status filter"
+            onClick={() => onChange({ ...filters, statusId: "" })}
+            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+
+      {hasAssigneeFilter && assigneeLabel && (
+        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+          {filters.assigneeId === "__unassigned__" ? (
+            <UserX className="h-3.5 w-3.5" />
+          ) : (
+            <UserAvatar user={selectedAssignee} sizeClass="h-4 w-4" />
+          )}
+          <span className="whitespace-nowrap">{assigneeLabel}</span>
+          <button
+            type="button"
+            aria-label="Remove assignee filter"
+            onClick={() => onChange({ ...filters, assigneeId: "" })}
+            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+
       {hasTypeFilter && (
-        <span className="h-7 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2 text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
           {filters.hideSubtasks ? (
             <EyeOff className="h-3.5 w-3.5" />
           ) : (
@@ -444,7 +558,7 @@ export function FilterBar({
       )}
 
       {hasPriorityFilter && selectedPriority && (
-        <span className="h-7 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2 text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
           <PriorityBadge priority={selectedPriority} showLabel={false} />
           <span>{selectedPriority.name}</span>
           <button
@@ -459,7 +573,7 @@ export function FilterBar({
       )}
 
       {hasLabelFilter && (
-        <span className="h-7 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2 text-xs font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
+        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
           <Tag className="h-3 w-3" />
           <span>{filters.label}</span>
           <button
@@ -483,7 +597,7 @@ export function FilterBar({
               myIssuesOnly: view === "my-issues",
             })
           }
-          className="shrink-0 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="shrink-0 h-8 inline-flex items-center gap-1 rounded-md px-2.5 text-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
         >
           <X className="h-3 w-3" /> Clear
         </button>

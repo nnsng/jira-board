@@ -289,7 +289,7 @@ export function CommandPalette({
           </kbd>
         </div>
 
-        <Command.List className="max-h-[360px] overflow-y-auto p-2 text-xs space-y-2">
+        <Command.List className="max-h-[360px] overflow-y-auto p-2 text-sm space-y-2">
           <Command.Empty className="py-8 text-center text-xs text-slate-400">
             No matching issues or commands
           </Command.Empty>

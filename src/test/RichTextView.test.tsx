@@ -38,4 +38,27 @@ describe("RichTextView", () => {
       expect.objectContaining({ filename: "error.png" }),
     );
   });
+
+  it("renders Jira bracket links [https://...] and bare URLs as clickable links", () => {
+    render(
+      <RichTextView
+        text={
+          "PR: [https://github.dxc.com/AIDA-Internal/aida-contact-flow/pull/953] (dev) and https://example.com/foo_bar."
+        }
+      />,
+    );
+
+    const prLink = screen.getByRole("link", {
+      name: "https://github.dxc.com/AIDA-Internal/aida-contact-flow/pull/953",
+    });
+    expect(prLink).toHaveAttribute(
+      "href",
+      "https://github.dxc.com/AIDA-Internal/aida-contact-flow/pull/953",
+    );
+
+    const bareLink = screen.getByRole("link", {
+      name: "https://example.com/foo_bar",
+    });
+    expect(bareLink).toHaveAttribute("href", "https://example.com/foo_bar");
+  });
 });

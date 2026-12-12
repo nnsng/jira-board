@@ -507,7 +507,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   ? `${config.activeProjectKey} — ${data.project.name}`
                   : config.activeProjectKey
               }
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 max-w-[260px]"
+              className="h-8 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 max-w-[260px]"
             >
               <FolderKanban className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
@@ -559,7 +559,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 setCmdkOpen(true);
               }}
               title="Command Palette (Ctrl+K)"
-              className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
+              className="hidden sm:inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
             >
               <Search className="h-3.5 w-3.5" />
               <span>Command</span>
@@ -572,7 +572,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               type="button"
               onClick={() => setQuickCreateOpen(true)}
               title="Create Issue (C or Ctrl+N)"
-              className="inline-flex items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-600 transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-500 px-3 text-sm font-medium text-white hover:bg-brand-600 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               Create
@@ -590,7 +590,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                     ? "Syncing with Jira..."
                     : "Connected — Click to sync"
               }
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-75 ${
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors disabled:opacity-75 ${
                 connectionState === "connected"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400"
                   : connectionState === "syncing"

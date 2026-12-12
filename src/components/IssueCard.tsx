@@ -58,7 +58,7 @@ export function IssueCard({
       onClick={handleClick}
       onAuxClick={handleAuxClick}
       data-testid={`issue-card-${issue.key}`}
-      className={`[content-visibility:auto] select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-2.5 space-y-2 shadow-xs transition-colors ${
+      className={`[content-visibility:auto] select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-3 space-y-2.5 shadow-xs transition-colors ${
         subtask ? "border-l-2 border-l-brand-400 dark:border-l-brand-500 " : ""
       }${
         selected
@@ -70,7 +70,7 @@ export function IssueCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <IssueTypeIcon issueType={issue.issueType} />
-          <span className="font-mono text-xs font-medium whitespace-nowrap text-slate-500 dark:text-slate-400">
+          <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums whitespace-nowrap text-slate-500 dark:text-slate-400">
             {issue.key}
           </span>
         </div>
@@ -78,7 +78,7 @@ export function IssueCard({
       </div>
 
       {/* Row 2: Summary (line-clamp-2) */}
-      <p className="text-sm font-medium leading-snug line-clamp-2 text-slate-800 dark:text-slate-100">
+      <p className="text-sm font-normal leading-snug line-clamp-2 text-slate-700 dark:text-slate-200">
         {issue.summary}
       </p>
 

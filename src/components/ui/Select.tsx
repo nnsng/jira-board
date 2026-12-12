@@ -97,9 +97,9 @@ export function Select({
 
   const heightClass =
     size === "sm"
-      ? "h-7 px-2.5 text-xs font-medium"
-      : "h-9 px-3 text-sm font-normal";
-  const optionSizeClass = size === "sm" ? "text-xs" : "text-sm";
+      ? "h-8 px-3 text-sm font-medium"
+      : "h-10 px-3 text-sm font-normal";
+  const optionSizeClass = "text-sm";
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>

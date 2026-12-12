@@ -106,9 +106,9 @@ export function AssigneePicker({
 
   const heightClass =
     size === "sm"
-      ? "h-7 px-2.5 text-xs font-medium"
-      : "h-9 px-3 text-sm font-normal";
-  const optionSizeClass = size === "sm" ? "text-xs" : "text-sm";
+      ? "h-8 px-3 text-sm font-medium"
+      : "h-10 px-3 text-sm font-normal";
+  const optionSizeClass = "text-sm";
 
   return (
     <div ref={containerRef} className="relative">
@@ -156,7 +156,7 @@ export function AssigneePicker({
               placeholder="Search user"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full h-7 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-6 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-6 pr-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
             />
           </div>
           <ul

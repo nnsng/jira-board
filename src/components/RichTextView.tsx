@@ -14,9 +14,9 @@ function renderInlineTokens(
   onOpenAttachment?: (attachment: JiraAttachment) => void,
 ): ReactNode[] {
   const cleanedLine = line.replace(/\{color(?::[^}]*)?\}/g, "");
-  // Match: !file.png|opts!, ![alt](url), [~user], [label|url], [label](url), {{code}}, `code`, **bold**, *bold*, _italic_
+  // Match: !file.png|opts!, ![alt](url), [~user], [label|url], [label](url), [url], {{code}}, `code`, bare url, **bold**, *bold*, _italic_
   const tokenRegex =
-    /(!([^!\n]+?)!|!\[([^\]]*)\]\(([^)]+)\)|\[~([^\]]+)\]|\[([^\]|]+)\|([^\]]+)\]|\[([^\]]+)\]\((https?:\/\/[^)]+)\)|\{\{([^}]+)\}\}|`([^`]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*|_([^_\n]+)_)/g;
+    /!(?<wikiImg>[^!\n]+?)!|!\[(?<mdImgAlt>[^\]]*)\]\((?<mdImgUrl>[^)]+)\)|\[~(?<mention>[^\]]+)\]|\[(?<jLabel>[^\]|]+)\|(?<jUrl>[^\]]+)\]|\[(?<mdLabel>[^\]]+)\]\((?<mdUrl>https?:\/\/[^)]+)\)|\[(?<jBracketUrl>https?:\/\/[^\]\s|]+)\]|\{\{(?<wikiCode>[^}]+)\}\}|`(?<mdCode>[^`]+)`|(?<bareUrl>https?:\/\/[^\s<>()\]]+)|\*\*(?<boldDouble>[^*\n]+)\*\*|\*(?<boldSingle>[^*\n]+)\*|_(?<italic>[^_\n]+)_/g;
 
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
@@ -28,9 +28,11 @@ function renderInlineTokens(
       nodes.push(cleanedLine.slice(lastIndex, match.index));
     }
 
-    if (match[2] !== undefined) {
+    const g = match.groups ?? {};
+
+    if (g.wikiImg !== undefined) {
       // Jira wiki image: !filename.png! or !filename.png|width=...!
-      const rawRef = match[2].split("|")[0].trim();
+      const rawRef = g.wikiImg.split("|")[0].trim();
       const matchedAtt =
         attachments.find((a) => a.filename === rawRef) ??
         ({
@@ -52,10 +54,10 @@ function renderInlineTokens(
           {matchedAtt.filename}
         </button>,
       );
-    } else if (match[3] !== undefined && match[4] !== undefined) {
+    } else if (g.mdImgAlt !== undefined && g.mdImgUrl !== undefined) {
       // Markdown image: ![alt](url)
-      const alt = match[3] || "image";
-      const url = match[4];
+      const alt = g.mdImgAlt || "image";
+      const url = g.mdImgUrl;
       const matchedAtt =
         attachments.find((a) => a.filename === alt || a.content === url) ??
         ({
@@ -77,65 +79,94 @@ function renderInlineTokens(
           {alt}
         </button>,
       );
-    } else if (match[5] !== undefined) {
+    } else if (g.mention !== undefined) {
       // Jira mention: [~username]
       nodes.push(
         <span
           key={`mention-${keyIdx++}`}
           className="inline-block rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.2 text-xs font-medium text-blue-700 dark:text-blue-300"
         >
-          @{match[5]}
+          @{g.mention}
         </span>,
       );
-    } else if (match[6] !== undefined && match[7] !== undefined) {
+    } else if (g.jLabel !== undefined && g.jUrl !== undefined) {
       // Jira link: [label|url]
       nodes.push(
         <a
           key={`jlink-${keyIdx++}`}
-          href={match[7]}
+          href={g.jUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
         >
-          {match[6]}
+          {g.jLabel}
         </a>,
       );
-    } else if (match[8] !== undefined && match[9] !== undefined) {
+    } else if (g.mdLabel !== undefined && g.mdUrl !== undefined) {
       // Markdown link: [label](url)
       nodes.push(
         <a
           key={`mlink-${keyIdx++}`}
-          href={match[9]}
+          href={g.mdUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
         >
-          {match[8]}
+          {g.mdLabel}
         </a>,
       );
-    } else if (match[10] !== undefined || match[11] !== undefined) {
+    } else if (g.jBracketUrl !== undefined) {
+      // Jira bracket link: [https://...]
+      nodes.push(
+        <a
+          key={`burl-${keyIdx++}`}
+          href={g.jBracketUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
+        >
+          {g.jBracketUrl}
+        </a>,
+      );
+    } else if (g.wikiCode !== undefined || g.mdCode !== undefined) {
       // Inline code: {{code}} or `code`
       nodes.push(
         <code
           key={`code-${keyIdx++}`}
           className="rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-xs"
         >
-          {match[10] ?? match[11]}
+          {g.wikiCode ?? g.mdCode}
         </code>,
       );
-    } else if (match[12] !== undefined || match[13] !== undefined) {
+    } else if (g.bareUrl !== undefined) {
+      // Bare URL: https://...
+      const trimmedUrl = g.bareUrl.replace(/[.,;:!?]+$/, "");
+      const trailing = g.bareUrl.slice(trimmedUrl.length);
+      nodes.push(
+        <a
+          key={`url-${keyIdx++}`}
+          href={trimmedUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
+        >
+          {trimmedUrl}
+        </a>,
+      );
+      if (trailing) nodes.push(trailing);
+    } else if (g.boldDouble !== undefined || g.boldSingle !== undefined) {
       // Bold: **bold** or *bold* (recursively parse mentions/links inside bold)
-      const inner = match[12] ?? match[13];
+      const inner = g.boldDouble ?? g.boldSingle ?? "";
       nodes.push(
         <strong key={`b-${keyIdx++}`} className="font-semibold">
           {renderInlineTokens(inner, attachments, onOpenAttachment)}
         </strong>,
       );
-    } else if (match[14] !== undefined) {
+    } else if (g.italic !== undefined) {
       // Italic: _italic_
       nodes.push(
         <em key={`i-${keyIdx++}`} className="italic">
-          {renderInlineTokens(match[14], attachments, onOpenAttachment)}
+          {renderInlineTokens(g.italic, attachments, onOpenAttachment)}
         </em>,
       );
     }
@@ -249,7 +280,7 @@ export function RichTextView({
             <li
               key={idx}
               style={{ paddingLeft: `${(item.depth - 1) * 16}px` }}
-              className="flex items-start gap-2 text-[13.5px] leading-[1.5] text-slate-700 dark:text-slate-200"
+              className="flex items-start gap-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
             >
               <span className="text-slate-400 select-none mt-0.5">
                 {item.depth > 1 ? "◦" : "•"}
@@ -277,7 +308,7 @@ export function RichTextView({
       blocks.push(
         <ol
           key={`ol-${blockKey++}`}
-          className="list-decimal list-inside space-y-1 text-[13.5px] leading-[1.5] text-slate-700 dark:text-slate-200"
+          className="list-decimal list-inside space-y-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
         >
           {items.map((content, idx) => (
             <li key={idx}>
@@ -294,7 +325,7 @@ export function RichTextView({
       blocks.push(
         <blockquote
           key={`q-${blockKey++}`}
-          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-[13.5px] leading-[1.5] italic text-slate-600 dark:text-slate-400"
+          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-sm leading-relaxed italic text-slate-600 dark:text-slate-400"
         >
           {renderInlineTokens(line.slice(2), attachments, onOpenAttachment)}
         </blockquote>,
@@ -305,7 +336,7 @@ export function RichTextView({
 
     // Regular paragraph line
     blocks.push(
-      <p key={`p-${blockKey++}`} className="text-[13.5px] leading-[1.5] text-slate-700 dark:text-slate-200">
+      <p key={`p-${blockKey++}`} className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
         {renderInlineTokens(line, attachments, onOpenAttachment)}
       </p>,
     );

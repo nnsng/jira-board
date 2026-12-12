@@ -99,7 +99,7 @@ function AttachmentCard({
   }
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-2 text-xs">
+    <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-2.5 text-sm">
       {isImage && thumbDataUrl ? (
         <button
           type="button"
@@ -305,11 +305,11 @@ export function TaskPanel({
   return (
     <aside
       data-testid="task-panel"
-      className="w-[380px] xl:w-[440px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col min-h-0 overflow-hidden"
+      className="w-[440px] xl:w-[520px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col min-h-0 overflow-hidden"
     >
       {/* Tab Bar */}
-      <div className="flex items-center border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
-        <div className="flex items-center flex-1 min-w-0 overflow-x-auto">
+      <div className="h-12 shrink-0 flex items-center border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
+        <div className="flex items-center flex-1 min-w-0 h-full overflow-x-auto">
           {openIssues.map((issue) => {
             const isActive = issue.key === activeIssue.key;
             const hasUnsaved =
@@ -321,7 +321,7 @@ export function TaskPanel({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectTab(issue.key)}
-                className={`group flex items-center gap-1.5 px-3 py-2 text-xs font-mono border-r border-slate-200 dark:border-slate-800 cursor-pointer shrink-0 ${
+                className={`group flex items-center gap-1.5 h-full px-3 text-sm font-mono border-r border-slate-200 dark:border-slate-800 cursor-pointer shrink-0 ${
                   isActive
                     ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-medium border-b-2 border-b-brand-500"
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -370,7 +370,7 @@ export function TaskPanel({
             type="button"
             onClick={handleCopyKey}
             title="Copy issue key"
-            className="inline-flex items-center gap-1 font-mono text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            className="inline-flex items-center gap-1 font-mono text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
             {activeIssue.key}
             {copiedKey === activeIssue.key ? (
@@ -385,7 +385,7 @@ export function TaskPanel({
               type="button"
               onClick={() => onOpenParent(activeIssue.parentKey!)}
               title={activeIssue.parentSummary ?? activeIssue.parentKey}
-              className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-700 dark:text-slate-300 hover:underline"
+              className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-sm font-mono text-slate-700 dark:text-slate-300 hover:underline"
             >
               <CornerDownRight className="h-3 w-3" />
               {activeIssue.parentKey}
@@ -398,7 +398,7 @@ export function TaskPanel({
           target="_blank"
           rel="noreferrer"
           title="Open in Jira"
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 px-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-colors"
         >
           <ExternalLink className="h-3 w-3" />
           Open in Jira
@@ -406,7 +406,7 @@ export function TaskPanel({
       </div>
 
       {/* Sub-tabs: Details | Attachments | Comments | History */}
-      <div className="px-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3.5 text-xs font-medium overflow-x-auto">
+      <div className="px-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-4 text-sm font-medium overflow-x-auto">
         <button
           type="button"
           onClick={() => setPanelTab("details")}
@@ -492,7 +492,7 @@ export function TaskPanel({
     setNewLabel("");
                 }
               }}
-              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-base font-semibold focus:outline-none"
+              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold focus:outline-none"
             />
           ) : (
             <h2
@@ -501,14 +501,14 @@ export function TaskPanel({
                 setEditingSummary(true);
               }}
               title="Click to edit summary"
-              className="text-base font-semibold leading-snug cursor-text rounded px-1 -mx-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+              className="text-lg font-semibold leading-snug cursor-text rounded px-1 -mx-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
             >
               {activeIssue.summary}
             </h2>
           )}
 
           {/* Properties Grid */}
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 text-xs">
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 text-sm">
             <div>
               <div className="text-slate-500 dark:text-slate-400 mb-1">Status</div>
               <Select
@@ -658,7 +658,7 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
+                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
               />
             </div>
 
@@ -673,19 +673,19 @@ export function TaskPanel({
                     dueDate: e.target.value || null,
                   })
                 }
-                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
+                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
               />
             </div>
           </div>
 
           {/* Labels */}
           <div className="space-y-1.5">
-            <div className="text-xs font-medium text-slate-500">Labels</div>
+            <div className="text-sm font-medium text-slate-500">Labels</div>
             <div className="flex flex-wrap items-center gap-1.5">
               {activeIssue.labels.map((lbl) => (
                 <span
                   key={lbl}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300"
+                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm text-slate-700 dark:text-slate-300"
                 >
                   {lbl}
                   <button
@@ -716,14 +716,14 @@ export function TaskPanel({
                       setAddingLabel(false);
                     }
                   }}
-                  className="w-24 rounded-md border border-brand-500 bg-white dark:bg-slate-950 px-2 py-0.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
+                  className="w-28 rounded-md border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-0.5 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
                 />
               ) : (
                 <button
                   type="button"
                   onClick={() => setAddingLabel(true)}
                   aria-label="Add label"
-                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 dark:border-slate-700 px-2 py-0.5 text-xs text-slate-500 dark:text-slate-400 hover:border-slate-400 hover:text-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-sm text-slate-500 dark:text-slate-400 hover:border-slate-400 hover:text-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200 transition-colors"
                 >
                   <Plus className="h-3 w-3" />
                   <span>Add label</span>
@@ -735,11 +735,11 @@ export function TaskPanel({
           {/* Editable Description */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">
+              <span className="text-sm font-medium text-slate-500">
                 Description
               </span>
               {editingDesc ? (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-2 text-sm">
                   <button
                     type="button"
                     onClick={() =>
@@ -753,8 +753,11 @@ export function TaskPanel({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setEditingDesc(true)}
-                  className="text-xs text-brand-700 dark:text-brand-400 hover:underline"
+                  onClick={() => {
+                    setDescMode("edit");
+                    setEditingDesc(true);
+                  }}
+                  className="text-sm text-brand-700 dark:text-brand-400 hover:underline"
                 >
                   Edit
                 </button>
@@ -799,25 +802,23 @@ export function TaskPanel({
                         description: undefined,
                       });
                       setEditingDesc(false);
+                      setDescMode("edit");
                     }}
-                    className="rounded border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-xs"
+                    className="rounded border border-slate-200 dark:border-slate-700 px-3 py-1 text-sm"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={saveDescription}
-                    className="rounded bg-brand-500 px-3 py-1 text-xs font-medium text-white hover:bg-brand-600"
+                    className="rounded bg-brand-500 px-3.5 py-1 text-sm font-medium text-white hover:bg-brand-600"
                   >
                     Save
                   </button>
                 </div>
               </div>
             ) : descriptionValue ? (
-              <div
-                onClick={() => setEditingDesc(true)}
-                className="cursor-text rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300"
-              >
+              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300">
                 <RichTextView
                   text={descriptionValue}
                   attachments={detailsQuery.data?.attachments}
@@ -827,8 +828,11 @@ export function TaskPanel({
             ) : (
               <button
                 type="button"
-                onClick={() => setEditingDesc(true)}
-                className="text-xs italic text-slate-400 hover:text-slate-600"
+                onClick={() => {
+                  setDescMode("edit");
+                  setEditingDesc(true);
+                }}
+                className="text-sm italic text-slate-400 hover:text-slate-600"
               >
                 Add a description...
               </button>
@@ -877,11 +881,11 @@ export function TaskPanel({
                     key={c.id}
                     className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 space-y-1.5"
                   >
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center justify-between text-sm">
                       <span className="font-medium">
                         {c.author.displayName}
                       </span>
-                      <span className="text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {c.created.slice(0, 16).replace("T", " ")}
                       </span>
                     </div>
@@ -897,7 +901,7 @@ export function TaskPanel({
                   </div>
                 ))}
                 {detailsQuery.data?.comments.length === 0 && (
-                  <p className="text-xs text-slate-400">No comments yet.</p>
+                  <p className="text-sm text-slate-400">No comments yet.</p>
                 )}
               </>
             )}
@@ -929,7 +933,7 @@ export function TaskPanel({
                 type="button"
                 disabled={submittingComment || !commentValue.trim()}
                 onClick={() => void handleSubmitComment()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-brand-500 px-3 py-1 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-brand-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
               >
                 <Send className="h-3 w-3" />
                 Comment
@@ -949,7 +953,7 @@ export function TaskPanel({
               {detailsQuery.error.message}
             </div>
           ) : (
-            <ul className="space-y-3 text-xs">
+            <ul className="space-y-3 text-sm">
               {detailsQuery.data?.changelog.map((h) => (
                 <li
                   key={h.id}

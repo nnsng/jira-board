@@ -210,14 +210,14 @@ export function QuickCreateModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || !summary.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50 transition-colors"
+              className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50 transition-colors"
             >
               {submitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

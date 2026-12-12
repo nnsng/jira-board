@@ -7,6 +7,7 @@ import { orderWithSubtasks } from "./ListView";
 import { PriorityBadge } from "./PriorityBadge";
 import { StatusBadge } from "./StatusBadge";
 import { UserAvatar } from "./UserAvatar";
+import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
 
 interface SprintBacklogViewProps {
   projectKey?: string;
@@ -41,6 +42,7 @@ function SprintIssueRow({
   issue,
   isNestedChild,
   subtaskCount,
+  doneSubtaskCount,
   isParentExpanded,
   onToggleSubtasks,
   selected,
@@ -49,6 +51,7 @@ function SprintIssueRow({
   issue: JiraIssue;
   isNestedChild: boolean;
   subtaskCount: number;
+  doneSubtaskCount: number;
   isParentExpanded: boolean;
   onToggleSubtasks: (parentKey: string) => void;
   selected: boolean;
@@ -57,8 +60,8 @@ function SprintIssueRow({
   return (
     <li
       onClick={(e) => onSelect(issue.key, e.ctrlKey)}
-      className={`py-2 pr-2 rounded-md flex items-center justify-between gap-4 text-sm cursor-pointer ${
-        isNestedChild ? "pl-10 bg-slate-50/50 dark:bg-slate-900/40" : "pl-2"
+      className={`py-3 pr-3.5 rounded-md flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${
+        isNestedChild ? "pl-11 bg-slate-50/50 dark:bg-slate-900/40" : "pl-3.5"
       } ${
         selected
           ? "bg-brand-50/70 dark:bg-brand-950/30"
@@ -75,42 +78,54 @@ function SprintIssueRow({
             }}
             title={isParentExpanded ? "Hide subtasks" : "Show subtasks"}
             aria-label={`Toggle subtasks for ${issue.key}`}
-            className="inline-flex items-center justify-center rounded p-0.5 text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 shrink-0"
+            className="inline-flex items-center justify-center rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 transition-colors"
           >
             {isParentExpanded ? (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-4 w-4" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5" />
+              <ChevronRight className="h-4 w-4" />
             )}
           </button>
         ) : !isNestedChild ? (
-          <span className="w-4.5 shrink-0" />
+          <span className="w-6 shrink-0" />
         ) : null}
         <IssueTypeIcon issueType={issue.issueType} />
-        <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 w-22 shrink-0 whitespace-nowrap">
-          {issue.key}
+        <span className="w-26 shrink-0">
+          <span className="inline-block rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            {issue.key}
+          </span>
         </span>
-        <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+        <span className="truncate font-normal text-slate-700 dark:text-slate-200">
           {issue.summary}
         </span>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0 text-xs">
-        <div className="w-18 flex items-center">
+      <div className="flex items-center gap-2.5 shrink-0 text-[13px]">
+        <div className="w-16 flex items-center justify-end">
+          {subtaskCount > 0 && (
+            <SubtaskProgressPill
+              doneCount={doneSubtaskCount}
+              totalCount={subtaskCount}
+              expanded={isParentExpanded}
+              onClick={() => onToggleSubtasks(issue.key)}
+            />
+          )}
+        </div>
+        <div className="w-20 flex items-center">
           {issue.priority && <PriorityBadge priority={issue.priority} />}
         </div>
-        <div className="w-12 flex items-center justify-center">
+        <div className="w-14 flex items-center justify-center">
           {issue.storyPoints !== undefined && (
-            <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-medium text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
+            <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
               {issue.storyPoints} pts
             </span>
           )}
         </div>
-        <div className="w-26 flex items-center justify-end">
+        <div className="w-28 flex items-center justify-end">
           <StatusBadge status={issue.status} />
         </div>
-        <div className="w-7 flex items-center justify-center">
-          <UserAvatar user={issue.assignee} sizeClass="h-5 w-5" />
+        <div className="w-8 flex items-center justify-center">
+          <UserAvatar user={issue.assignee} sizeClass="h-6 w-6" />
         </div>
       </div>
     </li>
@@ -237,12 +252,12 @@ export function SprintBacklogView({
                 ) : (
                   <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
                 )}
-                <div className="flex items-center gap-2 min-w-0">
-                  <h2 className="text-sm font-semibold truncate min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <h2 className="text-base font-semibold truncate min-w-0 text-slate-800 dark:text-slate-100">
                     {sprint.name}
                   </h2>
                   <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[13px] font-medium capitalize ${
                       sprint.state.toLowerCase() === "active"
                         ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
                         : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
@@ -251,8 +266,8 @@ export function SprintBacklogView({
                     {sprint.state}
                   </span>
                   {(sprint.startDate || sprint.endDate) && (
-                    <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
-                      <Calendar className="h-3 w-3 shrink-0" />
+                    <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                      <Calendar className="h-3.5 w-3.5 shrink-0" />
                       {sprint.startDate?.slice(0, 10) ?? "?"} →{" "}
                       {sprint.endDate?.slice(0, 10) ?? "?"}
                     </span>
@@ -260,26 +275,24 @@ export function SprintBacklogView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 text-xs shrink-0 whitespace-nowrap">
-                <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-                  {progress.doneIssues}/{progress.totalIssues} issues
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
-                    progress.percentDone === 100
-                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  }`}
-                >
-                  {progress.percentDone}% Done
-                </span>
+              <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                <SubtaskProgressPill
+                  doneCount={progress.doneIssues}
+                  totalCount={progress.totalIssues}
+                  title={`${progress.doneIssues}/${progress.totalIssues} issues done (${progress.percentDone}%)`}
+                />
               </div>
             </div>
 
             {!isCollapsed && (
               <ul className="divide-y divide-slate-100 dark:divide-slate-800 pt-1">
                 {orderWithSubtasks(items).map(
-                  ({ issue, isNestedChild, subtaskCount }) => {
+                  ({
+                    issue,
+                    isNestedChild,
+                    subtaskCount,
+                    doneSubtaskCount,
+                  }) => {
                     if (
                       isNestedChild &&
                       issue.parentKey &&
@@ -293,6 +306,7 @@ export function SprintBacklogView({
                         issue={issue}
                         isNestedChild={isNestedChild}
                         subtaskCount={subtaskCount}
+                        doneSubtaskCount={doneSubtaskCount}
                         isParentExpanded={Boolean(expandedParents[issue.key])}
                         onToggleSubtasks={toggleParentSubtasks}
                         selected={selectedIssueKey === issue.key}
@@ -332,9 +346,11 @@ export function SprintBacklogView({
               ) : (
                 <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
               )}
-              <h3 className="text-sm font-semibold">Backlog</h3>
+              <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+                Backlog
+              </h3>
             </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+            <span className="text-[13px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
               {backlogIssues.length} issues
             </span>
           </div>
@@ -342,7 +358,12 @@ export function SprintBacklogView({
           {!collapsedSections["backlog"] && (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800 pt-1">
               {orderWithSubtasks(backlogIssues).map(
-                ({ issue, isNestedChild, subtaskCount }) => {
+                ({
+                  issue,
+                  isNestedChild,
+                  subtaskCount,
+                  doneSubtaskCount,
+                }) => {
                   if (
                     isNestedChild &&
                     issue.parentKey &&
@@ -356,6 +377,7 @@ export function SprintBacklogView({
                       issue={issue}
                       isNestedChild={isNestedChild}
                       subtaskCount={subtaskCount}
+                      doneSubtaskCount={doneSubtaskCount}
                       isParentExpanded={Boolean(expandedParents[issue.key])}
                       onToggleSubtasks={toggleParentSubtasks}
                       selected={selectedIssueKey === issue.key}

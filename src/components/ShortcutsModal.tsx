@@ -62,7 +62,7 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
                 {group.items.map((item) => (
                   <div
                     key={item.description}
-                    className="flex items-center justify-between gap-4 px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-4 px-3 py-2 text-sm"
                   >
                     <span className="text-slate-700 dark:text-slate-300">
                       {item.description}

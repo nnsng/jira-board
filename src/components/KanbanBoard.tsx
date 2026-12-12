@@ -3,10 +3,10 @@ import { usePersistedState } from "../hooks/usePersistedState";
 import {
   ChevronDown,
   ChevronRight,
-  Check,
   ChevronsDownUp,
   ChevronsUpDown,
 } from "lucide-react";
+import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
 import type { JiraIssue, JiraStatus } from "../types/jira";
 import { IssueCard, isSubtaskIssue } from "./IssueCard";
 import { IssueTypeIcon } from "./IssueTypeBadge";
@@ -242,14 +242,14 @@ export function KanbanBoard({
               }`}
             >
               {groupBy === "none" && (
-                <header className="px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <StatusIcon status={status} />
-                    <h3 className="text-xs font-medium tracking-wide text-slate-700 dark:text-slate-300 truncate">
+                <header className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <StatusIcon status={status} className="h-4 w-4 shrink-0" />
+                    <h3 className="text-sm font-semibold tracking-wide text-slate-800 dark:text-slate-100 truncate">
                       {formatStatusTitleCase(status.name)}
                     </h3>
                   </div>
-                  <span className="rounded-full bg-slate-200 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:text-slate-400">
+                  <span className="rounded-full bg-slate-200 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                     {columnIssues.length}
                   </span>
                 </header>
@@ -281,7 +281,7 @@ export function KanbanBoard({
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <div className="shrink-0 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/40 flex items-center justify-between text-xs">
+      <div className="shrink-0 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/40 flex items-center justify-between text-sm">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span className="text-slate-500 dark:text-slate-400 font-medium">
@@ -291,7 +291,7 @@ export function KanbanBoard({
               <button
                 type="button"
                 onClick={() => setGroupBy("story")}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-md px-3 py-1 text-sm font-medium transition-colors ${
                   groupBy === "story"
                     ? "bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -302,7 +302,7 @@ export function KanbanBoard({
               <button
                 type="button"
                 onClick={() => setGroupBy("none")}
-                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded-md px-3 py-1 text-sm font-medium transition-colors ${
                   groupBy === "none"
                     ? "bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
@@ -317,7 +317,7 @@ export function KanbanBoard({
             <button
               type="button"
               onClick={handleToggleAllLanes}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
             >
               {allCollapsed ? (
                 <>
@@ -354,15 +354,15 @@ export function KanbanBoard({
               {orderedStatuses.map((status) => (
                 <div
                   key={`header-${status.id}`}
-                  className="w-72 shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 flex items-center justify-between gap-2"
+                  className="w-72 shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2"
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <StatusIcon status={status} />
-                    <span className="text-xs font-medium tracking-wide text-slate-700 dark:text-slate-300 truncate">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <StatusIcon status={status} className="h-4 w-4 shrink-0" />
+                    <span className="text-sm font-semibold tracking-wide text-slate-800 dark:text-slate-100 truncate">
                       {formatStatusTitleCase(status.name)}
                     </span>
                   </div>
-                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                     {issues.filter((i) => i.status.id === status.id).length}
                   </span>
                 </div>
@@ -371,99 +371,58 @@ export function KanbanBoard({
 
             {swimlanes.map((lane) => {
               const isCollapsed = Boolean(collapsedLanes[lane.id]);
+              const isLaneSelected = selectedIssueKey === lane.id;
               return (
                 <div key={lane.id} className="space-y-2">
                   <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => toggleLane(lane.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        toggleLane(lane.id);
-                      }
-                    }}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                    onClick={(e) => onSelectIssue(lane.id, e.ctrlKey)}
+                    className={`w-full rounded-lg border bg-white dark:bg-slate-900 cursor-pointer transition-colors ${
+                      isLaneSelected
+                        ? "border-brand-500 ring-1 ring-brand-500 bg-brand-50/40 dark:bg-brand-950/20"
+                        : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    }`}
                   >
-                    <div className="sticky left-0 z-[5] w-[calc(100cqw-2.5rem)] flex items-center gap-2.5 px-3 py-2">
-                      {isCollapsed ? (
-                        <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
-                      ) : (
-                        <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
-                      )}
+                    <div className="sticky left-0 z-[5] w-[calc(100cqw-2.5rem)] flex items-center gap-2 px-3.5 py-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleLane(lane.id);
+                        }}
+                        title={isCollapsed ? "Show subtasks" : "Hide subtasks"}
+                        aria-label={`Toggle subtasks for ${lane.id}`}
+                        className="inline-flex items-center justify-center rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 transition-colors"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
+                      </button>
                       <IssueTypeIcon
                         issueType={
                           lane.parentIssueType ?? { id: "story", name: "Story" }
                         }
                       />
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectIssue(lane.id, e.ctrlKey);
-                        }}
-                        className="font-mono text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white whitespace-nowrap"
-                      >
+                      <span className="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {lane.id}
-                      </button>
-                      <span className="text-sm font-medium truncate">
+                      </span>
+                      <span className="flex-1 min-w-0 text-sm font-normal text-slate-700 dark:text-slate-200 truncate">
                         {lane.title}
                       </span>
-                      {lane.parentStatus && (
-                        <StatusBadge status={lane.parentStatus} />
-                      )}
-                      {(() => {
-                        const allDone = lane.doneCount === lane.items.length;
-                        const pct =
-                          lane.items.length > 0
-                            ? lane.doneCount / lane.items.length
-                            : 0;
-                        const r = 4.5;
-                        const c = 2 * Math.PI * r;
-                        return (
-                          <span
-                            title={`${lane.doneCount}/${lane.items.length} subtasks done`}
-                            className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
-                              allDone
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                            }`}
-                          >
-                            {allDone ? (
-                              <Check className="h-3 w-3 shrink-0" />
-                            ) : (
-                              <svg
-                                viewBox="0 0 12 12"
-                                className="h-3 w-3 shrink-0 -rotate-90"
-                              >
-                                <circle
-                                  cx="6"
-                                  cy="6"
-                                  r={r}
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeOpacity="0.25"
-                                  strokeWidth="1.75"
-                                />
-                                <circle
-                                  cx="6"
-                                  cy="6"
-                                  r={r}
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="1.75"
-                                  strokeDasharray={c}
-                                  strokeDashoffset={c * (1 - pct)}
-                                  strokeLinecap="round"
-                                />
-                              </svg>
-                            )}
-                            <span>
-                              {lane.doneCount}/{lane.items.length}
-                            </span>
-                          </span>
-                        );
-                      })()}
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {lane.parentStatus && (
+                          <StatusBadge status={lane.parentStatus} />
+                        )}
+                        <div className="w-16 flex items-center justify-end">
+                          <SubtaskProgressPill
+                            doneCount={lane.doneCount}
+                            totalCount={lane.items.length}
+                            expanded={!isCollapsed}
+                            onClick={() => toggleLane(lane.id)}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 

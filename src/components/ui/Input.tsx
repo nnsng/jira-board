@@ -11,7 +11,7 @@ export function Input({
   return (
     <input
       {...props}
-      className={`${widthClass} ${BASE_INPUT_CLASS} h-9 px-3 text-sm ${className}`}
+      className={`${widthClass} ${BASE_INPUT_CLASS} h-10 px-3 text-sm ${className}`}
     />
   );
 }
