@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
+import { WindowControls } from "./WindowControls";
 import type { AppConfig, DeploymentType } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
 
@@ -100,8 +101,22 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50 dark:bg-slate-950">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+      <div
+        data-tauri-drag-region
+        className="h-12 px-4 flex items-center justify-between shrink-0"
+      >
+        <div
+          data-tauri-drag-region
+          className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
+        >
+          <img src="/jira-icon.svg" alt="" className="h-5 w-5" />
+          <span>JiraBoard</span>
+        </div>
+        <WindowControls />
+      </div>
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">
             Connect to Jira Cloud
@@ -287,6 +302,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             </button>
           </div>
         </form>
+      </div>
       </div>
     </div>
   );

@@ -53,7 +53,10 @@ export function Sidebar({
         collapsed ? "w-14" : "w-56"
       }`}
     >
-      <div className="h-12 px-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+      <div
+        data-tauri-drag-region
+        className="h-12 px-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
+      >
         {!collapsed && (
           <span className="font-semibold text-sm tracking-tight truncate">
             JiraBoard
