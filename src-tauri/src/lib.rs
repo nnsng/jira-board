@@ -21,6 +21,9 @@ pub fn run() {
             commands::save_config,
             commands::test_connection,
             commands::fetch_project_bootstrap,
+            commands::get_issue_transitions,
+            commands::transition_issue,
+            commands::fetch_avatar,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

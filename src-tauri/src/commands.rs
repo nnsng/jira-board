@@ -2,7 +2,7 @@ use crate::config::{
     load_api_token, load_config, save_api_token, save_config_to_disk, AppConfig, DeploymentType,
 };
 use crate::error::AppError;
-use crate::jira_client::{self, BootstrapData, TestConnectionResult};
+use crate::jira_client::{self, BootstrapData, JiraTransition, TestConnectionResult};
 use reqwest::Client;
 use tauri::State;
 
@@ -79,6 +79,74 @@ pub async fn fetch_project_bootstrap(
         &api_token,
         &project_key,
         board_id,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn get_issue_transitions(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+) -> Result<Vec<JiraTransition>, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::get_issue_transitions(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn transition_issue(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+    transition_id: String,
+) -> Result<(), AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::transition_issue(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        &transition_id,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn fetch_avatar(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    avatar_url: String,
+) -> Result<String, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::fetch_avatar_data_url(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &avatar_url,
     )
     .await
 }

@@ -46,6 +46,7 @@ export interface JiraIssueType {
   id: string;
   name: string;
   iconUrl?: string;
+  subtask?: boolean;
 }
 
 export interface JiraIssue {
@@ -56,6 +57,8 @@ export interface JiraIssue {
   status: JiraStatus;
   priority?: JiraPriority;
   issueType?: JiraIssueType;
+  parentKey?: string;
+  parentSummary?: string;
   assignee?: JiraUser;
   labels: string[];
   storyPoints?: number;
@@ -68,5 +71,12 @@ export interface BootstrapData {
   statuses: JiraStatus[];
   issues: JiraIssue[];
   activeSprint?: JiraSprint | null;
+  sprints?: JiraSprint[];
   currentUser: JiraUser;
+}
+
+export interface JiraTransition {
+  id: string;
+  name: string;
+  to: JiraStatus;
 }

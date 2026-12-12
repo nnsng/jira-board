@@ -59,6 +59,8 @@ pub struct JiraIssueType {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon_url: Option<String>,
+    #[serde(default)]
+    pub subtask: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -74,6 +76,10 @@ pub struct JiraIssue {
     pub priority: Option<JiraPriority>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub issue_type: Option<JiraIssueType>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assignee: Option<JiraUser>,
     pub labels: Vec<String>,
@@ -93,7 +99,17 @@ pub struct BootstrapData {
     pub issues: Vec<JiraIssue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_sprint: Option<JiraSprint>,
+    #[serde(default)]
+    pub sprints: Vec<JiraSprint>,
     pub current_user: JiraUser,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraTransition {
+    pub id: String,
+    pub name: String,
+    pub to: JiraStatus,
 }
 
 fn auth_header_value(deployment_type: DeploymentType, email: &str, api_token: &str) -> String {
@@ -173,6 +189,31 @@ async fn send_json(
         .map_err(|e| AppError::NetworkError(format!("Invalid JSON from Jira: {e}")))
 }
 
+async fn send_empty(
+    req: reqwest::RequestBuilder,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+) -> Result<(), AppError> {
+    let resp = req
+        .header(AUTHORIZATION, auth_header_value(deployment_type, email, api_token))
+        .header(ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|e| AppError::NetworkError(format!("Failed to reach Jira: {e}")))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| AppError::NetworkError(format!("Failed to read Jira response: {e}")))?;
+        return Err(classify_http_error(status, &text));
+    }
+
+    Ok(())
+}
+
 pub fn parse_myself(value: &Value) -> Result<JiraUser, AppError> {
     let account_id = value
         .get("accountId")
@@ -231,7 +272,48 @@ pub fn parse_project_statuses(value: &Value) -> Vec<JiraStatus> {
     statuses
 }
 
+fn parse_sprint_string(raw: &str) -> Option<JiraSprint> {
+    let start = raw.find('[')?;
+    let end = raw.rfind(']')?;
+    let inner = &raw[start + 1..end];
+
+    let mut id: Option<u64> = None;
+    let mut name: Option<String> = None;
+    let mut state = "active".to_string();
+    let mut start_date: Option<String> = None;
+    let mut end_date: Option<String> = None;
+
+    for part in inner.split(',') {
+        let Some((k, v)) = part.split_once('=') else {
+            continue;
+        };
+        let val = v.trim();
+        if val.is_empty() || val == "<null>" {
+            continue;
+        }
+        match k.trim() {
+            "id" => id = val.parse::<u64>().ok(),
+            "name" => name = Some(val.to_string()),
+            "state" => state = val.to_lowercase(),
+            "startDate" => start_date = Some(val.to_string()),
+            "endDate" => end_date = Some(val.to_string()),
+            _ => {}
+        }
+    }
+
+    Some(JiraSprint {
+        id: id?,
+        name: name?,
+        state,
+        start_date,
+        end_date,
+    })
+}
+
 fn parse_sprint_value(v: &Value) -> Option<JiraSprint> {
+    if let Some(s) = v.as_str() {
+        return parse_sprint_string(s);
+    }
     Some(JiraSprint {
         id: v.get("id")?.as_u64()?,
         name: v.get("name")?.as_str()?.to_string(),
@@ -239,7 +321,7 @@ fn parse_sprint_value(v: &Value) -> Option<JiraSprint> {
             .get("state")
             .and_then(|s| s.as_str())
             .unwrap_or("active")
-            .to_string(),
+            .to_lowercase(),
         start_date: v
             .get("startDate")
             .and_then(|s| s.as_str())
@@ -251,7 +333,11 @@ fn parse_sprint_value(v: &Value) -> Option<JiraSprint> {
     })
 }
 
-pub fn parse_issues_search(value: &Value) -> Vec<JiraIssue> {
+pub fn parse_issues_search(
+    value: &Value,
+    sprint_field_id: &str,
+    story_points_field_id: &str,
+) -> Vec<JiraIssue> {
     let Some(items) = value.get("issues").and_then(|v| v.as_array()) else {
         return Vec::new();
     };
@@ -307,8 +393,24 @@ pub fn parse_issues_search(value: &Value) -> Vec<JiraIssue> {
                         .get("iconUrl")
                         .and_then(|u| u.as_str())
                         .map(|s| s.to_string()),
+                    subtask: it
+                        .get("subtask")
+                        .and_then(|v| v.as_bool())
+                        .unwrap_or(false),
                 })
             });
+
+            let parent_key = fields
+                .get("parent")
+                .and_then(|p| p.get("key"))
+                .and_then(|k| k.as_str())
+                .map(|s| s.to_string());
+            let parent_summary = fields
+                .get("parent")
+                .and_then(|p| p.get("fields"))
+                .and_then(|f| f.get("summary"))
+                .and_then(|s| s.as_str())
+                .map(|s| s.to_string());
 
             let assignee = fields
                 .get("assignee")
@@ -325,13 +427,13 @@ pub fn parse_issues_search(value: &Value) -> Vec<JiraIssue> {
                 })
                 .unwrap_or_default();
 
-            let story_points = fields.get("customfield_10016").and_then(|v| v.as_f64());
+            let story_points = fields.get(story_points_field_id).and_then(|v| v.as_f64());
             let due_date = fields
                 .get("duedate")
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
             let sprint = fields
-                .get("customfield_10020")
+                .get(sprint_field_id)
                 .and_then(|v| v.as_array())
                 .and_then(|arr| arr.last())
                 .and_then(parse_sprint_value);
@@ -349,6 +451,8 @@ pub fn parse_issues_search(value: &Value) -> Vec<JiraIssue> {
                 status,
                 priority,
                 issue_type,
+                parent_key,
+                parent_summary,
                 assignee,
                 labels,
                 story_points,
@@ -388,7 +492,7 @@ pub async fn test_connection(
     })
 }
 
-async fn fetch_active_sprint(
+async fn fetch_board_sprints(
     client: &Client,
     domain: &str,
     deployment_type: DeploymentType,
@@ -396,7 +500,7 @@ async fn fetch_active_sprint(
     api_token: &str,
     project_key: &str,
     board_id: Option<u64>,
-) -> Option<JiraSprint> {
+) -> Vec<JiraSprint> {
     let resolved_board_id = match board_id {
         Some(id) => Some(id),
         None => {
@@ -404,7 +508,10 @@ async fn fetch_active_sprint(
                 "https://{domain}/rest/agile/1.0/board?projectKeyOrId={}",
                 urlencoding::encode(project_key)
             );
-            let boards = send_json(client.get(url), deployment_type, email, api_token).await.ok()?;
+            let boards = match send_json(client.get(url), deployment_type, email, api_token).await {
+                Ok(b) => b,
+                Err(_) => return Vec::new(),
+            };
             boards
                 .get("values")
                 .and_then(|v| v.as_array())
@@ -412,18 +519,51 @@ async fn fetch_active_sprint(
                 .and_then(|b| b.get("id"))
                 .and_then(|id| id.as_u64())
         }
-    }?;
+    };
+
+    let Some(bid) = resolved_board_id else {
+        return Vec::new();
+    };
 
     let sprint_url =
-        format!("https://{domain}/rest/agile/1.0/board/{resolved_board_id}/sprint?state=active");
-    let sprints = send_json(client.get(sprint_url), deployment_type, email, api_token)
-        .await
-        .ok()?;
+        format!("https://{domain}/rest/agile/1.0/board/{bid}/sprint?state=active,future");
+    let Ok(sprints) = send_json(client.get(sprint_url), deployment_type, email, api_token).await else {
+        return Vec::new();
+    };
     sprints
         .get("values")
         .and_then(|v| v.as_array())
-        .and_then(|arr| arr.first())
-        .and_then(parse_sprint_value)
+        .map(|arr| arr.iter().filter_map(parse_sprint_value).collect())
+        .unwrap_or_default()
+}
+
+fn detect_custom_fields(fields_json: Option<&Value>) -> (String, String) {
+    let mut sprint_field = "customfield_10020".to_string();
+    let mut story_points_field = "customfield_10016".to_string();
+
+    if let Some(arr) = fields_json.and_then(|v| v.as_array()) {
+        for f in arr {
+            let Some(id) = f.get("id").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            let custom = f
+                .get("schema")
+                .and_then(|s| s.get("custom"))
+                .and_then(|c| c.as_str())
+                .unwrap_or("");
+            let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("");
+
+            if custom == "com.pyxis.greenhopper.jira:gh-sprint" || name.eq_ignore_ascii_case("Sprint") {
+                sprint_field = id.to_string();
+            } else if name.eq_ignore_ascii_case("Story Points")
+                || name.eq_ignore_ascii_case("Story point estimate")
+            {
+                story_points_field = id.to_string();
+            }
+        }
+    }
+
+    (sprint_field, story_points_field)
 }
 
 pub async fn fetch_project_bootstrap(
@@ -445,7 +585,17 @@ pub async fn fetch_project_bootstrap(
 
     let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
     let statuses_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
+    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
     let search_url = format!("https://{domain}/{search_path}");
+
+    let (myself_res, statuses_res, fields_res, sprints) = tokio::join!(
+        send_json(client.get(myself_url), deployment_type, email, api_token),
+        send_json(client.get(statuses_url), deployment_type, email, api_token),
+        send_json(client.get(fields_url), deployment_type, email, api_token),
+        fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id)
+    );
+
+    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_res.ok().as_ref());
 
     let jql = format!(
         "project = {project_key} AND (sprint in openSprints() OR statusCategory != Done) ORDER BY updated DESC"
@@ -459,40 +609,165 @@ pub async fn fetch_project_bootstrap(
             "status",
             "priority",
             "issuetype",
+            "parent",
             "assignee",
             "labels",
             "duedate",
             "updated",
-            "customfield_10016",
-            "customfield_10020"
+            story_points_field_id.as_str(),
+            sprint_field_id.as_str()
         ]
     });
 
-    let (myself_res, statuses_res, search_res, active_sprint) = tokio::join!(
-        send_json(client.get(myself_url), deployment_type, email, api_token),
-        send_json(client.get(statuses_url), deployment_type, email, api_token),
-        send_json(
-            client
-                .post(search_url)
-                .header(CONTENT_TYPE, "application/json")
-                .json(&search_body),
-            deployment_type,
-            email,
-            api_token
-        ),
-        fetch_active_sprint(client, &domain, deployment_type, email, api_token, project_key, board_id)
-    );
+    let search_res = send_json(
+        client
+            .post(search_url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&search_body),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await;
 
     let current_user = parse_myself(&myself_res?)?;
     let statuses = parse_project_statuses(&statuses_res?);
-    let issues = parse_issues_search(&search_res?);
+    let issues = parse_issues_search(&search_res?, &sprint_field_id, &story_points_field_id);
+    let active_sprint = sprints
+        .iter()
+        .find(|s| s.state.eq_ignore_ascii_case("active"))
+        .cloned();
 
     Ok(BootstrapData {
         statuses,
         issues,
         active_sprint,
+        sprints,
         current_user,
     })
+}
+
+pub fn parse_transitions(value: &Value) -> Vec<JiraTransition> {
+    let Some(items) = value.get("transitions").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    items
+        .iter()
+        .filter_map(|item| {
+            let id = item.get("id")?.as_str()?.to_string();
+            let name = item.get("name")?.as_str()?.to_string();
+            let to_obj = item.get("to")?;
+            let to = JiraStatus {
+                id: to_obj.get("id")?.as_str()?.to_string(),
+                name: to_obj.get("name")?.as_str()?.to_string(),
+                status_category: to_obj
+                    .get("statusCategory")
+                    .and_then(|c| c.get("name"))
+                    .and_then(|n| n.as_str())
+                    .unwrap_or("To Do")
+                    .to_string(),
+            };
+            Some(JiraTransition { id, name, to })
+        })
+        .collect()
+}
+
+pub async fn get_issue_transitions(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+) -> Result<Vec<JiraTransition>, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/transitions");
+    let json = send_json(client.get(url), deployment_type, email, api_token).await?;
+    Ok(parse_transitions(&json))
+}
+
+pub async fn transition_issue(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    transition_id: &str,
+) -> Result<(), AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/transitions");
+    let body = json!({
+        "transition": {
+            "id": transition_id
+        }
+    });
+    send_empty(
+        client
+            .post(url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&body),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await
+}
+
+pub async fn fetch_avatar_data_url(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    avatar_url: &str,
+) -> Result<String, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let expected_prefix = format!("https://{domain}/");
+    let mut req = client.get(avatar_url);
+    // Only attach Jira credentials when fetching from the configured Jira host.
+    if avatar_url.starts_with(&expected_prefix) {
+        req = req.header(
+            AUTHORIZATION,
+            auth_header_value(deployment_type, email, api_token),
+        );
+    }
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| AppError::NetworkError(format!("Failed to fetch avatar: {e}")))?;
+
+    if !resp.status().is_success() {
+        return Err(classify_http_error(resp.status(), ""));
+    }
+
+    let content_type = resp
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("image/png")
+        .split(';')
+        .next()
+        .unwrap_or("image/png")
+        .to_string();
+
+    let bytes = resp
+        .bytes()
+        .await
+        .map_err(|e| AppError::NetworkError(format!("Failed to read avatar bytes: {e}")))?;
+
+    let b64 = BASE64.encode(&bytes);
+    Ok(format!("data:{content_type};base64,{b64}"))
 }
 
 #[cfg(test)]
@@ -571,10 +846,50 @@ mod tests {
                 }
             ]
         });
-        let issues = parse_issues_search(&raw);
+        let issues = parse_issues_search(&raw, "customfield_10020", "customfield_10016");
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].key, "PROJ-12");
         assert_eq!(issues[0].story_points, Some(3.0));
         assert_eq!(issues[0].labels, vec!["backend", "rust"]);
+    }
+
+    #[test]
+    fn parses_datacenter_greenhopper_sprint_string() {
+        let raw = json!("com.atlassian.greenhopper.service.sprint.Sprint@1a2b[id=456,rapidViewId=12,state=ACTIVE,name=Sprint 42,startDate=2026-12-01T00:00:00.000Z,endDate=2026-12-15T00:00:00.000Z,completeDate=<null>]");
+        let sprint = parse_sprint_value(&raw).expect("sprint");
+        assert_eq!(sprint.id, 456);
+        assert_eq!(sprint.name, "Sprint 42");
+        assert_eq!(sprint.state, "active");
+    }
+
+    #[test]
+    fn parses_issue_transitions() {
+        let raw = json!({
+            "transitions": [
+                {
+                    "id": "21",
+                    "name": "Start Progress",
+                    "to": {
+                        "id": "3",
+                        "name": "In Progress",
+                        "statusCategory": { "name": "In Progress" }
+                    }
+                },
+                {
+                    "id": "31",
+                    "name": "Done",
+                    "to": {
+                        "id": "10001",
+                        "name": "Done",
+                        "statusCategory": { "name": "Done" }
+                    }
+                }
+            ]
+        });
+        let transitions = parse_transitions(&raw);
+        assert_eq!(transitions.len(), 2);
+        assert_eq!(transitions[0].id, "21");
+        assert_eq!(transitions[0].to.name, "In Progress");
+        assert_eq!(transitions[1].to.status_category, "Done");
     }
 }

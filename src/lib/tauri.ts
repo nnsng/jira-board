@@ -3,6 +3,7 @@ import type { AppConfig, DeploymentType } from "../types/config";
 import type {
   AppError,
   BootstrapData,
+  JiraTransition,
   TestConnectionResult,
 } from "../types/jira";
 
@@ -61,4 +62,21 @@ export async function fetchProjectBootstrap(
   projectKey: string,
 ): Promise<BootstrapData> {
   return invoke<BootstrapData>("fetch_project_bootstrap", { projectKey });
+}
+
+export async function getIssueTransitions(
+  issueKey: string,
+): Promise<JiraTransition[]> {
+  return invoke<JiraTransition[]>("get_issue_transitions", { issueKey });
+}
+
+export async function transitionIssue(
+  issueKey: string,
+  transitionId: string,
+): Promise<void> {
+  return invoke<void>("transition_issue", { issueKey, transitionId });
+}
+
+export async function fetchAvatar(avatarUrl: string): Promise<string> {
+  return invoke<string>("fetch_avatar", { avatarUrl });
 }

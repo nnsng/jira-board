@@ -12,8 +12,15 @@ Provide the main workspace views for the active Jira project: **Kanban Board**, 
   - `My Issues`
   - `Settings`
 - **Board (Kanban):**
-  - Columns correspond to the active project's Jira `statuses` in order.
-  - Cards display: `jiraKey` (e.g. `PROJ-123`), `summary`, `issueType` icon, `priority` icon, `assignee` avatar/initials, `labels` (max 2-3 chips), `storyPoints`, `dueDate` (highlighted if overdue).
+  - Columns correspond to the active project's Jira `statuses` in workflow order (`To Do` -> `In Progress` -> `Review` -> `Done`, never `Done` before `Review`).
+  - **Grouping Mode (`Group by: Story | None`):**
+    - Default **Swimlanes by Story/Parent**: Each parent issue (Story/Task/Bug with subtasks) renders as a collapsible horizontal swimlane row (`[Parent Key] · [Parent Summary] · [Status badge] · [X/Y subtasks done]`), with columns underneath containing its subtasks.
+    - Standalone issues (no parent and no subtasks) are grouped in a bottom *"Other Issues"* swimlane.
+    - Clicking the swimlane header collapses/expands the row; clicking the parent key opens the parent Story in the Task Panel.
+  - **Card Layout (3 clean rows, no wrapped keys):**
+    - Row 1: `[Type Icon] [Key (whitespace-nowrap)]` on the left, `[Priority]` on the right.
+    - Row 2: `Summary` (`line-clamp-2`).
+    - Row 3 (Footer): `[Labels / Story Points]` on the left, `[Assignee Avatar (distinct per-user color or Jira avatar)]` on the right.
 - **List View:**
   - Compact rows grouped by `Status` (default), `Priority`, or `Sprint`.
 - **Sprint & Backlog:**
