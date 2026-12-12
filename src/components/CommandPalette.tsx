@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { Command } from "cmdk";
 import {
   Search,
@@ -200,8 +201,10 @@ export function CommandPalette({
   }, [remoteAssignees, availableAssignees, currentUser, tokens]);
 
   const statusOptions = useMemo(() => {
-    const list =
-      transitions.length > 0 ? transitions.map((t) => t.to) : statuses;
+    const list = sortStatusesForDropdown(
+      transitions.length > 0 ? transitions.map((t) => t.to) : statuses,
+      statuses,
+    );
     if (tokens.length === 0) return list;
     return list.filter((s) => matchesQuery(s.name, tokens));
   }, [transitions, statuses, tokens]);
@@ -215,19 +218,19 @@ export function CommandPalette({
 
   const placeholder =
     mode === "status" && contextIssue
-      ? `Change status for ${contextIssue.key}...`
+      ? `Change status for ${contextIssue.key}`
       : mode === "priority" && contextIssue
-        ? `Change priority for ${contextIssue.key}...`
+        ? `Change priority for ${contextIssue.key}`
         : mode === "assignee" && contextIssue
-          ? `Assign ${contextIssue.key} to...`
-          : "Search issues or type a command...";
+          ? `Assign ${contextIssue.key} to`
+          : "Search issues or commands";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 backdrop-blur-[1px] pt-[14vh] px-4 select-none"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 pt-[14vh] px-4 select-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -252,7 +255,7 @@ export function CommandPalette({
           }
           ctrlEnterRef.current = e.key === "Enter" && e.ctrlKey;
         }}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg"
       >
         <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-3.5">
           {mode !== "root" ? (
@@ -281,14 +284,14 @@ export function CommandPalette({
             className="h-11 w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none select-text"
           />
 
-          <kbd className="hidden sm:inline-flex items-center rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+          <kbd className="hidden sm:inline-flex items-center rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
             Esc
           </kbd>
         </div>
 
         <Command.List className="max-h-[360px] overflow-y-auto p-2 text-xs space-y-2">
           <Command.Empty className="py-8 text-center text-xs text-slate-400">
-            No matching issues or commands.
+            No matching issues or commands
           </Command.Empty>
 
           {mode === "root" && (
@@ -296,7 +299,7 @@ export function CommandPalette({
               {matchingIssues.length > 0 && (
                 <Command.Group
                   heading={tokens.length > 0 ? "Matching Issues" : "Recent Issues"}
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
                 >
                   {matchingIssues.map((issue) => (
                     <Command.Item
@@ -333,7 +336,7 @@ export function CommandPalette({
               {contextIssue && (
                 <Command.Group
                   heading={`Current Issue (${contextIssue.key})`}
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
                 >
                   {matchesQuery("change status transition", tokens) && (
                     <PaletteActionItem
@@ -411,7 +414,7 @@ export function CommandPalette({
 
               <Command.Group
                 heading="Navigation & Actions"
-                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
               >
                 {matchesQuery("go to board kanban", tokens) && (
                   <PaletteActionItem
@@ -546,7 +549,7 @@ export function CommandPalette({
           {mode === "status" && contextIssue && (
             <Command.Group
               heading={`Status for ${contextIssue.key}`}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
             >
               {statusOptions.map((st) => (
                 <Command.Item
@@ -565,7 +568,7 @@ export function CommandPalette({
                     </span>
                   </span>
                   {st.id === contextIssue.status.id && (
-                    <span className="text-[11px] text-slate-400">Current</span>
+                    <span className="text-xs text-slate-400">Current</span>
                   )}
                 </Command.Item>
               ))}
@@ -575,7 +578,7 @@ export function CommandPalette({
           {mode === "priority" && contextIssue && (
             <Command.Group
               heading={`Priority for ${contextIssue.key}`}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
             >
               {priorityOptions.map((p) => (
                 <Command.Item
@@ -596,7 +599,7 @@ export function CommandPalette({
                     <span className="font-medium">{p.name}</span>
                   </span>
                   {p.id === contextIssue.priority?.id && (
-                    <span className="text-[11px] text-slate-400">Current</span>
+                    <span className="text-xs text-slate-400">Current</span>
                   )}
                 </Command.Item>
               ))}
@@ -606,7 +609,7 @@ export function CommandPalette({
           {mode === "assignee" && contextIssue && (
             <Command.Group
               heading={`Assignee for ${contextIssue.key}`}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
             >
               {matchesQuery("unassigned", tokens) && (
                 <Command.Item
@@ -647,7 +650,7 @@ export function CommandPalette({
                     </span>
                   </span>
                   {u.accountId === contextIssue.assignee?.accountId && (
-                    <span className="text-[11px] text-slate-400">Current</span>
+                    <span className="text-xs text-slate-400">Current</span>
                   )}
                 </Command.Item>
               ))}
@@ -655,7 +658,7 @@ export function CommandPalette({
           )}
         </Command.List>
 
-        <div className="border-t border-slate-100 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="border-t border-slate-100 dark:border-slate-800 px-3.5 py-2 flex items-center justify-between text-xs text-slate-400">
           <span>
             <kbd className="font-mono">↑↓</kbd> navigate ·{" "}
             <kbd className="font-mono">Enter</kbd> open ·{" "}
@@ -692,7 +695,7 @@ function PaletteActionItem({
         <span className="font-medium">{label}</span>
       </span>
       {shortcut && (
-        <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
+        <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-500 dark:text-slate-400">
           {shortcut}
         </kbd>
       )}

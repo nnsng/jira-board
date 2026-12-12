@@ -90,7 +90,9 @@ function SprintIssueRow({
         <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 w-22 shrink-0 whitespace-nowrap">
           {issue.key}
         </span>
-        <span className="truncate font-medium">{issue.summary}</span>
+        <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+          {issue.summary}
+        </span>
       </div>
 
       <div className="flex items-center gap-2 shrink-0 text-xs">
@@ -223,49 +225,47 @@ export function SprintBacklogView({
                   toggleSection(sectionKey);
                 }
               }}
-              className={`flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none ${
+              className={`flex items-center justify-between gap-3 cursor-pointer select-none ${
                 !isCollapsed
                   ? "pb-3 border-b border-slate-100 dark:border-slate-800"
                   : ""
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex-1 flex items-center gap-2.5 min-w-0">
                 {isCollapsed ? (
                   <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
                 ) : (
                   <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
                 )}
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold truncate">
-                      {sprint.name}
-                    </h2>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                        sprint.state.toLowerCase() === "active"
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
-                          : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                      }`}
-                    >
-                      {sprint.state}
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-sm font-semibold truncate min-w-0">
+                    {sprint.name}
+                  </h2>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${
+                      sprint.state.toLowerCase() === "active"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    {sprint.state}
+                  </span>
+                  {(sprint.startDate || sprint.endDate) && (
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                      <Calendar className="h-3 w-3 shrink-0" />
+                      {sprint.startDate?.slice(0, 10) ?? "?"} →{" "}
+                      {sprint.endDate?.slice(0, 10) ?? "?"}
                     </span>
-                    {(sprint.startDate || sprint.endDate) && (
-                      <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                        <Calendar className="h-3 w-3" />
-                        {sprint.startDate?.slice(0, 10) ?? "?"} →{" "}
-                        {sprint.endDate?.slice(0, 10) ?? "?"}
-                      </span>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 text-xs shrink-0">
-                <span className="text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2 text-xs shrink-0 whitespace-nowrap">
+                <span className="text-slate-500 dark:text-slate-400 tabular-nums">
                   {progress.doneIssues}/{progress.totalIssues} issues
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
                     progress.percentDone === 100
                       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
                       : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
@@ -303,7 +303,7 @@ export function SprintBacklogView({
                 )}
                 {items.length === 0 && (
                   <li className="py-5 text-center text-xs text-slate-500">
-                    No issues in this sprint.
+                    No issues in this sprint
                   </li>
                 )}
               </ul>
@@ -334,7 +334,7 @@ export function SprintBacklogView({
               )}
               <h3 className="text-sm font-semibold">Backlog</h3>
             </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
               {backlogIssues.length} issues
             </span>
           </div>

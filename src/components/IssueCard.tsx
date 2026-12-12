@@ -59,7 +59,7 @@ export function IssueCard({
       onAuxClick={handleAuxClick}
       data-testid={`issue-card-${issue.key}`}
       className={`[content-visibility:auto] select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-2.5 space-y-2 shadow-xs transition-colors ${
-        subtask ? "border-l-2 border-l-indigo-400 dark:border-l-indigo-500 " : ""
+        subtask ? "border-l-2 border-l-brand-400 dark:border-l-brand-500 " : ""
       }${
         selected
           ? "border-brand-500 ring-1 ring-brand-500"
@@ -78,7 +78,7 @@ export function IssueCard({
       </div>
 
       {/* Row 2: Summary (line-clamp-2) */}
-      <p className="text-sm font-medium leading-snug line-clamp-2">
+      <p className="text-sm font-medium leading-snug line-clamp-2 text-slate-800 dark:text-slate-100">
         {issue.summary}
       </p>
 
@@ -86,21 +86,21 @@ export function IssueCard({
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <div className="flex flex-wrap items-center gap-1 min-w-0">
           {issue.storyPoints !== undefined && (
-            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+            <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">
               {issue.storyPoints} pts
             </span>
           )}
           {visibleLabels.map((lbl) => (
             <span
               key={lbl}
-              className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[84px]"
+              className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 truncate max-w-[84px]"
             >
               {lbl}
             </span>
           ))}
           {issue.dueDate && (
             <span
-              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${
                 overdue
                   ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
                   : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"

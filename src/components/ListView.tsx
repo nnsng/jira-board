@@ -144,7 +144,7 @@ export function ListView({
               {groupBy === "status" && groupIssues[0] && (
                 <StatusIcon status={groupIssues[0].status} />
               )}
-              <h3 className="text-xs font-semibold tracking-wide text-slate-700 dark:text-slate-300">
+              <h3 className="text-xs font-medium tracking-wide text-slate-700 dark:text-slate-300">
                 {groupBy === "status"
                   ? formatStatusTitleCase(groupName)
                   : groupName}
@@ -213,11 +213,11 @@ export function ListView({
                         {issue.key}
                       </span>
                       {!isNestedChild && isSubtask && issue.parentKey && (
-                        <span className="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        <span className="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
                           ↳ {issue.parentKey}
                         </span>
                       )}
-                      <span className="truncate font-medium">
+                      <span className="truncate font-medium text-slate-800 dark:text-slate-100">
                         {issue.summary}
                       </span>
                     </div>

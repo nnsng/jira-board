@@ -49,7 +49,7 @@ export function Sidebar({
   return (
     <aside
       data-testid="sidebar"
-      className={`shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col transition-all duration-150 ${
+      className={`shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col transition-colors duration-150 ${
         collapsed ? "w-14" : "w-56"
       }`}
     >
@@ -79,7 +79,7 @@ export function Sidebar({
 
       {!collapsed && projects.length > 1 && (
         <div className="p-2.5 border-b border-slate-200 dark:border-slate-800">
-          <label className="block text-[11px] font-medium text-slate-400 uppercase tracking-wider mb-1 px-1">
+          <label className="block text-xs font-medium text-slate-400 mb-1 px-1">
             Project
           </label>
           <Select
@@ -134,7 +134,7 @@ export function Sidebar({
               {!collapsed && <span>Shortcuts</span>}
             </span>
             {!collapsed && (
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-400">
                 ?
               </kbd>
             )}

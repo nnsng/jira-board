@@ -92,7 +92,7 @@ export function IssueTypeBadge({ issueType }: { issueType?: JiraIssueType }) {
   const { badgeClass, Icon } = getIssueTypeAppearance(issueType);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium shrink-0 whitespace-nowrap ${badgeClass}`}
+      className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium shrink-0 whitespace-nowrap ${badgeClass}`}
     >
       <Icon className="h-3 w-3 shrink-0" />
       {issueType.name}

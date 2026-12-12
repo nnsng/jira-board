@@ -61,7 +61,7 @@ export function UserAvatar({
   return (
     <span
       title={user.displayName}
-      className={`${sizeClass} shrink-0 rounded-full text-white text-[10px] font-semibold flex items-center justify-center ${getAvatarColor(
+      className={`${sizeClass} shrink-0 rounded-full text-white text-[10px] font-medium leading-none flex items-center justify-center ${getAvatarColor(
         user.accountId || user.displayName,
       )}`}
     >

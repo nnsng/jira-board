@@ -35,6 +35,35 @@ export interface FilterFacets {
   labels: string[];
 }
 
+function getStatusCategoryRank(statusCategory: string): number {
+  const cat = statusCategory.toLowerCase();
+  if (cat === "to do" || cat === "new") return 0;
+  if (cat === "done" || cat === "complete") return 2;
+  return 1;
+}
+
+export function sortStatusesForDropdown(
+  statuses: JiraStatus[],
+  boardStatuses: JiraStatus[] = [],
+): JiraStatus[] {
+  const boardOrder = new Map<string, number>();
+  boardStatuses.forEach((s, idx) => boardOrder.set(s.id, idx));
+
+  return [...statuses].sort((a, b) => {
+    const rankDiff =
+      getStatusCategoryRank(a.statusCategory) -
+      getStatusCategoryRank(b.statusCategory);
+    if (rankDiff !== 0) return rankDiff;
+
+    const idxA = boardOrder.get(a.id);
+    const idxB = boardOrder.get(b.id);
+    if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+    if (idxA !== undefined) return -1;
+    if (idxB !== undefined) return 1;
+    return 0;
+  });
+}
+
 export function extractFilterFacets(
   issues: JiraIssue[],
   bootstrapSprints: JiraSprint[] = [],
@@ -83,7 +112,10 @@ export function extractFilterFacets(
       a.displayName.localeCompare(b.displayName),
     ),
     sprints: Array.from(sprintMap.values()),
-    statuses: Array.from(statusMap.values()),
+    statuses: sortStatusesForDropdown(
+      Array.from(statusMap.values()),
+      bootstrapStatuses,
+    ),
     priorities: Array.from(priorityMap.values()).sort((a, b) => {
       const diff = getPriorityRank(a.name) - getPriorityRank(b.name);
       return diff !== 0 ? diff : a.name.localeCompare(b.name);

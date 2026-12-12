@@ -16,6 +16,7 @@ import {
   Minus,
   Inbox,
 } from "lucide-react";
+import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToMarkdown, markdownToAdf } from "../lib/adf";
@@ -34,6 +35,7 @@ import { IssueTypeIcon } from "./IssueTypeBadge";
 import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
+import { Modal } from "./ui/Modal";
 import { Select } from "./ui/Select";
 
 export interface TabDraft {
@@ -46,6 +48,7 @@ interface TaskPanelProps {
   jiraDomain: string;
   openIssues: JiraIssue[];
   activeKey: string;
+  boardStatuses?: JiraStatus[];
   availablePriorities: { id: string; name: string }[];
   availableSprints: JiraSprint[];
   draftsByKey: Record<string, TabDraft>;
@@ -125,7 +128,7 @@ function AttachmentCard({
         >
           {attachment.filename}
         </button>
-        <div className="text-[11px] text-slate-400">
+        <div className="text-xs text-slate-400">
           {formatBytes(attachment.size)}
         </div>
       </div>
@@ -153,6 +156,7 @@ export function TaskPanel({
   jiraDomain,
   openIssues,
   activeKey,
+  boardStatuses,
   availablePriorities,
   availableSprints,
   draftsByKey,
@@ -186,6 +190,7 @@ export function TaskPanel({
   const [descMode, setDescMode] = useState<"edit" | "preview">("edit");
 
   // Labels input
+  const [addingLabel, setAddingLabel] = useState(false);
   const [newLabel, setNewLabel] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
 
@@ -197,6 +202,8 @@ export function TaskPanel({
   useEffect(() => {
     if (!activeIssue) return;
     setEditingSummary(false);
+    setAddingLabel(false);
+    setNewLabel("");
     setSummaryInput(activeIssue.summary);
     // If there is a saved draft for description on this tab, keep edit mode open
     const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
@@ -237,6 +244,8 @@ export function TaskPanel({
 
   function commitSummary() {
     setEditingSummary(false);
+    setAddingLabel(false);
+    setNewLabel("");
     const trimmed = summaryInput.trim();
     if (trimmed && trimmed !== activeIssue.summary) {
       onUpdateIssue(activeIssue.key, { summary: trimmed });
@@ -256,11 +265,13 @@ export function TaskPanel({
     const lbl = newLabel.trim();
     if (!lbl || activeIssue.labels.includes(lbl)) {
       setNewLabel("");
+      setAddingLabel(false);
       return;
     }
     const next = [...activeIssue.labels, lbl];
     onUpdateIssue(activeIssue.key, { labels: next });
     setNewLabel("");
+    setAddingLabel(false);
   }
 
   function handleRemoveLabel(lbl: string) {
@@ -294,7 +305,7 @@ export function TaskPanel({
   return (
     <aside
       data-testid="task-panel"
-      className="w-[380px] xl:w-[440px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col overflow-hidden"
+      className="w-[380px] xl:w-[440px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col min-h-0 overflow-hidden"
     >
       {/* Tab Bar */}
       <div className="flex items-center border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
@@ -312,7 +323,7 @@ export function TaskPanel({
                 onClick={() => onSelectTab(issue.key)}
                 className={`group flex items-center gap-1.5 px-3 py-2 text-xs font-mono border-r border-slate-200 dark:border-slate-800 cursor-pointer shrink-0 ${
                   isActive
-                    ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-semibold border-b-2 border-b-brand-500"
+                    ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-medium border-b-2 border-b-brand-500"
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
@@ -359,7 +370,7 @@ export function TaskPanel({
             type="button"
             onClick={handleCopyKey}
             title="Copy issue key"
-            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            className="inline-flex items-center gap-1 font-mono text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
             {activeIssue.key}
             {copiedKey === activeIssue.key ? (
@@ -374,7 +385,7 @@ export function TaskPanel({
               type="button"
               onClick={() => onOpenParent(activeIssue.parentKey!)}
               title={activeIssue.parentSummary ?? activeIssue.parentKey}
-              className="inline-flex items-center gap-1 rounded bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 text-[11px] font-mono text-indigo-700 dark:text-indigo-300 hover:underline"
+              className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-700 dark:text-slate-300 hover:underline"
             >
               <CornerDownRight className="h-3 w-3" />
               {activeIssue.parentKey}
@@ -420,7 +431,7 @@ export function TaskPanel({
           <Paperclip className="h-3.5 w-3.5" />
           Attachments
           {detailsQuery.data && (
-            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-[10px]">
+            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-xs tabular-nums">
               {detailsQuery.data.attachments.length}
             </span>
           )}
@@ -437,7 +448,7 @@ export function TaskPanel({
           <MessageSquare className="h-3.5 w-3.5" />
           Comments
           {detailsQuery.data && (
-            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-[10px]">
+            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-xs tabular-nums">
               {detailsQuery.data.comments.length}
             </span>
           )}
@@ -454,7 +465,7 @@ export function TaskPanel({
           <History className="h-3.5 w-3.5" />
           History
           {detailsQuery.data && (
-            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-[10px]">
+            <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 text-xs tabular-nums">
               {detailsQuery.data.changelog.length}
             </span>
           )}
@@ -477,6 +488,8 @@ export function TaskPanel({
                 if (e.key === "Escape") {
                   setSummaryInput(activeIssue.summary);
                   setEditingSummary(false);
+    setAddingLabel(false);
+    setNewLabel("");
                 }
               }}
               className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-base font-semibold focus:outline-none"
@@ -505,20 +518,19 @@ export function TaskPanel({
                   const target = transitions.find((t) => t.to.id === val)?.to;
                   if (target) onTransitionStatus(activeIssue.key, target);
                 }}
-                options={[
-                  {
-                    value: activeIssue.status.id,
-                    label: formatStatusTitleCase(activeIssue.status.name),
-                    icon: <StatusIcon status={activeIssue.status} />,
-                  },
-                  ...transitions
-                    .filter((t) => t.to.id !== activeIssue.status.id)
-                    .map((t) => ({
-                      value: t.to.id,
-                      label: formatStatusTitleCase(t.to.name),
-                      icon: <StatusIcon status={t.to} />,
-                    })),
-                ]}
+                options={sortStatusesForDropdown(
+                  [
+                    activeIssue.status,
+                    ...transitions
+                      .filter((t) => t.to.id !== activeIssue.status.id)
+                      .map((t) => t.to),
+                  ],
+                  boardStatuses,
+                ).map((st) => ({
+                  value: st.id,
+                  label: formatStatusTitleCase(st.name),
+                  icon: <StatusIcon status={st} />,
+                }))}
               />
             </div>
 
@@ -646,7 +658,7 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
               />
             </div>
 
@@ -661,7 +673,7 @@ export function TaskPanel({
                     dueDate: e.target.value || null,
                   })
                 }
-                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
               />
             </div>
           </div>
@@ -686,29 +698,37 @@ export function TaskPanel({
                   </button>
                 </span>
               ))}
-              <div className="inline-flex items-center gap-1">
+              {addingLabel ? (
                 <input
                   type="text"
-                  placeholder="Add label..."
+                  autoFocus
+                  aria-label="New label"
+                  placeholder="Label name"
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
+                  onBlur={handleAddLabel}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
                       handleAddLabel();
+                    } else if (e.key === "Escape") {
+                      setNewLabel("");
+                      setAddingLabel(false);
                     }
                   }}
-                  className="w-24 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-0.5 text-xs"
+                  className="w-24 rounded-md border border-brand-500 bg-white dark:bg-slate-950 px-2 py-0.5 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
                 />
+              ) : (
                 <button
                   type="button"
-                  onClick={handleAddLabel}
+                  onClick={() => setAddingLabel(true)}
                   aria-label="Add label"
-                  className="rounded border border-slate-200 dark:border-slate-700 p-1 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 dark:border-slate-700 px-2 py-0.5 text-xs text-slate-500 dark:text-slate-400 hover:border-slate-400 hover:text-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200 transition-colors"
                 >
                   <Plus className="h-3 w-3" />
+                  <span>Add label</span>
                 </button>
-              </div>
+              )}
             </div>
           </div>
 
@@ -858,7 +878,7 @@ export function TaskPanel({
                     className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 space-y-1.5"
                   >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold">
+                      <span className="font-medium">
                         {c.author.displayName}
                       </span>
                       <span className="text-slate-400">
@@ -902,7 +922,7 @@ export function TaskPanel({
               className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
             <div className="flex items-center justify-between">
-              <span className="text-[11px] text-slate-400">
+              <span className="text-xs text-slate-400">
                 Ctrl+Enter to send
               </span>
               <button
@@ -944,7 +964,7 @@ export function TaskPanel({
                     </span>
                   </div>
                   {h.items.map((item, idx) => (
-                    <div key={idx} className="text-[11px]">
+                    <div key={idx} className="text-xs">
                       <span className="font-medium text-slate-700 dark:text-slate-300">
                         {item.field}
                       </span>
@@ -962,39 +982,25 @@ export function TaskPanel({
       )}
 
       {previewAttachment && (
-        <div
-          onClick={() => setPreviewAttachment(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-6"
+        <Modal
+          title={previewAttachment.filename}
+          icon={<Paperclip className="h-4 w-4 text-slate-400 shrink-0" />}
+          onClose={() => setPreviewAttachment(null)}
+          closeLabel="Close attachment preview"
+          maxWidthClass="max-w-4xl"
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-4xl max-h-[90vh] flex flex-col rounded-xl bg-white dark:bg-slate-900 overflow-hidden shadow-2xl"
-          >
-            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-              <span className="text-xs font-medium truncate">
-                {previewAttachment.filename}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPreviewAttachment(null)}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100 dark:bg-slate-950 min-w-[300px] min-h-[200px]">
-              {previewDataUrl ? (
-                <img
-                  src={previewDataUrl}
-                  alt={previewAttachment.filename}
-                  className="max-w-full max-h-[75vh] object-contain"
-                />
-              ) : (
-                <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-              )}
-            </div>
+          <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100 dark:bg-slate-950 min-w-[300px] min-h-[200px] max-h-[80vh]">
+            {previewDataUrl ? (
+              <img
+                src={previewDataUrl}
+                alt={previewAttachment.filename}
+                className="max-w-full max-h-[75vh] object-contain"
+              />
+            ) : (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            )}
           </div>
-        </div>
+        </Modal>
       )}
     </aside>
   );

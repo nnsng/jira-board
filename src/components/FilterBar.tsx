@@ -53,7 +53,7 @@ const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
   board: {
     searchPlaceholder: "Search board...",
     showType: true,
-    showStatus: false,
+    showStatus: true,
     showAssignee: true,
     showUnassigned: true,
     showPriority: true,
@@ -198,7 +198,7 @@ export function FilterBar({
           placeholder={cfg.searchPlaceholder}
           value={filters.search}
           onChange={(e) => onChange({ ...filters, search: e.target.value })}
-          className="h-7 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 select-text"
+          className="h-7 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-2.5 text-xs focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
         />
       </div>
 
@@ -301,7 +301,7 @@ export function FilterBar({
                       {cat.icon}
                       <span>{cat.label}</span>
                     </span>
-                    <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                    <span className="flex items-center gap-1 text-xs text-slate-400">
                       {cat.activeText && (
                         <span className="max-w-[90px] truncate text-brand-600 dark:text-brand-400 font-medium">
                           {cat.activeText}

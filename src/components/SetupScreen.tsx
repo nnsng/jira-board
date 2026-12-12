@@ -101,7 +101,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="h-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       <div
         data-tauri-drag-region
         className="h-12 px-4 flex items-center justify-between shrink-0"
@@ -115,7 +115,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
         </div>
         <WindowControls />
       </div>
-      <div className="flex-1 flex items-center justify-center p-6">
+      <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center p-6">
         <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">
@@ -131,7 +131,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
           <div className="space-y-1.5">
             <label
               htmlFor="jira-domain"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Jira Domain
             </label>
@@ -147,7 +147,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               Jira Type
             </span>
             <div className="grid grid-cols-2 gap-2">
@@ -179,7 +179,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
           <div className="space-y-1.5">
             <label
               htmlFor="jira-email"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               Email
             </label>
@@ -197,7 +197,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
           <div className="space-y-1.5">
             <label
               htmlFor="jira-token"
-              className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
               {deploymentType === "datacenter"
                 ? "Personal Access Token (PAT)"
@@ -218,7 +218,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="project-key"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
               >
                 Project Key
               </label>
@@ -236,7 +236,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="board-id"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
               >
                 Board ID (optional)
               </label>

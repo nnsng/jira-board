@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDown, Check, Search } from "lucide-react";
 import { searchAssignableUsers } from "../lib/tauri";
 import type { JiraUser } from "../types/jira";
@@ -21,14 +22,50 @@ export function AssigneePicker({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<JiraUser[]>([]);
   const [loading, setLoading] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+  }>({ top: 0, left: 0, width: 200 });
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    function updatePosition() {
+      const btn = buttonRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const estimatedHeight = 230;
+      const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
+      setMenuStyle({
+        ...(openUpward
+          ? { bottom: window.innerHeight - rect.top + 4 }
+          : { top: rect.bottom + 4 }),
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
+        width: rect.width,
+      });
+    }
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     function handleOutside(e: MouseEvent) {
+      const target = e.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(target) &&
+        (!menuRef.current || !menuRef.current.contains(target))
       ) {
         setOpen(false);
       }
@@ -67,16 +104,21 @@ export function AssigneePicker({
     };
   }, [open, query, projectKey]);
 
-  const heightClass = size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3 text-sm";
+  const heightClass =
+    size === "sm"
+      ? "h-7 px-2.5 text-xs font-medium"
+      : "h-9 px-3 text-sm font-normal";
+  const optionSizeClass = size === "sm" ? "text-xs" : "text-sm";
 
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={buttonRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-medium text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:ring-2 focus:ring-brand-500 transition-colors ${heightClass}`}
+        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors ${heightClass}`}
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="shrink-0 inline-flex items-center justify-center">
@@ -93,14 +135,25 @@ export function AssigneePicker({
         />
       </button>
 
-      {open && (
-        <div className="absolute left-0 right-0 top-full mt-1 z-40 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-1.5 space-y-1.5">
+      {open &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: "fixed",
+              top: menuStyle.top,
+              bottom: menuStyle.bottom,
+              left: menuStyle.left,
+              width: menuStyle.width,
+            }}
+            className="z-[60] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-1.5 space-y-1.5"
+          >
           <div className="relative">
             <Search className="h-3 w-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               autoFocus
-              placeholder="Search user..."
+              placeholder="Search user"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="w-full h-7 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-6 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -117,7 +170,7 @@ export function AssigneePicker({
                 onSelect(null);
                 setOpen(false);
               }}
-              className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs cursor-pointer transition-colors ${
+              className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 ${optionSizeClass} cursor-pointer transition-colors ${
                 !value
                   ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 font-medium"
                   : "text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -132,7 +185,7 @@ export function AssigneePicker({
               {!value && <Check className="h-3.5 w-3.5 text-brand-500 shrink-0" />}
             </li>
             {loading && (
-              <li className="px-2 py-1.5 text-xs text-slate-400">
+              <li className={`px-2 py-1.5 ${optionSizeClass} text-slate-400`}>
                 Searching...
               </li>
             )}
@@ -148,7 +201,7 @@ export function AssigneePicker({
                       onSelect(u);
                       setOpen(false);
                     }}
-                    className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs cursor-pointer transition-colors ${
+                    className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 ${optionSizeClass} cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 font-medium"
                         : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -169,8 +222,9 @@ export function AssigneePicker({
                 );
               })}
           </ul>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }

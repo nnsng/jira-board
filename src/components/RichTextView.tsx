@@ -222,7 +222,7 @@ export function RichTextView({
         : mdHeading![1].length;
       const content = jiraHeading ? jiraHeading[2] : mdHeading![2];
       const sizeClass =
-        level <= 2 ? "text-sm font-bold" : "text-xs font-semibold";
+        level <= 2 ? "text-sm font-semibold" : "text-xs font-semibold";
       blocks.push(
         <div key={`h-${blockKey++}`} className={`${sizeClass} pt-1`}>
           {renderInlineTokens(content, attachments, onOpenAttachment)}
@@ -249,7 +249,7 @@ export function RichTextView({
             <li
               key={idx}
               style={{ paddingLeft: `${(item.depth - 1) * 16}px` }}
-              className="flex items-start gap-2 text-sm leading-relaxed"
+              className="flex items-start gap-2 text-[13.5px] leading-[1.5] text-slate-700 dark:text-slate-200"
             >
               <span className="text-slate-400 select-none mt-0.5">
                 {item.depth > 1 ? "◦" : "•"}
@@ -277,7 +277,7 @@ export function RichTextView({
       blocks.push(
         <ol
           key={`ol-${blockKey++}`}
-          className="list-decimal list-inside space-y-1 text-sm leading-relaxed"
+          className="list-decimal list-inside space-y-1 text-[13.5px] leading-[1.5] text-slate-700 dark:text-slate-200"
         >
           {items.map((content, idx) => (
             <li key={idx}>
@@ -294,7 +294,7 @@ export function RichTextView({
       blocks.push(
         <blockquote
           key={`q-${blockKey++}`}
-          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-sm italic text-slate-600 dark:text-slate-400"
+          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-[13.5px] leading-[1.5] italic text-slate-600 dark:text-slate-400"
         >
           {renderInlineTokens(line.slice(2), attachments, onOpenAttachment)}
         </blockquote>,
@@ -305,7 +305,7 @@ export function RichTextView({
 
     // Regular paragraph line
     blocks.push(
-      <p key={`p-${blockKey++}`} className="text-sm leading-relaxed">
+      <p key={`p-${blockKey++}`} className="text-[13.5px] leading-[1.5] text-slate-700 dark:text-slate-200">
         {renderInlineTokens(line, attachments, onOpenAttachment)}
       </p>,
     );

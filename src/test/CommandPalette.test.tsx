@@ -68,7 +68,7 @@ describe("CommandPalette", () => {
     );
 
     const input = screen.getByPlaceholderText(
-      /Search issues or type a command/i,
+      /Search issues or commands/i,
     );
     expect(input).toHaveFocus();
 
@@ -111,7 +111,7 @@ describe("CommandPalette", () => {
     );
 
     const input = screen.getByPlaceholderText(
-      /Search issues or type a command/i,
+      /Search issues or commands/i,
     );
     fireEvent.change(input, { target: { value: "PROJ-99" } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });

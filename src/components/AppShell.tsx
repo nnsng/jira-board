@@ -507,7 +507,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   ? `${config.activeProjectKey} — ${data.project.name}`
                   : config.activeProjectKey
               }
-              className="inline-flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold tracking-wide text-brand-700 dark:border-brand-900 dark:bg-brand-950/60 dark:text-brand-300 max-w-[260px]"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 max-w-[260px]"
             >
               <FolderKanban className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
@@ -562,8 +562,8 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Command...</span>
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1 py-0.2 text-[10px] font-mono">
+              <span>Command</span>
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-xs font-mono">
                 Ctrl+K
               </kbd>
             </button>
@@ -572,7 +572,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               type="button"
               onClick={() => setQuickCreateOpen(true)}
               title="Create Issue (C or Ctrl+N)"
-              className="inline-flex items-center gap-1 rounded-md bg-brand-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-600"
+              className="inline-flex items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-600 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               Create
@@ -705,6 +705,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 jiraDomain={config.jiraDomain}
                 openIssues={openIssues}
                 activeKey={activeTabKey}
+                boardStatuses={data.statuses}
                 availablePriorities={facets.priorities}
                 availableSprints={facets.sprints}
                 draftsByKey={draftsByKey}

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { X, Loader2, Plus, Minus, Inbox } from "lucide-react";
+import { Loader2, Plus, Minus, Inbox } from "lucide-react";
 import { markdownToAdf } from "../lib/adf";
 import type {
   CreateIssuePayload,
@@ -10,6 +10,7 @@ import { AssigneePicker } from "./AssigneePicker";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
 import { Input, Textarea } from "./ui/Input";
+import { Modal } from "./ui/Modal";
 import { Select } from "./ui/Select";
 
 interface QuickCreateModalProps {
@@ -68,28 +69,16 @@ export function QuickCreateModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Create Issue"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    <Modal
+      title={`Create Issue (${projectKey})`}
+      icon={<Plus className="h-4 w-4 text-brand-500 shrink-0" />}
+      onClose={onClose}
+      closeLabel="Close Create Issue modal"
     >
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">
-            Create Issue ({projectKey})
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Create Issue modal"
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form
+        onSubmit={handleSubmit}
+        className="max-h-[75vh] overflow-y-auto p-4 space-y-3.5"
+      >
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -141,7 +130,7 @@ export function QuickCreateModal({
               type="text"
               required
               autoFocus
-              placeholder="Short summary..."
+              placeholder="Short summary"
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
             />
@@ -153,7 +142,7 @@ export function QuickCreateModal({
             </label>
             <Textarea
               rows={3}
-              placeholder="Optional description..."
+              placeholder="Description (optional)"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -217,29 +206,28 @@ export function QuickCreateModal({
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-sm"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || !summary.trim()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50 transition-colors"
             >
               {submitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" />
               )}
               Create Issue
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

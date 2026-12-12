@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from "react";
 import {
-  X,
   Plus,
   Trash2,
   Loader2,
@@ -11,7 +10,10 @@ import {
   Monitor,
   Sun,
   Moon,
+  Settings,
 } from "lucide-react";
+import { Input } from "./ui/Input";
+import { Modal } from "./ui/Modal";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
 import type { AppConfig, DeploymentType, ProjectConfig, ThemeMode } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
@@ -114,32 +116,26 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Settings</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close settings"
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSave} className="space-y-4">
+    <Modal
+      title="Settings"
+      icon={<Settings className="h-4 w-4 text-brand-500 shrink-0" />}
+      onClose={onClose}
+      closeLabel="Close settings"
+    >
+      <form
+        onSubmit={handleSave}
+        className="max-h-[75vh] overflow-y-auto p-4 space-y-4"
+      >
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Jira Domain
               </label>
-              <input
+              <Input
                 type="text"
                 required
                 value={jiraDomain}
                 onChange={(e) => setJiraDomain(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm"
               />
             </div>
 
@@ -147,12 +143,11 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Email
               </label>
-              <input
+              <Input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm"
               />
             </div>
           </div>
@@ -162,18 +157,18 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
               Update API Token (leave blank to keep existing)
             </label>
             <div className="flex gap-2">
-              <input
+              <Input
                 type="password"
-                placeholder="Enter new API token..."
+                placeholder="Enter new API token"
                 value={apiToken}
                 onChange={(e) => setApiToken(e.target.value)}
-                className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm"
+                className="flex-1"
               />
               <button
                 type="button"
                 onClick={handleTestToken}
                 disabled={testing || !apiToken.trim()}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
               >
                 {testing ? "Testing..." : "Test"}
               </button>
@@ -196,6 +191,7 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
                       name="active-project"
                       checked={activeProjectKey === p.projectKey}
                       onChange={() => setActiveProjectKey(p.projectKey)}
+                      className="accent-brand-500"
                     />
                     <span className="font-medium">{p.projectKey}</span>
                     {p.boardId && (
@@ -218,24 +214,24 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             </div>
 
             <div className="flex gap-2">
-              <input
+              <Input
                 type="text"
                 placeholder="Key (e.g. OPS)"
                 value={newProjectKey}
                 onChange={(e) => setNewProjectKey(e.target.value)}
-                className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm uppercase"
+                className="flex-1"
               />
-              <input
+              <Input
                 type="text"
                 placeholder="Board ID"
                 value={newBoardId}
                 onChange={(e) => setNewBoardId(e.target.value)}
-                className="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-sm"
+                className="w-24 shrink-0"
               />
               <button
                 type="button"
                 onClick={handleAddProject}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="h-9 inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" /> Add
               </button>
@@ -311,25 +307,24 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-1.5 text-sm"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-brand-600 disabled:opacity-50 transition-colors"
             >
-              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Save Changes
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }
