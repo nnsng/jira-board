@@ -162,4 +162,5 @@ export interface CreateIssuePayload {
   assigneeId?: string;
   sprintId?: number;
   labels?: string[];
+  parentKey?: string;
 }

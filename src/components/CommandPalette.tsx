@@ -20,6 +20,7 @@ import {
   ArrowLeft,
   UserX,
   Keyboard,
+  CornerDownRight,
 } from "lucide-react";
 import type { ProjectConfig } from "../types/config";
 import type {
@@ -31,6 +32,7 @@ import type {
 } from "../types/jira";
 import { getIssueTransitions, searchAssignableUsers } from "../lib/tauri";
 import type { WorkspaceView } from "./Sidebar";
+import { isSubtaskIssue } from "./IssueCard";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
 import { StatusBadge, StatusIcon, formatStatusTitleCase } from "./StatusBadge";
@@ -57,6 +59,7 @@ interface CommandPaletteProps {
   onOpenShortcuts?: () => void;
   onSwitchProject: (projectKey: string) => void;
   onOpenQuickCreate: () => void;
+  onCreateSubtask?: (parentIssue: JiraIssue) => void;
   onRefresh: () => void;
   onToggleSidebar: () => void;
   onToggleTheme: () => void;
@@ -103,6 +106,7 @@ export function CommandPalette({
   onOpenShortcuts,
   onSwitchProject,
   onOpenQuickCreate,
+  onCreateSubtask,
   onRefresh,
   onToggleSidebar,
   onToggleTheme,
@@ -385,6 +389,18 @@ export function CommandPalette({
                       }}
                     />
                   )}
+                  {onCreateSubtask &&
+                    !isSubtaskIssue(contextIssue) &&
+                    matchesQuery("create subtask add child", tokens) && (
+                      <PaletteActionItem
+                        icon={<CornerDownRight className="h-3.5 w-3.5 text-slate-400" />}
+                        label={`Create Subtask for ${contextIssue.key}...`}
+                        onSelect={() => {
+                          onCreateSubtask(contextIssue);
+                          onClose();
+                        }}
+                      />
+                    )}
                   {matchesQuery("copy issue key", tokens) && (
                     <PaletteActionItem
                       icon={<Copy className="h-3.5 w-3.5 text-slate-400" />}

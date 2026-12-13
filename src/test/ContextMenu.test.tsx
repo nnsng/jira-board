@@ -66,6 +66,37 @@ describe("ContextMenuProvider", () => {
     );
   });
 
+  it("shows Create Subtask in issue context menu when enabled", () => {
+    const onCreateSubtask = vi.fn();
+    render(
+      <ContextMenuProvider
+        jiraDomain="jira.example.com"
+        onOpenIssue={vi.fn()}
+        canCreateSubtask={(key) => key === "PROJ-1"}
+        onCreateSubtask={onCreateSubtask}
+      >
+        <div data-issue-key="PROJ-1">Parent Issue</div>
+        <div data-issue-key="PROJ-2">Subtask Issue</div>
+      </ContextMenuProvider>,
+    );
+
+    fireEvent.contextMenu(screen.getByText("Parent Issue"), {
+      clientX: 80,
+      clientY: 80,
+    });
+    const item = screen.getByRole("menuitem", { name: "Create Subtask" });
+    fireEvent.click(item);
+    expect(onCreateSubtask).toHaveBeenCalledWith("PROJ-1");
+
+    fireEvent.contextMenu(screen.getByText("Subtask Issue"), {
+      clientX: 80,
+      clientY: 80,
+    });
+    expect(
+      screen.queryByRole("menuitem", { name: "Create Subtask" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows edit actions on right-click inside an input", () => {
     render(
       <ContextMenuProvider jiraDomain="jira.example.com" onOpenIssue={vi.fn()}>

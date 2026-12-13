@@ -237,4 +237,99 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
     );
     expect(onAddWorklog.mock.calls[0][1].commentAdf).toBeUndefined();
   });
+
+  it("displays existing subtasks and creates a new subtask inline", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onCreateSubtask = vi.fn().mockResolvedValue(undefined);
+    const onOpenParent = vi.fn();
+
+    const childSubtask: JiraIssue = {
+      id: "3",
+      key: "PROJ-3",
+      summary: "Existing subtask",
+      status: { id: "10", name: "To Do", statusCategory: "To Do" },
+      issueType: { id: "5", name: "Sub-task", subtask: true },
+      parentKey: "PROJ-1",
+      labels: [],
+      updated: "2026-04-01T10:00:00Z",
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          allIssues={[...ISSUES, childSubtask]}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={onOpenParent}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+          onCreateSubtask={onCreateSubtask}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByText("Existing subtask")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Existing subtask"));
+    expect(onOpenParent).toHaveBeenCalledWith("PROJ-3");
+
+    fireEvent.click(screen.getByRole("button", { name: /Add subtask/i }));
+    const input = screen.getByLabelText("New subtask summary");
+    fireEvent.change(input, { target: { value: "Write unit tests" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => {
+      expect(onCreateSubtask).toHaveBeenCalledWith({
+        projectKey: "PROJ",
+        issueType: "Sub-task",
+        summary: "Write unit tests",
+        parentKey: "PROJ-1",
+      });
+    });
+  });
+
+  it("opens Create Subtask modal directly when onOpenCreateSubtaskModal is provided", () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onOpenCreateSubtaskModal = vi.fn();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          allIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+          onOpenCreateSubtaskModal={onOpenCreateSubtaskModal}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Add subtask/i }));
+    expect(onOpenCreateSubtaskModal).toHaveBeenCalledWith(ISSUES[0]);
+  });
 });

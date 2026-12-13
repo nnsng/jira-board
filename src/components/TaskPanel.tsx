@@ -14,6 +14,7 @@ import {
   Minus,
   Inbox,
   Clock,
+  CornerDownRight,
 } from "lucide-react";
 import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
@@ -21,6 +22,7 @@ import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToMarkdown, markdownToAdf } from "../lib/adf";
 import { fetchAvatar, getIssueTransitions, openExternalUrl } from "../lib/tauri";
 import type {
+  CreateIssuePayload,
   JiraAttachment,
   JiraIssue,
   JiraSprint,
@@ -31,6 +33,7 @@ import type {
   WorklogPayload,
 } from "../types/jira";
 import { AssigneePicker } from "./AssigneePicker";
+import { isSubtaskIssue } from "./IssueCard";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
@@ -39,6 +42,8 @@ import { Button } from "./ui/Button";
 import { Input, Textarea } from "./ui/Input";
 import { Modal } from "./ui/Modal";
 import { Select } from "./ui/Select";
+import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
+import { UserAvatar } from "./UserAvatar";
 import { WorklogTab } from "./WorklogTab";
 
 export interface TabDraft {
@@ -51,10 +56,12 @@ interface TaskPanelProps {
   projectKey: string;
   jiraDomain: string;
   openIssues: JiraIssue[];
+  allIssues?: JiraIssue[];
   activeKey: string;
   boardStatuses?: JiraStatus[];
   availablePriorities: { id: string; name: string }[];
   availableSprints: JiraSprint[];
+  currentUser?: JiraUser | null;
   draftsByKey: Record<string, TabDraft>;
   onUpdateDraft: (issueKey: string, patch: Partial<TabDraft>) => void;
   onSelectTab: (issueKey: string) => void;
@@ -75,6 +82,8 @@ interface TaskPanelProps {
     payload: WorklogPayload,
   ) => Promise<void>;
   onDeleteWorklog?: (issueKey: string, worklogId: string) => Promise<void>;
+  onCreateSubtask?: (payload: CreateIssuePayload) => Promise<void>;
+  onOpenCreateSubtaskModal?: (parentIssue: JiraIssue) => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -166,10 +175,12 @@ export function TaskPanel({
   projectKey,
   jiraDomain,
   openIssues,
+  allIssues = [],
   activeKey,
   boardStatuses,
   availablePriorities,
   availableSprints,
+  currentUser,
   draftsByKey,
   onUpdateDraft,
   onSelectTab,
@@ -182,6 +193,8 @@ export function TaskPanel({
   onAddWorklog,
   onUpdateWorklog,
   onDeleteWorklog,
+  onCreateSubtask,
+  onOpenCreateSubtaskModal,
 }: TaskPanelProps) {
   const activeIssue =
     openIssues.find((i) => i.key === activeKey) ?? openIssues[0];
@@ -208,6 +221,11 @@ export function TaskPanel({
   const [newLabel, setNewLabel] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
 
+  // Subtask inline creation
+  const [addingSubtask, setAddingSubtask] = useState(false);
+  const [newSubtaskSummary, setNewSubtaskSummary] = useState("");
+  const [creatingSubtask, setCreatingSubtask] = useState(false);
+
   const detailsQuery = useIssueDetails(
     activeIssue?.key,
     Boolean(activeIssue),
@@ -218,6 +236,8 @@ export function TaskPanel({
     setEditingSummary(false);
     setAddingLabel(false);
     setNewLabel("");
+    setAddingSubtask(false);
+    setNewSubtaskSummary("");
     setSummaryInput(activeIssue.summary);
     // If there is a saved draft for description on this tab, keep edit mode open
     const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
@@ -294,6 +314,34 @@ export function TaskPanel({
     const next = activeIssue.labels.filter((l) => l !== lbl);
     onUpdateIssue(activeIssue.key, { labels: next });
   }
+
+  async function handleCreateInlineSubtask() {
+    const summary = newSubtaskSummary.trim();
+    if (!summary || !onCreateSubtask || creatingSubtask) return;
+    setCreatingSubtask(true);
+    try {
+      await onCreateSubtask({
+        projectKey,
+        issueType: "Sub-task",
+        summary,
+        parentKey: activeIssue.key,
+      });
+      setNewSubtaskSummary("");
+      setAddingSubtask(false);
+    } finally {
+      setCreatingSubtask(false);
+    }
+  }
+
+  const isCurrentSubtask = activeIssue ? isSubtaskIssue(activeIssue) : false;
+  const subtasks =
+    activeIssue && !isCurrentSubtask
+      ? allIssues.filter((i) => i.parentKey === activeIssue.key)
+      : [];
+  const doneSubtaskCount = subtasks.filter((s) => {
+    const cat = s.status.statusCategory.toLowerCase();
+    return cat === "done" || cat === "complete";
+  }).length;
 
   async function handleSubmitComment() {
     const trimmed = commentValue.trim();
@@ -608,6 +656,7 @@ export function TaskPanel({
               <AssigneePicker
                 projectKey={projectKey}
                 value={activeIssue.assignee}
+                currentUser={currentUser}
                 onSelect={(user: JiraUser | null) =>
                   onUpdateIssue(
                     activeIssue.key,
@@ -864,6 +913,134 @@ export function TaskPanel({
               </button>
             )}
           </div>
+
+          {/* Subtasks */}
+          {!isCurrentSubtask &&
+            (subtasks.length > 0 ||
+              onOpenCreateSubtaskModal ||
+              onCreateSubtask) && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-slate-500">
+                    Subtasks
+                  </span>
+                  {subtasks.length > 0 && (
+                    <SubtaskProgressPill
+                      doneCount={doneSubtaskCount}
+                      totalCount={subtasks.length}
+                    />
+                  )}
+                </div>
+                {(onOpenCreateSubtaskModal || onCreateSubtask) &&
+                  !addingSubtask && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenCreateSubtaskModal) {
+                        onOpenCreateSubtaskModal(activeIssue);
+                      } else {
+                        setAddingSubtask(true);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-sm text-brand-700 dark:text-brand-400 hover:underline"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add subtask
+                  </button>
+                )}
+              </div>
+
+              {subtasks.length > 0 && (
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
+                  {subtasks.map((sub) => (
+                    <button
+                      key={sub.key}
+                      type="button"
+                      onClick={() => onOpenParent(sub.key)}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-left bg-white dark:bg-slate-950/30 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                    >
+                      <CornerDownRight className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+                      <StatusIcon status={sub.status} />
+                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                        {sub.key}
+                      </span>
+                      <span className="text-sm text-slate-800 dark:text-slate-200 truncate flex-1">
+                        {sub.summary}
+                      </span>
+                      <UserAvatar user={sub.assignee} sizeClass="h-5 w-5" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {addingSubtask && (
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-2.5 space-y-2">
+                  <Input
+                    type="text"
+                    size="sm"
+                    autoFocus
+                    aria-label="New subtask summary"
+                    placeholder="Subtask summary..."
+                    value={newSubtaskSummary}
+                    disabled={creatingSubtask}
+                    onChange={(e) => setNewSubtaskSummary(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleCreateInlineSubtask();
+                      } else if (e.key === "Escape") {
+                        setNewSubtaskSummary("");
+                        setAddingSubtask(false);
+                      }
+                    }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    {onOpenCreateSubtaskModal ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddingSubtask(false);
+                          onOpenCreateSubtaskModal(activeIssue);
+                        }}
+                        className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:underline"
+                      >
+                        More options...
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={creatingSubtask}
+                        onClick={() => {
+                          setNewSubtaskSummary("");
+                          setAddingSubtask(false);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={creatingSubtask || !newSubtaskSummary.trim()}
+                        onClick={() => void handleCreateInlineSubtask()}
+                      >
+                        {creatingSubtask ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Plus className="h-3.5 w-3.5" />
+                        )}
+                        Add
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : panelTab === "attachments" ? (
         <div className="flex-1 overflow-y-auto p-4 space-y-2.5">

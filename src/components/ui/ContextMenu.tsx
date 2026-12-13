@@ -18,6 +18,7 @@ import {
   CheckSquare,
   Settings,
   AppWindow,
+  CornerDownRight,
 } from "lucide-react";
 import { openExternalUrl } from "../../lib/tauri";
 
@@ -45,6 +46,8 @@ interface ContextMenuState {
 interface ContextMenuProviderProps {
   jiraDomain: string;
   onOpenIssue: (issueKey: string, openInNewTab: boolean) => void;
+  onCreateSubtask?: (issueKey: string) => void;
+  canCreateSubtask?: (issueKey: string) => boolean;
   onRefresh?: () => void;
   onOpenSettings?: () => void;
   children: ReactNode;
@@ -111,6 +114,8 @@ function getEditableTarget(
 export function ContextMenuProvider({
   jiraDomain,
   onOpenIssue,
+  onCreateSubtask,
+  canCreateSubtask,
   onRefresh,
   onOpenSettings,
   children,
@@ -242,6 +247,16 @@ export function ContextMenuProvider({
               icon: <AppWindow className="h-3.5 w-3.5" />,
               onSelect: () => onOpenIssue(issueKey, true),
             },
+            ...(onCreateSubtask && (!canCreateSubtask || canCreateSubtask(issueKey))
+              ? [
+                  {
+                    id: "create-subtask",
+                    label: "Create Subtask",
+                    icon: <CornerDownRight className="h-3.5 w-3.5" />,
+                    onSelect: () => onCreateSubtask(issueKey),
+                  },
+                ]
+              : []),
             { type: "separator", id: "sep-issue-1" },
             {
               id: "copy-key",
@@ -294,7 +309,14 @@ export function ContextMenuProvider({
       }
       return appEntries;
     },
-    [jiraDomain, onOpenIssue, onOpenSettings, onRefresh],
+    [
+      jiraDomain,
+      onOpenIssue,
+      onCreateSubtask,
+      canCreateSubtask,
+      onOpenSettings,
+      onRefresh,
+    ],
   );
 
   useEffect(() => {

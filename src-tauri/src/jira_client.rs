@@ -230,6 +230,7 @@ pub struct CreateIssuePayload {
     pub assignee_id: Option<String>,
     pub sprint_id: Option<u64>,
     pub labels: Option<Vec<String>>,
+    pub parent_key: Option<String>,
 }
 
 fn auth_header_value(deployment_type: DeploymentType, email: &str, api_token: &str) -> String {
@@ -1592,6 +1593,50 @@ pub async fn delete_worklog(
     .await
 }
 
+fn resolve_subtask_issue_type(project_json: Option<&Value>, requested_type: &str) -> Value {
+    let trimmed = requested_type.trim();
+    if let Some(issue_types) = project_json
+        .and_then(|p| p.get("issueTypes"))
+        .and_then(|v| v.as_array())
+    {
+        let subtasks: Vec<&Value> = issue_types
+            .iter()
+            .filter(|it| it.get("subtask").and_then(|v| v.as_bool()).unwrap_or(false))
+            .collect();
+
+        let matched = if !trimmed.is_empty() {
+            subtasks
+                .iter()
+                .find(|it| {
+                    it.get("name")
+                        .and_then(|n| n.as_str())
+                        .map(|n| n.eq_ignore_ascii_case(trimmed))
+                        .unwrap_or(false)
+                })
+                .copied()
+        } else {
+            None
+        }
+        .or_else(|| subtasks.first().copied());
+
+        if let Some(it) = matched {
+            if let Some(id) = it.get("id").and_then(|v| v.as_str()) {
+                return json!({ "id": id });
+            }
+            if let Some(name) = it.get("name").and_then(|v| v.as_str()) {
+                return json!({ "name": name });
+            }
+        }
+    }
+
+    let fallback = if trimmed.is_empty() {
+        "Sub-task"
+    } else {
+        trimmed
+    };
+    json!({ "name": fallback })
+}
+
 pub async fn create_issue(
     client: &Client,
     jira_domain: &str,
@@ -1611,15 +1656,40 @@ pub async fn create_issue(
         .ok();
     let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_json.as_ref());
 
+    let parent_key = payload
+        .parent_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
     let mut map = serde_json::Map::new();
     map.insert(
         "project".into(),
         json!({ "key": payload.project_key }),
     );
-    map.insert(
-        "issuetype".into(),
-        json!({ "name": payload.issue_type }),
-    );
+
+    if let Some(ref pk) = parent_key {
+        let project_url = format!(
+            "https://{domain}/rest/api/{api_ver}/project/{}",
+            urlencoding::encode(&payload.project_key)
+        );
+        let project_json = send_json(client.get(project_url), deployment_type, email, api_token)
+            .await
+            .ok();
+        let issue_type_val = resolve_subtask_issue_type(
+            project_json.as_ref(),
+            &payload.issue_type,
+        );
+        map.insert("issuetype".into(), issue_type_val);
+        map.insert("parent".into(), json!({ "key": pk }));
+    } else {
+        map.insert(
+            "issuetype".into(),
+            json!({ "name": payload.issue_type }),
+        );
+    }
+
     map.insert("summary".into(), Value::String(payload.summary));
 
     if let Some(desc) = payload.description {
@@ -1646,8 +1716,10 @@ pub async fn create_issue(
             }
         }
     }
-    if let Some(sprint_id) = payload.sprint_id {
-        map.insert(sprint_field_id.clone(), json!(sprint_id));
+    if parent_key.is_none() {
+        if let Some(sprint_id) = payload.sprint_id {
+            map.insert(sprint_field_id.clone(), json!(sprint_id));
+        }
     }
     if let Some(labels) = payload.labels {
         if !labels.is_empty() {
@@ -1961,5 +2033,35 @@ mod tests {
         assert!(cloud_body["comment"].is_object());
         let dc_body = build_worklog_body(DeploymentType::DataCenter, &payload);
         assert_eq!(dc_body["comment"], json!("Fix bug"));
+    }
+
+    #[test]
+    fn resolves_subtask_issue_type_across_company_and_team_managed_projects() {
+        let team_managed = json!({
+            "issueTypes": [
+                { "id": "10001", "name": "Task", "subtask": false },
+                { "id": "10005", "name": "Subtask", "subtask": true }
+            ]
+        });
+        assert_eq!(
+            resolve_subtask_issue_type(Some(&team_managed), "Sub-task"),
+            json!({ "id": "10005" })
+        );
+
+        let company_managed = json!({
+            "issueTypes": [
+                { "id": "3", "name": "Task", "subtask": false },
+                { "id": "5", "name": "Sub-task", "subtask": true }
+            ]
+        });
+        assert_eq!(
+            resolve_subtask_issue_type(Some(&company_managed), "Sub-task"),
+            json!({ "id": "5" })
+        );
+
+        assert_eq!(
+            resolve_subtask_issue_type(None, ""),
+            json!({ "name": "Sub-task" })
+        );
     }
 }

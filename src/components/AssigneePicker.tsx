@@ -8,6 +8,7 @@ import { UserAvatar } from "./UserAvatar";
 interface AssigneePickerProps {
   projectKey: string;
   value?: JiraUser | null;
+  currentUser?: JiraUser | null;
   onSelect: (user: JiraUser | null) => void;
   size?: "sm" | "md";
 }
@@ -15,6 +16,7 @@ interface AssigneePickerProps {
 export function AssigneePicker({
   projectKey,
   value,
+  currentUser,
   onSelect,
   size = "sm",
 }: AssigneePickerProps) {
@@ -184,13 +186,48 @@ export function AssigneePicker({
               </span>
               {!value && <Check className="h-3.5 w-3.5 text-brand-500 shrink-0" />}
             </li>
+            {currentUser &&
+              (!query.trim() ||
+                currentUser.displayName
+                  .toLowerCase()
+                  .includes(query.trim().toLowerCase())) && (
+                <li
+                  key={`current-${currentUser.accountId}`}
+                  role="option"
+                  aria-selected={value?.accountId === currentUser.accountId}
+                  onClick={() => {
+                    onSelect(currentUser);
+                    setOpen(false);
+                  }}
+                  className={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 ${optionSizeClass} cursor-pointer transition-colors ${
+                    value?.accountId === currentUser.accountId
+                      ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 font-medium"
+                      : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="shrink-0 inline-flex items-center justify-center">
+                      <UserAvatar user={currentUser} sizeClass="h-4 w-4" />
+                    </span>
+                    <span className="truncate leading-normal">
+                      {currentUser.displayName}
+                    </span>
+                    <span className="text-xs text-slate-400 shrink-0">(Me)</span>
+                  </span>
+                  {value?.accountId === currentUser.accountId && (
+                    <Check className="h-3.5 w-3.5 text-brand-500 shrink-0" />
+                  )}
+                </li>
+              )}
             {loading && (
               <li className={`px-2 py-1.5 ${optionSizeClass} text-slate-400`}>
                 Searching...
               </li>
             )}
             {!loading &&
-              results.map((u) => {
+              results
+                .filter((u) => u.accountId !== currentUser?.accountId)
+                .map((u) => {
                 const isSelected = value?.accountId === u.accountId;
                 return (
                   <li

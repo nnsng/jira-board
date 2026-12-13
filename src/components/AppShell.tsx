@@ -35,6 +35,7 @@ import type {
   WorklogPayload,
 } from "../types/jira";
 import { FilterBar } from "./FilterBar";
+import { isSubtaskIssue } from "./IssueCard";
 import { KanbanBoard, sortStatusesByWorkflow } from "./KanbanBoard";
 import {
   CommandPalette,
@@ -96,6 +97,10 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateParent, setQuickCreateParent] = useState<{
+    key: string;
+    summary?: string;
+  } | null>(null);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [cmdkMode, setCmdkMode] = useState<CommandPaletteMode>("root");
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState(
@@ -381,6 +386,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         const lower = e.key.toLowerCase();
         if (lower === "c") {
           e.preventDefault();
+          setQuickCreateParent(null);
           setQuickCreateOpen(true);
           return;
         }
@@ -456,6 +462,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
       if (e.shiftKey) return;
       if (e.key.toLowerCase() === "n") {
         e.preventDefault();
+        setQuickCreateParent(null);
         setQuickCreateOpen(true);
         return;
       }
@@ -543,6 +550,19 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     <ContextMenuProvider
       jiraDomain={config.jiraDomain}
       onOpenIssue={handleSelectIssue}
+      canCreateSubtask={(issueKey) => {
+        const found =
+          allIssues.find((i) => i.key === issueKey) ??
+          fetchedIssuesByKey[issueKey];
+        return !found || !isSubtaskIssue(found);
+      }}
+      onCreateSubtask={(issueKey) => {
+        const found =
+          allIssues.find((i) => i.key === issueKey) ??
+          fetchedIssuesByKey[issueKey];
+        setQuickCreateParent({ key: issueKey, summary: found?.summary });
+        setQuickCreateOpen(true);
+      }}
       onRefresh={handleManualSync}
       onOpenSettings={() => setSettingsOpen(true)}
     >
@@ -645,7 +665,10 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
             <Button
               variant="primary"
               size="sm"
-              onClick={() => setQuickCreateOpen(true)}
+              onClick={() => {
+                setQuickCreateParent(null);
+                setQuickCreateOpen(true);
+              }}
               title="Create Issue (C or Ctrl+N)"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -778,10 +801,12 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 projectKey={config.activeProjectKey}
                 jiraDomain={config.jiraDomain}
                 openIssues={openIssues}
+                allIssues={allIssues}
                 activeKey={activeTabKey}
                 boardStatuses={data.statuses}
                 availablePriorities={facets.priorities}
                 availableSprints={facets.sprints}
+                currentUser={data.currentUser}
                 draftsByKey={draftsByKey}
                 onUpdateDraft={handleUpdateDraft}
                 onSelectTab={setActiveTabKey}
@@ -797,6 +822,16 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 onAddWorklog={handleAddWorklog}
                 onUpdateWorklog={handleUpdateWorklog}
                 onDeleteWorklog={handleDeleteWorklog}
+                onCreateSubtask={async (payload) => {
+                  await createIssueMutation.mutateAsync(payload);
+                }}
+                onOpenCreateSubtaskModal={(parent) => {
+                  setQuickCreateParent({
+                    key: parent.key,
+                    summary: parent.summary,
+                  });
+                  setQuickCreateOpen(true);
+                }}
               />
             )}
           </div>
@@ -827,7 +862,12 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           projectKey={config.activeProjectKey}
           availablePriorities={facets.priorities}
           availableSprints={facets.sprints}
-          onClose={() => setQuickCreateOpen(false)}
+          currentUser={data?.currentUser}
+          parentIssue={quickCreateParent}
+          onClose={() => {
+            setQuickCreateOpen(false);
+            setQuickCreateParent(null);
+          }}
           onCreate={async (payload) => {
             await createIssueMutation.mutateAsync(payload);
           }}
@@ -852,7 +892,14 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onSwitchProject={(key) => void handleSwitchProject(key)}
-        onOpenQuickCreate={() => setQuickCreateOpen(true)}
+        onOpenQuickCreate={() => {
+          setQuickCreateParent(null);
+          setQuickCreateOpen(true);
+        }}
+        onCreateSubtask={(parent) => {
+          setQuickCreateParent({ key: parent.key, summary: parent.summary });
+          setQuickCreateOpen(true);
+        }}
         onRefresh={handleManualSync}
         onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
         onToggleTheme={() => void handleToggleTheme()}

@@ -14,7 +14,8 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
   - Open multiple issues simultaneously in tabs (`Ctrl+Click` to open in a new tab), with per-tab draft preservation.
   - Edit descriptions and comments with **Markdown ↔ ADF (Atlassian Document Format)** conversion.
   - Preview and download issue attachments.
-  - Update Status, Priority, Assignee (with searchable user picker), Sprint, and navigate to parent issues.
+  - Update Status, Priority, Assignee (with searchable user picker and quick current-user selection), Sprint, and navigate to parent issues.
+  - **Subtasks**: View child subtasks with progress indicators, open them in tabs, and create subtasks directly from the Task Panel (`+ Add subtask`), right-click context menu, or Command Palette (`Ctrl+K`).
   - **Worklog & Time Tracking**: View time-tracking progress, log time with quick duration presets (`15m`, `30m`, `1h`, `2h`, `4h`), and edit or delete worklogs.
 - **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, and priority; filters persist per project and view.
 - **Command Palette (`Ctrl+K`)**: Search issues, switch projects or views, toggle themes, quick-create issues, or update status/priority/assignee on the selected issue.
