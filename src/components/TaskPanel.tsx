@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   X,
   ExternalLink,
@@ -15,16 +15,23 @@ import {
   Inbox,
   Clock,
   CornerDownRight,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToMarkdown, markdownToAdf } from "../lib/adf";
 import {
+  formatLocal12hDateTime,
+  formatRelativeDateTime,
+} from "../lib/worklog";
+import {
   fetchAvatar,
   getIssueTransitions,
   openExternalUrl,
   saveAttachment,
+  searchAssignableUsers,
 } from "../lib/tauri";
 import type {
   CreateIssuePayload,
@@ -46,6 +53,7 @@ import { PriorityBadge } from "./PriorityBadge";
 import { Button } from "./ui/Button";
 import { Input, Textarea } from "./ui/Input";
 import { ImagePreviewModal } from "./ImagePreviewModal";
+import { ConfirmModal } from "./ui/ConfirmModal";
 import { Select } from "./ui/Select";
 import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
 import { UserAvatar } from "./UserAvatar";
@@ -80,6 +88,12 @@ interface TaskPanelProps {
     optimisticPatch?: Partial<JiraIssue>,
   ) => void;
   onAddComment: (issueKey: string, bodyAdf: unknown) => Promise<void>;
+  onUpdateComment?: (
+    issueKey: string,
+    commentId: string,
+    bodyAdf: unknown,
+  ) => Promise<void>;
+  onDeleteComment?: (issueKey: string, commentId: string) => Promise<void>;
   onAddWorklog?: (issueKey: string, payload: WorklogPayload) => Promise<void>;
   onUpdateWorklog?: (
     issueKey: string,
@@ -191,6 +205,8 @@ export function TaskPanel({
   onTransitionStatus,
   onUpdateIssue,
   onAddComment,
+  onUpdateComment,
+  onDeleteComment,
   onAddWorklog,
   onUpdateWorklog,
   onDeleteWorklog,
@@ -227,6 +243,29 @@ export function TaskPanel({
   const [newSubtaskSummary, setNewSubtaskSummary] = useState("");
   const [creatingSubtask, setCreatingSubtask] = useState(false);
 
+  // Comment @mention autocomplete
+  const [commentMentions, setCommentMentions] = useState<JiraUser[]>([]);
+  const [mentionMatch, setMentionMatch] = useState<{
+    start: number;
+    end: number;
+    query: string;
+  } | null>(null);
+  const [mentionResults, setMentionResults] = useState<JiraUser[]>([]);
+  const [mentionLoading, setMentionLoading] = useState(false);
+  const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
+  const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Comment edit / delete
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentText, setEditingCommentText] = useState("");
+  const [savingCommentId, setSavingCommentId] = useState<string | null>(null);
+  const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<
+    string | null
+  >(null);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
+    null,
+  );
+
   const detailsQuery = useIssueDetails(
     activeIssue?.key,
     Boolean(activeIssue),
@@ -239,6 +278,9 @@ export function TaskPanel({
     setNewLabel("");
     setAddingSubtask(false);
     setNewSubtaskSummary("");
+    setMentionMatch(null);
+    setEditingCommentId(null);
+    setConfirmDeleteCommentId(null);
     setSummaryInput(activeIssue.summary);
     // If there is a saved draft for description on this tab, keep edit mode open
     const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
@@ -349,11 +391,106 @@ export function TaskPanel({
     if (!trimmed) return;
     setSubmittingComment(true);
     try {
-      await onAddComment(activeIssue.key, markdownToAdf(trimmed));
+      await onAddComment(activeIssue.key, markdownToAdf(trimmed, commentMentions));
       onUpdateDraft(activeIssue.key, { comment: undefined });
+      setCommentMentions([]);
+      setMentionMatch(null);
     } finally {
       setSubmittingComment(false);
     }
+  }
+
+  async function handleSaveEditedComment(commentId: string) {
+    const trimmed = editingCommentText.trim();
+    if (!trimmed || !onUpdateComment || savingCommentId) return;
+    setSavingCommentId(commentId);
+    try {
+      await onUpdateComment(activeIssue.key, commentId, markdownToAdf(trimmed));
+      setEditingCommentId(null);
+      setEditingCommentText("");
+    } finally {
+      setSavingCommentId(null);
+    }
+  }
+
+  async function handleDeleteCommentItem(commentId: string) {
+    if (!onDeleteComment || deletingCommentId) return;
+    setDeletingCommentId(commentId);
+    try {
+      await onDeleteComment(activeIssue.key, commentId);
+      setConfirmDeleteCommentId(null);
+    } finally {
+      setDeletingCommentId(null);
+    }
+  }
+
+  useEffect(() => {
+    if (!mentionMatch) {
+      setMentionResults([]);
+      setMentionLoading(false);
+      return;
+    }
+    let active = true;
+    const q = mentionMatch.query;
+    const timer = setTimeout(() => {
+      setMentionLoading(true);
+      searchAssignableUsers(q, projectKey)
+        .then((users) => {
+          if (!active) return;
+          const lower = q.trim().toLowerCase();
+          const includeSelf =
+            currentUser &&
+            (!lower || currentUser.displayName.toLowerCase().includes(lower));
+          const filtered = currentUser
+            ? users.filter((u) => u.accountId !== currentUser.accountId)
+            : users;
+          setMentionResults(
+            includeSelf ? [currentUser, ...filtered] : filtered,
+          );
+          setMentionActiveIdx(0);
+        })
+        .catch(() => {
+          if (active) setMentionResults([]);
+        })
+        .finally(() => {
+          if (active) setMentionLoading(false);
+        });
+    }, 150);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [mentionMatch?.query, projectKey, currentUser]);
+
+  function detectMentionAtCursor(text: string, cursorPos: number) {
+    const before = text.slice(0, cursorPos);
+    const match = /(?:^|\s)@([^\s@]*)$/.exec(before);
+    if (!match) return null;
+    const query = match[1];
+    const start = cursorPos - query.length - 1;
+    return { start, end: cursorPos, query };
+  }
+
+  function insertMention(user: JiraUser) {
+    if (!mentionMatch) return;
+    const inserted = `@${user.displayName} `;
+    const nextValue =
+      commentValue.slice(0, mentionMatch.start) +
+      inserted +
+      commentValue.slice(mentionMatch.end);
+    onUpdateDraft(activeIssue.key, { comment: nextValue });
+    setCommentMentions((prev) =>
+      prev.some((u) => u.accountId === user.accountId) ? prev : [...prev, user],
+    );
+    const nextCursor = mentionMatch.start + inserted.length;
+    setMentionMatch(null);
+    requestAnimationFrame(() => {
+      const el = commentTextareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
   }
 
   async function handlePreviewImage(att: JiraAttachment) {
@@ -1079,49 +1216,236 @@ export function TaskPanel({
                 {detailsQuery.error.message}
               </div>
             ) : (
-              <>
-                {detailsQuery.data?.comments.map((c) => (
-                  <div
-                    key={c.id}
-                    className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium">
-                        {c.author.displayName}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {c.created.slice(0, 16).replace("T", " ")}
-                      </span>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {detailsQuery.data?.comments.map((c) => {
+                  const isEditing = editingCommentId === c.id;
+                  const isOwnComment = Boolean(
+                    currentUser && c.author.accountId === currentUser.accountId,
+                  );
+                  const isEdited = Boolean(
+                    c.updated && c.updated !== c.created,
+                  );
+                  return (
+                    <div
+                      key={c.id}
+                      className="group py-3.5 first:pt-0 last:pb-0 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <UserAvatar user={c.author} sizeClass="h-6 w-6" />
+                          <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                            {c.author.displayName}
+                          </span>
+                          <span
+                            title={formatLocal12hDateTime(c.created)}
+                            className="text-xs text-slate-400 shrink-0 tabular-nums"
+                          >
+                            {formatRelativeDateTime(c.created)}
+                          </span>
+                          {isEdited && (
+                            <span
+                              title={
+                                c.updated
+                                  ? `Edited ${formatLocal12hDateTime(c.updated)}`
+                                  : "Edited"
+                              }
+                              className="text-xs text-slate-400/80 shrink-0"
+                            >
+                              (edited)
+                            </span>
+                          )}
+                        </div>
+                        {isOwnComment && !isEditing && (
+                          <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                            {onUpdateComment && (
+                              <button
+                                type="button"
+                                title="Edit comment"
+                                aria-label={`Edit comment ${c.id}`}
+                                onClick={() => {
+                                  setConfirmDeleteCommentId(null);
+                                  setEditingCommentId(c.id);
+                                  setEditingCommentText(adfToMarkdown(c.body));
+                                }}
+                                className="rounded p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                            {onDeleteComment && (
+                              <button
+                                type="button"
+                                title="Delete comment"
+                                aria-label={`Delete comment ${c.id}`}
+                                onClick={() => setConfirmDeleteCommentId(c.id)}
+                                className="rounded p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      {isEditing ? (
+                        <div className="space-y-2 pt-1 pl-8">
+                          <Textarea
+                            rows={3}
+                            aria-label="Edit comment"
+                            value={editingCommentText}
+                            onChange={(e) =>
+                              setEditingCommentText(e.target.value)
+                            }
+                            onKeyDown={(e) => {
+                              if (e.ctrlKey && e.key === "Enter") {
+                                e.preventDefault();
+                                void handleSaveEditedComment(c.id);
+                              } else if (e.key === "Escape") {
+                                setEditingCommentId(null);
+                                setEditingCommentText("");
+                              }
+                            }}
+                            className="dark:bg-slate-900"
+                          />
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={savingCommentId === c.id}
+                              onClick={() => {
+                                setEditingCommentId(null);
+                                setEditingCommentText("");
+                              }}
+                            >
+                              Cancel
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={
+                                savingCommentId === c.id ||
+                                !editingCommentText.trim()
+                              }
+                              onClick={() => void handleSaveEditedComment(c.id)}
+                            >
+                              {savingCommentId === c.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : null}
+                              Save
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="pl-8 text-slate-700 dark:text-slate-300 leading-relaxed">
+                          <RichTextView
+                            text={adfToMarkdown(c.body)}
+                            attachments={detailsQuery.data?.attachments}
+                            onOpenAttachment={(att) =>
+                              void handlePreviewImage(att)
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
-                    <div className="text-slate-700 dark:text-slate-300">
-                      <RichTextView
-                        text={adfToMarkdown(c.body)}
-                        attachments={detailsQuery.data?.attachments}
-                        onOpenAttachment={(att) =>
-                          void handlePreviewImage(att)
-                        }
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
                 {detailsQuery.data?.comments.length === 0 && (
                   <p className="text-sm text-slate-400">No comments yet.</p>
                 )}
-              </>
+              </div>
             )}
           </div>
 
           {/* Add Comment Box */}
-          <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+          <div className="relative p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+            {mentionMatch && (
+              <div
+                role="listbox"
+                aria-label="Mention user"
+                className="absolute bottom-full left-3 right-3 mb-1 z-30 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-1 space-y-0.5"
+              >
+                {mentionLoading && mentionResults.length === 0 ? (
+                  <div className="px-2.5 py-1.5 text-xs text-slate-400">
+                    Searching users...
+                  </div>
+                ) : mentionResults.length === 0 ? (
+                  <div className="px-2.5 py-1.5 text-xs text-slate-400">
+                    No matching users
+                  </div>
+                ) : (
+                  mentionResults.map((u, idx) => {
+                    const isActive = idx === mentionActiveIdx;
+                    return (
+                      <button
+                        key={u.accountId}
+                        type="button"
+                        role="option"
+                        aria-selected={isActive}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          insertMention(u);
+                        }}
+                        className={`w-full flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors ${
+                          isActive
+                            ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 font-medium"
+                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      >
+                        <UserAvatar user={u} sizeClass="h-4 w-4" />
+                        <span className="truncate">{u.displayName}</span>
+                        {currentUser?.accountId === u.accountId && (
+                          <span className="text-xs text-slate-400 shrink-0">
+                            (Me)
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
             <Textarea
+              ref={commentTextareaRef}
               rows={2}
               aria-label="Add a comment"
-              placeholder="Write a comment (Markdown)..."
+              placeholder="Write a comment (Markdown, @ to mention)..."
               value={commentValue}
-              onChange={(e) =>
-                onUpdateDraft(activeIssue.key, { comment: e.target.value })
-              }
+              onChange={(e) => {
+                const next = e.target.value;
+                onUpdateDraft(activeIssue.key, { comment: next });
+                const pos = e.target.selectionStart ?? next.length;
+                setMentionMatch(detectMentionAtCursor(next, pos));
+              }}
               onKeyDown={(e) => {
+                if (mentionMatch && mentionResults.length > 0 && !e.ctrlKey) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setMentionActiveIdx(
+                      (prev) => (prev + 1) % mentionResults.length,
+                    );
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setMentionActiveIdx(
+                      (prev) =>
+                        (prev - 1 + mentionResults.length) %
+                        mentionResults.length,
+                    );
+                    return;
+                  }
+                  if (e.key === "Enter" || e.key === "Tab") {
+                    e.preventDefault();
+                    const selected = mentionResults[mentionActiveIdx];
+                    if (selected) insertMention(selected);
+                    return;
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setMentionMatch(null);
+                    return;
+                  }
+                }
                 if (e.ctrlKey && e.key === "Enter") {
                   e.preventDefault();
                   void handleSubmitComment();
@@ -1131,7 +1455,7 @@ export function TaskPanel({
             />
             <div className="flex items-center justify-between">
               <span className="text-xs text-slate-400">
-                Ctrl+Enter to send
+                Ctrl+Enter to send · @ to mention
               </span>
               <Button
                 variant="primary"
@@ -1173,6 +1497,18 @@ export function TaskPanel({
               ? (worklogId) => onDeleteWorklog(activeIssue.key, worklogId)
               : undefined
           }
+        />
+      )}
+
+      {confirmDeleteCommentId && (
+        <ConfirmModal
+          title="Delete Comment"
+          message="Are you sure you want to delete this comment? This action cannot be undone."
+          loading={deletingCommentId === confirmDeleteCommentId}
+          onConfirm={() =>
+            void handleDeleteCommentItem(confirmDeleteCommentId)
+          }
+          onCancel={() => setConfirmDeleteCommentId(null)}
         />
       )}
 

@@ -18,7 +18,9 @@ import {
   useAddComment,
   useAddWorklog,
   useCreateIssue,
+  useDeleteComment,
   useDeleteWorklog,
+  useUpdateComment,
   useUpdateIssue,
   useUpdateWorklog,
 } from "../hooks/useIssueMutations";
@@ -196,6 +198,14 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     pushErrorToast,
   );
   const addCommentMutation = useAddComment(
+    activeTabKey ?? "",
+    pushErrorToast,
+  );
+  const updateCommentMutation = useUpdateComment(
+    activeTabKey ?? "",
+    pushErrorToast,
+  );
+  const deleteCommentMutation = useDeleteComment(
     activeTabKey ?? "",
     pushErrorToast,
   );
@@ -530,6 +540,18 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     await addCommentMutation.mutateAsync(bodyAdf);
   }
 
+  async function handleUpdateComment(
+    _issueKey: string,
+    commentId: string,
+    bodyAdf: unknown,
+  ) {
+    await updateCommentMutation.mutateAsync({ commentId, bodyAdf });
+  }
+
+  async function handleDeleteComment(_issueKey: string, commentId: string) {
+    await deleteCommentMutation.mutateAsync(commentId);
+  }
+
   async function handleAddWorklog(_issueKey: string, payload: WorklogPayload) {
     await addWorklogMutation.mutateAsync(payload);
   }
@@ -819,6 +841,8 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 onTransitionStatus={handleMoveIssue}
                 onUpdateIssue={handleUpdateIssue}
                 onAddComment={handleAddComment}
+                onUpdateComment={handleUpdateComment}
+                onDeleteComment={handleDeleteComment}
                 onAddWorklog={handleAddWorklog}
                 onUpdateWorklog={handleUpdateWorklog}
                 onDeleteWorklog={handleDeleteWorklog}

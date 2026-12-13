@@ -127,6 +127,25 @@ export async function addComment(
   return invoke<JiraComment>("add_comment", { issueKey, bodyAdf });
 }
 
+export async function updateComment(
+  issueKey: string,
+  commentId: string,
+  bodyAdf: unknown,
+): Promise<JiraComment> {
+  return invoke<JiraComment>("update_comment", {
+    issueKey,
+    commentId,
+    bodyAdf,
+  });
+}
+
+export async function deleteComment(
+  issueKey: string,
+  commentId: string,
+): Promise<void> {
+  return invoke<void>("delete_comment", { issueKey, commentId });
+}
+
 export async function addWorklog(
   issueKey: string,
   payload: WorklogPayload,

@@ -338,8 +338,8 @@ async fn send_empty(
 pub fn parse_myself(value: &Value) -> Result<JiraUser, AppError> {
     let account_id = value
         .get("accountId")
-        .or_else(|| value.get("key"))
         .or_else(|| value.get("name"))
+        .or_else(|| value.get("key"))
         .and_then(|v| v.as_str())
         .ok_or_else(|| AppError::NetworkError("Missing accountId/key in /myself response".into()))?
         .to_string();
@@ -1109,19 +1109,44 @@ pub fn adf_to_plain_text(value: &Value) -> String {
     if let Some(s) = value.as_str() {
         return s.to_string();
     }
-    let mut parts = Vec::new();
-    if let Some(t) = value.get("text").and_then(|v| v.as_str()) {
-        parts.push(t.to_string());
+    let node_type = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    if node_type == "hardBreak" {
+        return "\n".to_string();
     }
-    if let Some(arr) = value.get("content").and_then(|v| v.as_array()) {
-        for child in arr {
-            let text = adf_to_plain_text(child);
-            if !text.is_empty() {
-                parts.push(text);
+    if node_type == "mention" {
+        if let Some(id) = value
+            .get("attrs")
+            .and_then(|a| a.get("id"))
+            .and_then(|v| v.as_str())
+        {
+            if !id.is_empty() {
+                return format!("[~{id}]");
             }
         }
+        if let Some(text) = value
+            .get("attrs")
+            .and_then(|a| a.get("text"))
+            .and_then(|v| v.as_str())
+        {
+            return text.to_string();
+        }
     }
-    parts.join("\n")
+    if let Some(t) = value.get("text").and_then(|v| v.as_str()) {
+        return t.to_string();
+    }
+    if let Some(arr) = value.get("content").and_then(|v| v.as_array()) {
+        let is_inline_container = matches!(node_type, "paragraph" | "heading");
+        if is_inline_container {
+            return arr.iter().map(adf_to_plain_text).collect::<String>();
+        }
+        let parts: Vec<String> = arr
+            .iter()
+            .map(adf_to_plain_text)
+            .filter(|s| !s.is_empty())
+            .collect();
+        return parts.join("\n");
+    }
+    String::new()
 }
 
 pub fn parse_comment(item: &Value) -> Option<JiraComment> {
@@ -1485,6 +1510,74 @@ pub async fn add_comment(
 
     parse_comment(&resp)
         .ok_or_else(|| AppError::NetworkError("Invalid comment response from Jira".into()))
+}
+
+pub async fn update_comment(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    comment_id: &str,
+    body_adf: Value,
+) -> Result<JiraComment, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let encoded_id = urlencoding::encode(comment_id);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!(
+        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment/{encoded_id}"
+    );
+    let body_value = match deployment_type {
+        DeploymentType::Cloud => body_adf,
+        DeploymentType::DataCenter => Value::String(adf_to_plain_text(&body_adf)),
+    };
+    let payload = json!({ "body": body_value });
+    let resp = send_json(
+        client
+            .put(url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&payload),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await?;
+
+    parse_comment(&resp)
+        .ok_or_else(|| AppError::NetworkError("Invalid comment response from Jira".into()))
+}
+
+pub async fn delete_comment(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    comment_id: &str,
+) -> Result<(), AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let encoded_id = urlencoding::encode(comment_id);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!(
+        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment/{encoded_id}"
+    );
+    send_empty(
+        client.delete(url),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await
 }
 
 fn build_worklog_body(deployment_type: DeploymentType, payload: &WorklogPayload) -> Value {

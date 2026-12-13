@@ -5,8 +5,10 @@ import {
   addComment,
   addWorklog,
   createIssue,
+  deleteComment,
   deleteWorklog,
   parseAppError,
+  updateComment,
   updateIssue,
   updateWorklog,
 } from "../lib/tauri";
@@ -111,6 +113,65 @@ export function useAddComment(
           ? { ...prev, comments: [...prev.comments, created] }
           : { comments: [created], attachments: [] },
       );
+    },
+    onError: (err) => {
+      onErrorToast(parseAppError(err).message);
+    },
+  });
+}
+
+export function useUpdateComment(
+  issueKey: string,
+  onErrorToast: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = issueDetailsQueryKey(issueKey);
+
+  return useMutation<
+    JiraComment,
+    Error,
+    { commentId: string; bodyAdf: unknown }
+  >({
+    mutationFn: ({ commentId, bodyAdf }) =>
+      updateComment(issueKey, commentId, bodyAdf),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              comments: prev.comments.map((c) =>
+                c.id === updated.id ? updated : c,
+              ),
+            }
+          : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (err) => {
+      onErrorToast(parseAppError(err).message);
+    },
+  });
+}
+
+export function useDeleteComment(
+  issueKey: string,
+  onErrorToast: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = issueDetailsQueryKey(issueKey);
+
+  return useMutation<void, Error, string>({
+    mutationFn: (commentId) => deleteComment(issueKey, commentId),
+    onSuccess: (_data, commentId) => {
+      queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              comments: prev.comments.filter((c) => c.id !== commentId),
+            }
+          : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey });
     },
     onError: (err) => {
       onErrorToast(parseAppError(err).message);

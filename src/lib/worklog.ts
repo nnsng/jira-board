@@ -78,6 +78,26 @@ export function formatLocal12hDateTime(input: Date | string = new Date()): strin
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(hours12)}:${pad2(d.getMinutes())} ${period}`;
 }
 
+const SHORT_MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+export function formatRelativeDateTime(input: Date | string): string {
+  const d = parseJiraTimestamp(input);
+  const diffMs = Date.now() - d.getTime();
+  if (diffMs >= 0) {
+    if (diffMs < 60_000) return "just now";
+    if (diffMs < 3_600_000) return `${Math.floor(diffMs / 60_000)}m ago`;
+    if (diffMs < 86_400_000) return `${Math.floor(diffMs / 3_600_000)}h ago`;
+    if (diffMs < 7 * 86_400_000) return `${Math.floor(diffMs / 86_400_000)}d ago`;
+  }
+  const rawHours = d.getHours();
+  const period = rawHours >= 12 ? "PM" : "AM";
+  const hours12 = rawHours % 12 || 12;
+  return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${pad2(hours12)}:${pad2(d.getMinutes())} ${period}`;
+}
+
 /**
  * Formats a Date or ISO string into `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">`.
  */

@@ -84,6 +84,8 @@ pub fn run() {
             commands::get_issue_details,
             commands::update_issue,
             commands::add_comment,
+            commands::update_comment,
+            commands::delete_comment,
             commands::add_worklog,
             commands::update_worklog,
             commands::delete_worklog,

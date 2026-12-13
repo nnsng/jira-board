@@ -15,6 +15,9 @@ vi.mock("../lib/tauri", async () => {
   return {
     ...actual,
     getIssueTransitions: vi.fn().mockResolvedValue([]),
+    searchAssignableUsers: vi.fn().mockResolvedValue([
+      { accountId: "u2", displayName: "Bob" },
+    ]),
     getIssueDetails: vi.fn().mockResolvedValue({
       comments: [
         {
@@ -331,5 +334,140 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Add subtask/i }));
     expect(onOpenCreateSubtaskModal).toHaveBeenCalledWith(ISSUES[0]);
+  });
+
+  it("autocompletes @mentions in comment and submits ADF mention node", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onAddComment = vi.fn().mockResolvedValue(undefined);
+
+    function Wrapper() {
+      const [drafts, setDrafts] = useState<Record<string, TabDraft>>({});
+      return (
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={drafts}
+          onUpdateDraft={(key, patch) =>
+            setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))
+          }
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={onAddComment}
+        />
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Wrapper />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
+    const commentBox = (await screen.findByLabelText(
+      "Add a comment",
+    )) as HTMLTextAreaElement;
+    Object.defineProperty(commentBox, "selectionStart", {
+      value: 9,
+      writable: true,
+      configurable: true,
+    });
+    fireEvent.change(commentBox, {
+      target: { value: "Hello @Bo" },
+    });
+
+    const option = await screen.findByRole("option", { name: /Bob/i });
+    fireEvent.mouseDown(option);
+
+    expect(commentBox).toHaveValue("Hello @Bob ");
+
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    await waitFor(() => {
+      expect(onAddComment).toHaveBeenCalledTimes(1);
+    });
+    expect(onAddComment.mock.calls[0][0]).toBe("PROJ-1");
+    expect(onAddComment.mock.calls[0][1]).toEqual({
+      version: 1,
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "Hello " },
+            { type: "mention", attrs: { id: "u2", text: "@Bob" } },
+          ],
+        },
+      ],
+    });
+  });
+
+  it("edits and deletes an existing comment", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onUpdateComment = vi.fn().mockResolvedValue(undefined);
+    const onDeleteComment = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          currentUser={{ accountId: "u1", displayName: "Alice" }}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+          onUpdateComment={onUpdateComment}
+          onDeleteComment={onDeleteComment}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
+    const editBtn = await screen.findByRole("button", {
+      name: "Edit comment c1",
+    });
+    expect(screen.getByTitle(/\b(AM|PM)\b/)).toBeInTheDocument();
+    fireEvent.click(editBtn);
+
+    const editBox = screen.getByLabelText("Edit comment");
+    expect(editBox).toHaveValue("Initial comment");
+    fireEvent.change(editBox, { target: { value: "Edited comment" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onUpdateComment).toHaveBeenCalledWith(
+        "PROJ-1",
+        "c1",
+        expect.objectContaining({ type: "doc" }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete comment c1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => {
+      expect(onDeleteComment).toHaveBeenCalledWith("PROJ-1", "c1");
+    });
   });
 });
