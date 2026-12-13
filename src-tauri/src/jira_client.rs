@@ -93,6 +93,8 @@ pub struct JiraIssue {
     pub due_date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprint: Option<JiraSprint>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_tracking: Option<JiraTimeTracking>,
     pub updated: String,
 }
 
@@ -140,25 +142,6 @@ pub struct JiraComment {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct JiraHistoryChange {
-    pub field: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub from_string: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub to_string: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct JiraHistoryItem {
-    pub id: String,
-    pub author: JiraUser,
-    pub created: String,
-    pub items: Vec<JiraHistoryChange>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct JiraAttachment {
     pub id: String,
     pub filename: String,
@@ -171,13 +154,56 @@ pub struct JiraAttachment {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct JiraWorklog {
+    pub id: String,
+    pub author: JiraUser,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<Value>,
+    pub started: String,
+    pub time_spent: String,
+    pub time_spent_seconds: u64,
+    pub created: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub updated: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraTimeTracking {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub original_estimate: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remaining_estimate: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_spent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub original_estimate_seconds: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remaining_estimate_seconds: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_spent_seconds: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorklogPayload {
+    pub time_spent: String,
+    pub started: String,
+    pub comment_adf: Option<Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct IssueDetails {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<Value>,
     pub comments: Vec<JiraComment>,
-    pub changelog: Vec<JiraHistoryItem>,
     #[serde(default)]
     pub attachments: Vec<JiraAttachment>,
+    #[serde(default)]
+    pub worklogs: Vec<JiraWorklog>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub time_tracking: Option<JiraTimeTracking>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -565,6 +591,7 @@ pub fn parse_issues_search(
                 .and_then(|v| v.as_array())
                 .and_then(|arr| arr.last())
                 .and_then(parse_sprint_value);
+            let time_tracking = fields.get("timetracking").and_then(parse_time_tracking);
             let updated = fields
                 .get("updated")
                 .and_then(|v| v.as_str())
@@ -588,6 +615,7 @@ pub fn parse_issues_search(
                 story_points,
                 due_date,
                 sprint,
+                time_tracking,
                 updated,
             })
         })
@@ -726,6 +754,7 @@ fn build_slim_fields_list(sprint_field_id: &str, story_points_field_id: &str) ->
         "assignee".to_string(),
         "labels".to_string(),
         "duedate".to_string(),
+        "timetracking".to_string(),
         "updated".to_string(),
         story_points_field_id.to_string(),
         sprint_field_id.to_string(),
@@ -1124,6 +1153,95 @@ pub fn parse_comment(item: &Value) -> Option<JiraComment> {
     })
 }
 
+pub fn parse_worklog(item: &Value) -> Option<JiraWorklog> {
+    let id = item
+        .get("id")
+        .and_then(|v| v.as_str().map(|s| s.to_string()).or_else(|| v.as_u64().map(|n| n.to_string())))?;
+    let author = item
+        .get("author")
+        .and_then(|a| parse_myself(a).ok())
+        .unwrap_or(JiraUser {
+            account_id: "unknown".into(),
+            display_name: "Unknown".into(),
+            avatar_url: None,
+        });
+    let comment = item.get("comment").filter(|v| !v.is_null()).cloned();
+    let started = item
+        .get("started")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let time_spent = item
+        .get("timeSpent")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let time_spent_seconds = item
+        .get("timeSpentSeconds")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let created = item
+        .get("created")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let updated = item
+        .get("updated")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+
+    Some(JiraWorklog {
+        id,
+        author,
+        comment,
+        started,
+        time_spent,
+        time_spent_seconds,
+        created,
+        updated,
+    })
+}
+
+pub fn parse_time_tracking(value: &Value) -> Option<JiraTimeTracking> {
+    let obj = value.as_object()?;
+    if obj.is_empty() {
+        return None;
+    }
+    let tt = JiraTimeTracking {
+        original_estimate: value
+            .get("originalEstimate")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        remaining_estimate: value
+            .get("remainingEstimate")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        time_spent: value
+            .get("timeSpent")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+        original_estimate_seconds: value
+            .get("originalEstimateSeconds")
+            .and_then(|v| v.as_u64()),
+        remaining_estimate_seconds: value
+            .get("remainingEstimateSeconds")
+            .and_then(|v| v.as_u64()),
+        time_spent_seconds: value
+            .get("timeSpentSeconds")
+            .and_then(|v| v.as_u64()),
+    };
+    if tt.original_estimate.is_none()
+        && tt.remaining_estimate.is_none()
+        && tt.time_spent.is_none()
+        && tt.original_estimate_seconds.is_none()
+        && tt.remaining_estimate_seconds.is_none()
+        && tt.time_spent_seconds.is_none()
+    {
+        return None;
+    }
+    Some(tt)
+}
+
 pub fn parse_issue_details(value: &Value) -> IssueDetails {
     let comments = value
         .get("fields")
@@ -1131,59 +1249,6 @@ pub fn parse_issue_details(value: &Value) -> IssueDetails {
         .and_then(|c| c.get("comments"))
         .and_then(|arr| arr.as_array())
         .map(|arr| arr.iter().filter_map(parse_comment).collect())
-        .unwrap_or_default();
-
-    let changelog = value
-        .get("changelog")
-        .and_then(|c| c.get("histories"))
-        .and_then(|arr| arr.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|h| {
-                    let id = h.get("id")?.as_str()?.to_string();
-                    let author = h
-                        .get("author")
-                        .and_then(|a| parse_myself(a).ok())
-                        .unwrap_or(JiraUser {
-                            account_id: "unknown".into(),
-                            display_name: "Unknown".into(),
-                            avatar_url: None,
-                        });
-                    let created = h
-                        .get("created")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("")
-                        .to_string();
-                    let items = h
-                        .get("items")
-                        .and_then(|i| i.as_array())
-                        .map(|list| {
-                            list.iter()
-                                .filter_map(|chg| {
-                                    Some(JiraHistoryChange {
-                                        field: chg.get("field")?.as_str()?.to_string(),
-                                        from_string: chg
-                                            .get("fromString")
-                                            .and_then(|v| v.as_str())
-                                            .map(|s| s.to_string()),
-                                        to_string: chg
-                                            .get("toString")
-                                            .and_then(|v| v.as_str())
-                                            .map(|s| s.to_string()),
-                                    })
-                                })
-                                .collect()
-                        })
-                        .unwrap_or_default();
-                    Some(JiraHistoryItem {
-                        id,
-                        author,
-                        created,
-                        items,
-                    })
-                })
-                .collect()
-        })
         .unwrap_or_default();
 
     let attachments = value
@@ -1219,11 +1284,25 @@ pub fn parse_issue_details(value: &Value) -> IssueDetails {
         .filter(|v| !v.is_null())
         .cloned();
 
+    let worklogs = value
+        .get("fields")
+        .and_then(|f| f.get("worklog"))
+        .and_then(|w| w.get("worklogs"))
+        .and_then(|arr| arr.as_array())
+        .map(|arr| arr.iter().filter_map(parse_worklog).collect())
+        .unwrap_or_default();
+
+    let time_tracking = value
+        .get("fields")
+        .and_then(|f| f.get("timetracking"))
+        .and_then(parse_time_tracking);
+
     IssueDetails {
         description,
         comments,
-        changelog,
         attachments,
+        worklogs,
+        time_tracking,
     }
 }
 
@@ -1242,10 +1321,29 @@ pub async fn get_issue_details(
         DeploymentType::DataCenter => "2",
     };
     let url = format!(
-        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}?expand=changelog&fields=description,comment,attachment"
+        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}?fields=description,comment,attachment,worklog,timetracking"
     );
     let json = send_json(client.get(url), deployment_type, email, api_token).await?;
-    Ok(parse_issue_details(&json))
+    let mut details = parse_issue_details(&json);
+
+    let worklog_total = json
+        .get("fields")
+        .and_then(|f| f.get("worklog"))
+        .and_then(|w| w.get("total"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as usize;
+    if worklog_total > details.worklogs.len() {
+        let wl_url = format!(
+            "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog"
+        );
+        if let Ok(wl_json) = send_json(client.get(wl_url), deployment_type, email, api_token).await {
+            if let Some(arr) = wl_json.get("worklogs").and_then(|v| v.as_array()) {
+                details.worklogs = arr.iter().filter_map(parse_worklog).collect();
+            }
+        }
+    }
+
+    Ok(details)
 }
 
 pub async fn update_issue(
@@ -1386,6 +1484,112 @@ pub async fn add_comment(
 
     parse_comment(&resp)
         .ok_or_else(|| AppError::NetworkError("Invalid comment response from Jira".into()))
+}
+
+fn build_worklog_body(deployment_type: DeploymentType, payload: &WorklogPayload) -> Value {
+    let mut map = serde_json::Map::new();
+    map.insert("timeSpent".into(), Value::String(payload.time_spent.clone()));
+    map.insert("started".into(), Value::String(payload.started.clone()));
+    if let Some(comment_adf) = &payload.comment_adf {
+        let comment_val = match deployment_type {
+            DeploymentType::Cloud => comment_adf.clone(),
+            DeploymentType::DataCenter => Value::String(adf_to_plain_text(comment_adf)),
+        };
+        map.insert("comment".into(), comment_val);
+    }
+    Value::Object(map)
+}
+
+pub async fn add_worklog(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    payload: WorklogPayload,
+) -> Result<JiraWorklog, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog");
+    let body = build_worklog_body(deployment_type, &payload);
+    let resp = send_json(
+        client
+            .post(url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&body),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await?;
+
+    parse_worklog(&resp)
+        .ok_or_else(|| AppError::NetworkError("Invalid worklog response from Jira".into()))
+}
+
+pub async fn update_worklog(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    worklog_id: &str,
+    payload: WorklogPayload,
+) -> Result<JiraWorklog, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let encoded_id = urlencoding::encode(worklog_id);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog/{encoded_id}");
+    let body = build_worklog_body(deployment_type, &payload);
+    let resp = send_json(
+        client
+            .put(url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&body),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await?;
+
+    parse_worklog(&resp)
+        .ok_or_else(|| AppError::NetworkError("Invalid worklog response from Jira".into()))
+}
+
+pub async fn delete_worklog(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issue_key: &str,
+    worklog_id: &str,
+) -> Result<(), AppError> {
+    let domain = normalize_domain(jira_domain);
+    let encoded_key = urlencoding::encode(issue_key);
+    let encoded_id = urlencoding::encode(worklog_id);
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog/{encoded_id}");
+    send_empty(
+        client.delete(url),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await
 }
 
 pub async fn create_issue(
@@ -1653,7 +1857,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_issue_details_comments_and_changelog() {
+    fn parses_issue_details_comments() {
         let raw = json!({
             "fields": {
                 "comment": {
@@ -1666,25 +1870,11 @@ mod tests {
                         }
                     ]
                 }
-            },
-            "changelog": {
-                "histories": [
-                    {
-                        "id": "h1",
-                        "author": { "name": "alice", "displayName": "Alice" },
-                        "created": "2026-12-12T09:00:00Z",
-                        "items": [
-                            { "field": "status", "fromString": "To Do", "toString": "In Progress" }
-                        ]
-                    }
-                ]
             }
         });
         let details = parse_issue_details(&raw);
         assert_eq!(details.comments.len(), 1);
         assert_eq!(details.comments[0].author.display_name, "Alice");
-        assert_eq!(details.changelog.len(), 1);
-        assert_eq!(details.changelog[0].items[0].field, "status");
     }
 
     #[test]
@@ -1716,5 +1906,60 @@ mod tests {
         assert_eq!(transitions[0].id, "21");
         assert_eq!(transitions[0].to.name, "In Progress");
         assert_eq!(transitions[1].to.status_category, "Done");
+    }
+
+    #[test]
+    fn parses_issue_details_worklogs_and_timetracking() {
+        let raw = json!({
+            "fields": {
+                "worklog": {
+                    "total": 1,
+                    "worklogs": [
+                        {
+                            "id": "w1",
+                            "author": { "accountId": "u1", "displayName": "Alice" },
+                            "comment": "Implemented API",
+                            "started": "2026-12-13T09:00:00.000+0700",
+                            "timeSpent": "1h 30m",
+                            "timeSpentSeconds": 5400,
+                            "created": "2026-12-13T10:30:00.000+0700"
+                        }
+                    ]
+                },
+                "timetracking": {
+                    "originalEstimate": "4h",
+                    "remainingEstimate": "2h 30m",
+                    "timeSpent": "1h 30m",
+                    "originalEstimateSeconds": 14400,
+                    "remainingEstimateSeconds": 9000,
+                    "timeSpentSeconds": 5400
+                }
+            }
+        });
+        let details = parse_issue_details(&raw);
+        assert_eq!(details.worklogs.len(), 1);
+        assert_eq!(details.worklogs[0].id, "w1");
+        assert_eq!(details.worklogs[0].time_spent, "1h 30m");
+        assert_eq!(details.worklogs[0].time_spent_seconds, 5400);
+        let tt = details.time_tracking.expect("timetracking");
+        assert_eq!(tt.original_estimate.as_deref(), Some("4h"));
+        assert_eq!(tt.remaining_estimate_seconds, Some(9000));
+    }
+
+    #[test]
+    fn builds_worklog_body_for_cloud_and_datacenter() {
+        let payload = WorklogPayload {
+            time_spent: "45m".into(),
+            started: "2026-12-13T09:00:00.000+0700".into(),
+            comment_adf: Some(json!({
+                "type": "doc",
+                "version": 1,
+                "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Fix bug" }] }]
+            })),
+        };
+        let cloud_body = build_worklog_body(DeploymentType::Cloud, &payload);
+        assert!(cloud_body["comment"].is_object());
+        let dc_body = build_worklog_body(DeploymentType::DataCenter, &payload);
+        assert_eq!(dc_body["comment"], json!("Fix bug"));
     }
 }

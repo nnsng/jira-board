@@ -4,7 +4,7 @@ use crate::config::{
 use crate::error::AppError;
 use crate::jira_client::{
     self, BootstrapData, CreateIssuePayload, IssueDetails, JiraComment, JiraIssue, JiraTransition,
-    JiraUser, PartialIssueFields, TestConnectionResult,
+    JiraUser, JiraWorklog, PartialIssueFields, TestConnectionResult, WorklogPayload,
 };
 use reqwest::Client;
 use tauri::State;
@@ -242,6 +242,80 @@ pub async fn add_comment(
         &api_token,
         &issue_key,
         body_adf,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn add_worklog(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+    payload: WorklogPayload,
+) -> Result<JiraWorklog, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::add_worklog(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        payload,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn update_worklog(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+    worklog_id: String,
+    payload: WorklogPayload,
+) -> Result<JiraWorklog, AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::update_worklog(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        &worklog_id,
+        payload,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_worklog(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+    worklog_id: String,
+) -> Result<(), AppError> {
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    jira_client::delete_worklog(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        &worklog_id,
     )
     .await
 }

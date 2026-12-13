@@ -66,6 +66,7 @@ export interface JiraIssue {
   storyPoints?: number;
   dueDate?: string;
   sprint?: JiraSprint;
+  timeTracking?: JiraTimeTracking;
   updated: string;
 }
 
@@ -98,19 +99,6 @@ export interface JiraComment {
   updated?: string;
 }
 
-export interface JiraHistoryChange {
-  field: string;
-  fromString?: string;
-  toString?: string;
-}
-
-export interface JiraHistoryItem {
-  id: string;
-  author: JiraUser;
-  created: string;
-  items: JiraHistoryChange[];
-}
-
 export interface JiraAttachment {
   id: string;
   filename: string;
@@ -120,11 +108,38 @@ export interface JiraAttachment {
   thumbnail?: string;
 }
 
+export interface JiraWorklog {
+  id: string;
+  author: JiraUser;
+  comment?: unknown;
+  started: string;
+  timeSpent: string;
+  timeSpentSeconds: number;
+  created: string;
+  updated?: string;
+}
+
+export interface JiraTimeTracking {
+  originalEstimate?: string;
+  remainingEstimate?: string;
+  timeSpent?: string;
+  originalEstimateSeconds?: number;
+  remainingEstimateSeconds?: number;
+  timeSpentSeconds?: number;
+}
+
+export interface WorklogPayload {
+  timeSpent: string;
+  started: string;
+  commentAdf?: unknown;
+}
+
 export interface IssueDetails {
   description?: unknown;
   comments: JiraComment[];
-  changelog: JiraHistoryItem[];
   attachments: JiraAttachment[];
+  worklogs?: JiraWorklog[];
+  timeTracking?: JiraTimeTracking;
 }
 
 export interface PartialIssueFields {

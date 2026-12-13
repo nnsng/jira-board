@@ -24,8 +24,26 @@ vi.mock("../lib/tauri", async () => {
           created: "2026-12-12T10:00:00Z",
         },
       ],
-      changelog: [],
       attachments: [],
+      worklogs: [
+        {
+          id: "w1",
+          author: { accountId: "u1", displayName: "Alice" },
+          comment: "Initial investigation",
+          started: "2026-12-12T09:00:00.000+0700",
+          timeSpent: "1h 30m",
+          timeSpentSeconds: 5400,
+          created: "2026-12-12T10:30:00.000+0700",
+        },
+      ],
+      timeTracking: {
+        originalEstimate: "4h",
+        remainingEstimate: "2h 30m",
+        timeSpent: "1h 30m",
+        originalEstimateSeconds: 14400,
+        remainingEstimateSeconds: 9000,
+        timeSpentSeconds: 5400,
+      },
     }),
     updateIssue: vi.fn(),
   };
@@ -157,5 +175,66 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
       bootstrapQueryKey("PROJ"),
     );
     expect(cached?.issues[0].summary).toBe("First task");
+  });
+
+  it("renders worklogs, time tracking summary, and submits a new worklog", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onAddWorklog = vi.fn().mockResolvedValue(undefined);
+
+    function Wrapper() {
+      const [drafts, setDrafts] = useState<Record<string, TabDraft>>({});
+      return (
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={drafts}
+          onUpdateDraft={(key, patch) =>
+            setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))
+          }
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+          onAddWorklog={onAddWorklog}
+        />
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Wrapper />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Worklog/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Initial investigation")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Estimate:/i)).toBeInTheDocument();
+    expect(screen.getAllByText("4h").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("2h 30m")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "1h" }));
+    fireEvent.click(screen.getByRole("button", { name: /Log Work/i }));
+
+    await waitFor(() => {
+      expect(onAddWorklog).toHaveBeenCalledTimes(1);
+    });
+    expect(onAddWorklog.mock.calls[0][0]).toBe("PROJ-1");
+    expect(onAddWorklog.mock.calls[0][1].timeSpent).toBe("1h");
+    expect(onAddWorklog.mock.calls[0][1].started).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}$/,
+    );
+    expect(onAddWorklog.mock.calls[0][1].commentAdf).toBeUndefined();
   });
 });

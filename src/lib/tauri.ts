@@ -9,8 +9,10 @@ import type {
   JiraIssue,
   JiraTransition,
   JiraUser,
+  JiraWorklog,
   PartialIssueFields,
   TestConnectionResult,
+  WorklogPayload,
 } from "../types/jira";
 
 export function parseAppError(err: unknown): AppError {
@@ -113,6 +115,32 @@ export async function addComment(
   bodyAdf: unknown,
 ): Promise<JiraComment> {
   return invoke<JiraComment>("add_comment", { issueKey, bodyAdf });
+}
+
+export async function addWorklog(
+  issueKey: string,
+  payload: WorklogPayload,
+): Promise<JiraWorklog> {
+  return invoke<JiraWorklog>("add_worklog", { issueKey, payload });
+}
+
+export async function updateWorklog(
+  issueKey: string,
+  worklogId: string,
+  payload: WorklogPayload,
+): Promise<JiraWorklog> {
+  return invoke<JiraWorklog>("update_worklog", {
+    issueKey,
+    worklogId,
+    payload,
+  });
+}
+
+export async function deleteWorklog(
+  issueKey: string,
+  worklogId: string,
+): Promise<void> {
+  return invoke<void>("delete_worklog", { issueKey, worklogId });
 }
 
 export async function createIssue(

@@ -16,15 +16,24 @@ import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
 import { useIssueFilters, DEFAULT_FILTERS, type IssueFilters } from "../hooks/useIssueFilters";
 import {
   useAddComment,
+  useAddWorklog,
   useCreateIssue,
+  useDeleteWorklog,
   useUpdateIssue,
+  useUpdateWorklog,
 } from "../hooks/useIssueMutations";
 import { useTransitionIssue } from "../hooks/useTransitionIssue";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { usePersistedState } from "../hooks/usePersistedState";
 import { getIssue, saveConfig } from "../lib/tauri";
 import type { AppConfig } from "../types/config";
-import type { BootstrapData, JiraIssue, JiraStatus, PartialIssueFields } from "../types/jira";
+import type {
+  BootstrapData,
+  JiraIssue,
+  JiraStatus,
+  PartialIssueFields,
+  WorklogPayload,
+} from "../types/jira";
 import { FilterBar } from "./FilterBar";
 import { KanbanBoard, sortStatusesByWorkflow } from "./KanbanBoard";
 import {
@@ -182,6 +191,18 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     pushErrorToast,
   );
   const addCommentMutation = useAddComment(
+    activeTabKey ?? "",
+    pushErrorToast,
+  );
+  const addWorklogMutation = useAddWorklog(
+    activeTabKey ?? "",
+    pushErrorToast,
+  );
+  const updateWorklogMutation = useUpdateWorklog(
+    activeTabKey ?? "",
+    pushErrorToast,
+  );
+  const deleteWorklogMutation = useDeleteWorklog(
     activeTabKey ?? "",
     pushErrorToast,
   );
@@ -502,6 +523,22 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     await addCommentMutation.mutateAsync(bodyAdf);
   }
 
+  async function handleAddWorklog(_issueKey: string, payload: WorklogPayload) {
+    await addWorklogMutation.mutateAsync(payload);
+  }
+
+  async function handleUpdateWorklog(
+    _issueKey: string,
+    worklogId: string,
+    payload: WorklogPayload,
+  ) {
+    await updateWorklogMutation.mutateAsync({ worklogId, payload });
+  }
+
+  async function handleDeleteWorklog(_issueKey: string, worklogId: string) {
+    await deleteWorklogMutation.mutateAsync(worklogId);
+  }
+
   return (
     <ContextMenuProvider
       jiraDomain={config.jiraDomain}
@@ -757,6 +794,9 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 onTransitionStatus={handleMoveIssue}
                 onUpdateIssue={handleUpdateIssue}
                 onAddComment={handleAddComment}
+                onAddWorklog={handleAddWorklog}
+                onUpdateWorklog={handleUpdateWorklog}
+                onDeleteWorklog={handleDeleteWorklog}
               />
             )}
           </div>

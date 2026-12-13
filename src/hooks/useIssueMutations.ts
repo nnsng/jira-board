@@ -3,9 +3,12 @@ import { bootstrapQueryKey } from "./useBootstrap";
 import { issueDetailsQueryKey } from "./useIssueDetails";
 import {
   addComment,
+  addWorklog,
   createIssue,
+  deleteWorklog,
   parseAppError,
   updateIssue,
+  updateWorklog,
 } from "../lib/tauri";
 import type {
   BootstrapData,
@@ -15,7 +18,9 @@ import type {
   JiraIssue,
   JiraSprint,
   JiraUser,
+  JiraWorklog,
   PartialIssueFields,
+  WorklogPayload,
 } from "../types/jira";
 
 interface UpdateIssueVars {
@@ -104,7 +109,7 @@ export function useAddComment(
       queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
         prev
           ? { ...prev, comments: [...prev.comments, created] }
-          : { comments: [created], changelog: [], attachments: [] },
+          : { comments: [created], attachments: [] },
       );
     },
     onError: (err) => {
@@ -127,6 +132,91 @@ export function useCreateIssue(
         prev ? { ...prev, issues: [created, ...prev.issues] } : prev,
       );
       void queryClient.invalidateQueries({ queryKey });
+    },
+    onError: (err) => {
+      onErrorToast(parseAppError(err).message);
+    },
+  });
+}
+
+export function useAddWorklog(
+  issueKey: string,
+  onErrorToast: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = issueDetailsQueryKey(issueKey);
+
+  return useMutation<JiraWorklog, Error, WorklogPayload>({
+    mutationFn: (payload) => addWorklog(issueKey, payload),
+    onSuccess: (created) => {
+      queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
+        prev
+          ? { ...prev, worklogs: [...(prev.worklogs ?? []), created] }
+          : { comments: [], attachments: [], worklogs: [created] },
+      );
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+    },
+    onError: (err) => {
+      onErrorToast(parseAppError(err).message);
+    },
+  });
+}
+
+export function useUpdateWorklog(
+  issueKey: string,
+  onErrorToast: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = issueDetailsQueryKey(issueKey);
+
+  return useMutation<
+    JiraWorklog,
+    Error,
+    { worklogId: string; payload: WorklogPayload }
+  >({
+    mutationFn: ({ worklogId, payload }) =>
+      updateWorklog(issueKey, worklogId, payload),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              worklogs: (prev.worklogs ?? []).map((w) =>
+                w.id === updated.id ? updated : w,
+              ),
+            }
+          : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+    },
+    onError: (err) => {
+      onErrorToast(parseAppError(err).message);
+    },
+  });
+}
+
+export function useDeleteWorklog(
+  issueKey: string,
+  onErrorToast: (message: string) => void,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = issueDetailsQueryKey(issueKey);
+
+  return useMutation<void, Error, string>({
+    mutationFn: (worklogId) => deleteWorklog(issueKey, worklogId),
+    onSuccess: (_data, worklogId) => {
+      queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              worklogs: (prev.worklogs ?? []).filter((w) => w.id !== worklogId),
+            }
+          : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
     onError: (err) => {
       onErrorToast(parseAppError(err).message);

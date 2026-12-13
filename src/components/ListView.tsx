@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { usePersistedState } from "../hooks/usePersistedState";
-import { ChevronDown, ChevronRight, CircleDot, Flag, Layers } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleDot, Clock, Flag, Layers } from "lucide-react";
+import { formatSecondsToDuration } from "../lib/worklog";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { StatusBadge, StatusIcon, formatStatusTitleCase } from "./StatusBadge";
@@ -110,6 +111,32 @@ export function ListView({
     return Array.from(map.entries());
   }, [issues, groupBy]);
 
+  const timeTotals = useMemo(() => {
+    let originalSeconds = 0;
+    let loggedSeconds = 0;
+    let remainingSeconds = 0;
+    for (const issue of issues) {
+      originalSeconds += issue.timeTracking?.originalEstimateSeconds ?? 0;
+      loggedSeconds += issue.timeTracking?.timeSpentSeconds ?? 0;
+      remainingSeconds += issue.timeTracking?.remainingEstimateSeconds ?? 0;
+    }
+    const denomSeconds =
+      originalSeconds > 0 ? originalSeconds : loggedSeconds + remainingSeconds;
+    const progressPct =
+      denomSeconds > 0
+        ? Math.min(100, Math.round((loggedSeconds / denomSeconds) * 100))
+        : 0;
+    const isOverEstimate =
+      originalSeconds > 0 && loggedSeconds > originalSeconds;
+    return {
+      originalSeconds,
+      loggedSeconds,
+      remainingSeconds,
+      progressPct,
+      isOverEstimate,
+    };
+  }, [issues]);
+
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
       <div className="flex items-center justify-between">
@@ -145,6 +172,48 @@ export function ListView({
         </div>
       </div>
 
+      {issues.length > 0 && (
+        <div
+          aria-label="Time tracking summary"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-brand-500 shrink-0" />
+                <span>Estimate:</span>{" "}
+                <strong className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                  {formatSecondsToDuration(timeTotals.originalSeconds)}
+                </strong>
+              </span>
+              <span>
+                Logged:{" "}
+                <strong className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                  {formatSecondsToDuration(timeTotals.loggedSeconds)}
+                </strong>
+              </span>
+              <span>
+                Remaining:{" "}
+                <strong className="font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                  {formatSecondsToDuration(timeTotals.remainingSeconds)}
+                </strong>
+              </span>
+            </div>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+              {timeTotals.progressPct}%
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all ${
+                timeTotals.isOverEstimate ? "bg-amber-500" : "bg-brand-500"
+              }`}
+              style={{ width: `${timeTotals.progressPct}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {groups.map(([groupName, groupIssues]) => (
         <section
           key={groupName}
@@ -177,10 +246,6 @@ export function ListView({
                   return null;
                 }
                 const selected = selectedIssueKey === issue.key;
-                const isSubtask =
-                  Boolean(issue.issueType?.subtask) ||
-                  (issue.issueType?.name.toLowerCase().includes("sub-task") ??
-                    false);
                 const isExpanded = Boolean(expandedParents[issue.key]);
                 return (
                   <li
@@ -189,7 +254,7 @@ export function ListView({
                     onClick={(e) => onSelectIssue(issue.key, e.ctrlKey)}
                     className={`py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${
                       isNestedChild
-                        ? "pl-11 bg-slate-50/50 dark:bg-slate-900/40"
+                        ? "pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70 bg-slate-50/80 dark:bg-slate-900/60"
                         : "pl-3.5"
                     } ${
                       selected
@@ -226,17 +291,25 @@ export function ListView({
                           {issue.key}
                         </span>
                       </span>
-                      {!isNestedChild && isSubtask && issue.parentKey && (
-                        <span className="shrink-0 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                          ↳ {issue.parentKey}
-                        </span>
-                      )}
                       <span className="truncate font-normal text-slate-700 dark:text-slate-200">
                         {issue.summary}
                       </span>
                     </div>
 
                   <div className="flex items-center gap-2.5 shrink-0 text-[13px] text-slate-500">
+                    {(issue.timeTracking?.timeSpent ||
+                      issue.timeTracking?.originalEstimate) && (
+                      <span
+                        title="Logged / Original Estimate"
+                        className="inline-flex items-center gap-1 rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap"
+                      >
+                        <Clock className="h-3 w-3 text-slate-400" />
+                        {issue.timeTracking?.timeSpent ?? "0m"}
+                        {issue.timeTracking?.originalEstimate
+                          ? ` / ${issue.timeTracking.originalEstimate}`
+                          : ""}
+                      </span>
+                    )}
                     <div className="w-16 flex items-center justify-end">
                       {subtaskCount > 0 && (
                         <SubtaskProgressPill
