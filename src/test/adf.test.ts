@@ -39,4 +39,16 @@ describe("Markdown <-> Jira ADF converter", () => {
     );
     expect(adfToMarkdown(null)).toBe("");
   });
+
+  it("converts @mentions to ADF mention nodes and back", () => {
+    const adf = markdownToAdf("Hi @Alice Smith, please review", [
+      { accountId: "acc-1", displayName: "Alice Smith" },
+    ]);
+    expect(adf.content[0].content).toEqual([
+      { type: "text", text: "Hi " },
+      { type: "mention", attrs: { id: "acc-1", text: "@Alice Smith" } },
+      { type: "text", text: ", please review" },
+    ]);
+    expect(adfToMarkdown(adf)).toBe("Hi @Alice Smith, please review");
+  });
 });

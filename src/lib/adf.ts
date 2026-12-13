@@ -17,6 +17,15 @@ export interface AdfDocument {
   content: AdfNode[];
 }
 
+export interface AdfMentionUser {
+  accountId: string;
+  displayName: string;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function renderInlineMarks(text: string, marks?: AdfMark[]): string {
   if (!marks || marks.length === 0) return text;
   let out = text;
@@ -113,10 +122,27 @@ export function adfToMarkdown(adf: unknown): string {
     .join("\n\n");
 }
 
-function parseInlineMarkdown(text: string): AdfNode[] {
+function parseInlineMarkdown(
+  text: string,
+  mentions: AdfMentionUser[] = [],
+): AdfNode[] {
   const nodes: AdfNode[] = [];
-  const pattern =
-    /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const sortedMentions = [...mentions]
+    .filter((m) => m.displayName.trim().length > 0)
+    .sort((a, b) => b.displayName.length - a.displayName.length);
+  const mentionMap = new Map<string, AdfMentionUser>();
+  for (const m of sortedMentions) {
+    mentionMap.set(`@${m.displayName}`, m);
+  }
+  const mentionAlternation = sortedMentions
+    .map((m) => `@${escapeRegExp(m.displayName)}`)
+    .join("|");
+  const basePattern =
+    "\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`|\\[[^\\]]+\\]\\([^)]+\\)";
+  const pattern = new RegExp(
+    mentionAlternation ? `(${mentionAlternation}|${basePattern})` : `(${basePattern})`,
+    "g",
+  );
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
@@ -125,7 +151,16 @@ function parseInlineMarkdown(text: string): AdfNode[] {
       nodes.push({ type: "text", text: text.slice(lastIndex, match.index) });
     }
     const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**")) {
+    const mentioned = mentionMap.get(token);
+    if (mentioned) {
+      nodes.push({
+        type: "mention",
+        attrs: {
+          id: mentioned.accountId,
+          text: `@${mentioned.displayName}`,
+        },
+      });
+    } else if (token.startsWith("**") && token.endsWith("**")) {
       nodes.push({
         type: "text",
         text: token.slice(2, -2),
@@ -163,7 +198,10 @@ function parseInlineMarkdown(text: string): AdfNode[] {
   return nodes.length > 0 ? nodes : [{ type: "text", text: "" }];
 }
 
-export function markdownToAdf(markdown: string): AdfDocument {
+export function markdownToAdf(
+  markdown: string,
+  mentions: AdfMentionUser[] = [],
+): AdfDocument {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const content: AdfNode[] = [];
   let i = 0;
@@ -200,7 +238,7 @@ export function markdownToAdf(markdown: string): AdfDocument {
       content.push({
         type: "heading",
         attrs: { level: headingMatch[1].length },
-        content: parseInlineMarkdown(headingMatch[2]),
+        content: parseInlineMarkdown(headingMatch[2], mentions),
       });
       i++;
       continue;
@@ -214,7 +252,7 @@ export function markdownToAdf(markdown: string): AdfDocument {
         items.push({
           type: "listItem",
           content: [
-            { type: "paragraph", content: parseInlineMarkdown(itemText) },
+            { type: "paragraph", content: parseInlineMarkdown(itemText, mentions) },
           ],
         });
         i++;
@@ -231,7 +269,7 @@ export function markdownToAdf(markdown: string): AdfDocument {
         items.push({
           type: "listItem",
           content: [
-            { type: "paragraph", content: parseInlineMarkdown(itemText) },
+            { type: "paragraph", content: parseInlineMarkdown(itemText, mentions) },
           ],
         });
         i++;
@@ -252,7 +290,7 @@ export function markdownToAdf(markdown: string): AdfDocument {
         content: [
           {
             type: "paragraph",
-            content: parseInlineMarkdown(quoteLines.join(" ")),
+            content: parseInlineMarkdown(quoteLines.join(" "), mentions),
           },
         ],
       });
@@ -275,7 +313,7 @@ export function markdownToAdf(markdown: string): AdfDocument {
     }
     content.push({
       type: "paragraph",
-      content: parseInlineMarkdown(paraLines.join(" ")),
+      content: parseInlineMarkdown(paraLines.join(" "), mentions),
     });
   }
 
