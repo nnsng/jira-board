@@ -224,7 +224,7 @@ export function FilterBar({
           placeholder={cfg.searchPlaceholder}
           value={filters.search}
           onChange={(e) => onChange({ ...filters, search: e.target.value })}
-          className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 pl-8 pr-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
+          className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 pl-8 pr-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
         />
       </div>
 

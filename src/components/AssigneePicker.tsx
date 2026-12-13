@@ -156,7 +156,7 @@ export function AssigneePicker({
               placeholder="Search user"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-6 pr-2 text-sm focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 pl-6 pr-2 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
             />
           </div>
           <ul

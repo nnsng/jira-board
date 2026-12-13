@@ -12,6 +12,7 @@ import {
   Moon,
   Settings,
 } from "lucide-react";
+import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { Modal } from "./ui/Modal";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
@@ -164,14 +165,15 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
                 onChange={(e) => setApiToken(e.target.value)}
                 className="flex-1"
               />
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleTestToken}
                 disabled={testing || !apiToken.trim()}
-                className="h-10 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                className="shrink-0"
               >
                 {testing ? "Testing..." : "Test"}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -228,13 +230,14 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
                 onChange={(e) => setNewBoardId(e.target.value)}
                 className="w-24 shrink-0"
               />
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="lg"
                 onClick={handleAddProject}
-                className="h-10 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3.5 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                className="shrink-0"
               >
                 <Plus className="h-3.5 w-3.5" /> Add
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -308,21 +311,18 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
           )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
+            <Button variant="secondary" size="md" onClick={onClose}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
               disabled={saving}
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50 transition-colors"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Save Changes
-            </button>
+            </Button>
           </div>
         </form>
     </Modal>

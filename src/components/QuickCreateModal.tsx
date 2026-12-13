@@ -9,6 +9,7 @@ import type {
 import { AssigneePicker } from "./AssigneePicker";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
+import { Button } from "./ui/Button";
 import { Input, Textarea } from "./ui/Input";
 import { Modal } from "./ui/Modal";
 import { Select } from "./ui/Select";
@@ -207,17 +208,14 @@ export function QuickCreateModal({
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
+            <Button variant="secondary" size="md" onClick={onClose}>
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              size="md"
               disabled={submitting || !summary.trim()}
-              className="h-9 inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50 transition-colors"
             >
               {submitting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -225,7 +223,7 @@ export function QuickCreateModal({
                 <Plus className="h-3.5 w-3.5" />
               )}
               Create Issue
-            </button>
+            </Button>
           </div>
         </form>
     </Modal>

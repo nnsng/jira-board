@@ -42,6 +42,7 @@ import { Sidebar, type WorkspaceView } from "./Sidebar";
 import { SprintBacklogView } from "./SprintBacklogView";
 import { TaskPanel, type TabDraft } from "./TaskPanel";
 import { ToastContainer, type ToastMessage } from "./ToastContainer";
+import { Button } from "./ui/Button";
 import { WindowControls } from "./WindowControls";
 import { Select } from "./ui/Select";
 
@@ -580,15 +581,15 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               </kbd>
             </button>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setQuickCreateOpen(true)}
               title="Create Issue (C or Ctrl+N)"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-500 px-3 text-sm font-medium text-white hover:bg-brand-600 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               Create
-            </button>
+            </Button>
 
             <button
               type="button"
@@ -604,10 +605,10 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               }
               className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors disabled:opacity-75 ${
                 connectionState === "connected"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400 dark:hover:bg-emerald-900/40"
                   : connectionState === "syncing"
                     ? "border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-400"
-                    : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400"
+                    : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-900/40"
               }`}
             >
               {connectionState === "connected" && (

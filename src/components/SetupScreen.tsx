@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
 import { WindowControls } from "./WindowControls";
 import type { AppConfig, DeploymentType } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
@@ -135,14 +137,13 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             >
               Jira Domain
             </label>
-            <input
+            <Input
               id="jira-domain"
               type="text"
               required
               placeholder="company.atlassian.net or jira.company.com"
               value={jiraDomain}
               onChange={(e) => handleDomainChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -154,10 +155,10 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               <button
                 type="button"
                 onClick={() => setDeploymentType("cloud")}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                className={`h-9 rounded-lg border px-3 text-sm font-medium transition-colors ${
                   deploymentType === "cloud"
-                    ? "border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
-                    : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400"
+                    ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
                 }`}
               >
                 Jira Cloud (API Token)
@@ -165,10 +166,10 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               <button
                 type="button"
                 onClick={() => setDeploymentType("datacenter")}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                className={`h-9 rounded-lg border px-3 text-sm font-medium transition-colors ${
                   deploymentType === "datacenter"
-                    ? "border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
-                    : "border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400"
+                    ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
+                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
                 }`}
               >
                 Data Center / Server (PAT)
@@ -183,14 +184,13 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             >
               Email
             </label>
-            <input
+            <Input
               id="jira-email"
               type="email"
               required
               placeholder="you@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -203,14 +203,13 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                 ? "Personal Access Token (PAT)"
                 : "Jira API Token"}
             </label>
-            <input
+            <Input
               id="jira-token"
               type="password"
               required
               placeholder="ATATT3xFfGF0..."
               value={apiToken}
               onChange={(e) => setApiToken(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
 
@@ -222,14 +221,14 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               >
                 Project Key
               </label>
-              <input
+              <Input
                 id="project-key"
                 type="text"
                 required
                 placeholder="PROJ"
                 value={projectKey}
                 onChange={(e) => setProjectKey(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="uppercase"
               />
             </div>
 
@@ -240,14 +239,13 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               >
                 Board ID (optional)
               </label>
-              <input
+              <Input
                 id="board-id"
                 type="text"
                 inputMode="numeric"
                 placeholder="e.g. 42"
                 value={boardId}
                 onChange={(e) => setBoardId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
           </div>
@@ -278,20 +276,21 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
           )}
 
           <div className="flex items-center justify-between pt-2 gap-3">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="lg"
               onClick={handleTestConnection}
               disabled={testing || !jiraDomain || !email || !apiToken}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
             >
               {testing && <Loader2 className="h-4 w-4 animate-spin" />}
               Test Connection
-            </button>
+            </Button>
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
+              size="lg"
               disabled={saving}
-              className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
             >
               {saving ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -299,7 +298,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                 <ShieldCheck className="h-4 w-4" />
               )}
               Save &amp; Connect
-            </button>
+            </Button>
           </div>
         </form>
       </div>

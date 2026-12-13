@@ -35,6 +35,8 @@ import { IssueTypeIcon } from "./IssueTypeBadge";
 import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
+import { Button } from "./ui/Button";
+import { Input, Textarea } from "./ui/Input";
 import { Modal } from "./ui/Modal";
 import { Select } from "./ui/Select";
 
@@ -323,9 +325,9 @@ export function TaskPanel({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectTab(issue.key)}
-                className={`group flex items-center gap-1.5 h-full px-3 text-sm font-mono border-r border-slate-200 dark:border-slate-800 cursor-pointer shrink-0 ${
+                className={`group flex items-center gap-1.5 h-full px-3 text-sm font-mono border-r border-r-slate-200 dark:border-r-slate-800 cursor-pointer shrink-0 ${
                   isActive
-                    ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-medium border-b-2 border-b-brand-500"
+                    ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-medium border-b-2 border-b-brand-500 dark:border-b-brand-500"
                     : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
@@ -372,7 +374,7 @@ export function TaskPanel({
             type="button"
             onClick={handleCopyKey}
             title="Copy issue key"
-            className="inline-flex items-center gap-1 font-mono text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            className="inline-flex items-center gap-2 font-mono text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
           >
             {activeIssue.key}
             {copiedKey === activeIssue.key ? (
@@ -498,7 +500,7 @@ export function TaskPanel({
     setNewLabel("");
                 }
               }}
-              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold focus:outline-none"
+              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
             />
           ) : (
             <h2
@@ -648,8 +650,9 @@ export function TaskPanel({
 
             <div>
               <div className="text-slate-500 dark:text-slate-400 mb-1">Story Points</div>
-              <input
+              <Input
                 type="number"
+                size="sm"
                 step="0.5"
                 min="0"
                 aria-label="Story Points"
@@ -664,14 +667,15 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
+                className="font-medium"
               />
             </div>
 
             <div>
               <div className="text-slate-500 dark:text-slate-400 mb-1">Due Date</div>
-              <input
+              <Input
                 type="date"
+                size="sm"
                 aria-label="Due Date"
                 value={activeIssue.dueDate ?? ""}
                 onChange={(e) =>
@@ -679,7 +683,7 @@ export function TaskPanel({
                     dueDate: e.target.value || null,
                   })
                 }
-                className="w-full h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm font-medium focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors"
+                className="font-medium"
               />
             </div>
           </div>
@@ -773,7 +777,7 @@ export function TaskPanel({
             {editingDesc ? (
               <div className="space-y-2">
                 {descMode === "edit" ? (
-                  <textarea
+                  <Textarea
                     rows={6}
                     aria-label="Description editor"
                     value={descriptionValue}
@@ -782,7 +786,7 @@ export function TaskPanel({
                         description: e.target.value,
                       })
                     }
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="font-mono"
                   />
                 ) : (
                   <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3">
@@ -801,8 +805,9 @@ export function TaskPanel({
                 )}
 
                 <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       onUpdateDraft(activeIssue.key, {
                         description: undefined,
@@ -810,17 +815,16 @@ export function TaskPanel({
                       setEditingDesc(false);
                       setDescMode("edit");
                     }}
-                    className="rounded border border-slate-200 dark:border-slate-700 px-3 py-1 text-sm"
                   >
                     Cancel
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
                     onClick={saveDescription}
-                    className="rounded bg-brand-500 px-3.5 py-1 text-sm font-medium text-white hover:bg-brand-600"
                   >
                     Save
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : descriptionValue ? (
@@ -922,7 +926,7 @@ export function TaskPanel({
 
           {/* Add Comment Box */}
           <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
-            <textarea
+            <Textarea
               rows={2}
               aria-label="Add a comment"
               placeholder="Write a comment (Markdown)..."
@@ -936,21 +940,21 @@ export function TaskPanel({
                   void handleSubmitComment();
                 }
               }}
-              className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="dark:bg-slate-900"
             />
             <div className="flex items-center justify-between">
               <span className="text-xs text-slate-400">
                 Ctrl+Enter to send
               </span>
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 disabled={submittingComment || !commentValue.trim()}
                 onClick={() => void handleSubmitComment()}
-                className="inline-flex items-center gap-1.5 rounded-md bg-brand-500 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
               >
                 <Send className="h-3 w-3" />
                 Comment
-              </button>
+              </Button>
             </div>
           </div>
         </div>
