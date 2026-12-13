@@ -11,23 +11,20 @@ import {
   Search,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useBootstrap } from "../hooks/useBootstrap";
+import { bootstrapQueryKey, useBootstrap } from "../hooks/useBootstrap";
 import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
-import {
-  DEFAULT_FILTERS,
-  useIssueFilters,
-  type IssueFilters,
-} from "../hooks/useIssueFilters";
+import { useIssueFilters, DEFAULT_FILTERS, type IssueFilters } from "../hooks/useIssueFilters";
 import {
   useAddComment,
   useCreateIssue,
   useUpdateIssue,
 } from "../hooks/useIssueMutations";
 import { useTransitionIssue } from "../hooks/useTransitionIssue";
+import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { usePersistedState } from "../hooks/usePersistedState";
 import { getIssue, saveConfig } from "../lib/tauri";
 import type { AppConfig } from "../types/config";
-import type { JiraIssue, JiraStatus, PartialIssueFields } from "../types/jira";
+import type { BootstrapData, JiraIssue, JiraStatus, PartialIssueFields } from "../types/jira";
 import { FilterBar } from "./FilterBar";
 import { KanbanBoard, sortStatusesByWorkflow } from "./KanbanBoard";
 import {
@@ -141,6 +138,17 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const queryClient = useQueryClient();
   const { data, error, connectionState, refetch, isFetching } = useBootstrap(
     config.activeProjectKey,
+  );
+  const projectAvatarUrl = useJiraAvatar(data?.project?.avatarUrl);
+  const projectAvatars = Object.fromEntries(
+    config.projects.map((p) => [
+      p.projectKey,
+      p.projectKey === config.activeProjectKey
+        ? data?.project?.avatarUrl
+        : queryClient.getQueryData<BootstrapData>(
+            bootstrapQueryKey(p.projectKey),
+          )?.project?.avatarUrl,
+    ]),
   );
 
   const handleManualSync = useCallback(() => {
@@ -504,6 +512,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         onOpenShortcuts={() => setShortcutsOpen(true)}
         projects={config.projects}
         activeProjectKey={config.activeProjectKey}
+        projectAvatars={projectAvatars}
         onSwitchProject={handleSwitchProject}
         currentUser={data?.currentUser}
       />
@@ -522,7 +531,15 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               }
               className="h-8 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 max-w-[260px]"
             >
-              <FolderKanban className="h-3.5 w-3.5 shrink-0" />
+              {projectAvatarUrl ? (
+                <img
+                  src={projectAvatarUrl}
+                  alt=""
+                  className="h-4 w-4 shrink-0 rounded-sm object-cover"
+                />
+              ) : (
+                <FolderKanban className="h-3.5 w-3.5 shrink-0" />
+              )}
               <span className="truncate">
                 {data?.project?.name ?? config.activeProjectKey}
               </span>

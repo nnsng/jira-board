@@ -17,7 +17,6 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
   const [email, setEmail] = useState("");
   const [apiToken, setApiToken] = useState("");
   const [projectKey, setProjectKey] = useState("");
-  const [boardId, setBoardId] = useState("");
 
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -68,25 +67,11 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
       return;
     }
 
-    const parsedBoardId = boardId.trim() ? Number(boardId.trim()) : undefined;
-    if (boardId.trim() && Number.isNaN(parsedBoardId)) {
-      setError({
-        kind: "JiraValidationError",
-        message: "Board ID must be a valid number.",
-      });
-      return;
-    }
-
     const config: AppConfig = {
       jiraDomain: jiraDomain.trim(),
       deploymentType,
       email: email.trim(),
-      projects: [
-        {
-          projectKey: normalizedKey,
-          boardId: parsedBoardId,
-        },
-      ],
+      projects: [{ projectKey: normalizedKey }],
       activeProjectKey: normalizedKey,
       theme: "system",
     };
@@ -213,41 +198,22 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="project-key"
-                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-              >
-                Project Key
-              </label>
-              <Input
-                id="project-key"
-                type="text"
-                required
-                placeholder="PROJ"
-                value={projectKey}
-                onChange={(e) => setProjectKey(e.target.value)}
-                className="uppercase"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="board-id"
-                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-              >
-                Board ID (optional)
-              </label>
-              <Input
-                id="board-id"
-                type="text"
-                inputMode="numeric"
-                placeholder="e.g. 42"
-                value={boardId}
-                onChange={(e) => setBoardId(e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="project-key"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+            >
+              Project Key
+            </label>
+            <Input
+              id="project-key"
+              type="text"
+              required
+              placeholder="PROJ"
+              value={projectKey}
+              onChange={(e) => setProjectKey(e.target.value)}
+              className="uppercase"
+            />
           </div>
 
           {testResult && (

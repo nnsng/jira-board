@@ -40,7 +40,6 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
   const [theme, setTheme] = useState<ThemeMode>(config.theme);
 
   const [newProjectKey, setNewProjectKey] = useState("");
-  const [newBoardId, setNewBoardId] = useState("");
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(
@@ -52,15 +51,9 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
     const key = newProjectKey.trim().toUpperCase();
     if (!key) return;
     if (projects.some((p) => p.projectKey === key)) return;
-    const boardId = newBoardId.trim() ? Number(newBoardId.trim()) : undefined;
-    const next = [
-      ...projects,
-      { projectKey: key, boardId: Number.isNaN(boardId) ? undefined : boardId },
-    ];
-    setProjects(next);
+    setProjects([...projects, { projectKey: key }]);
     if (!activeProjectKey) setActiveProjectKey(key);
     setNewProjectKey("");
-    setNewBoardId("");
   }
 
   function handleRemoveProject(key: string) {
@@ -182,37 +175,53 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
               Projects
             </label>
             <div className="space-y-1.5 max-h-32 overflow-y-auto">
-              {projects.map((p) => (
-                <div
-                  key={p.projectKey}
-                  className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-sm"
-                >
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="active-project"
-                      checked={activeProjectKey === p.projectKey}
-                      onChange={() => setActiveProjectKey(p.projectKey)}
-                      className="accent-brand-500"
-                    />
-                    <span className="font-medium">{p.projectKey}</span>
-                    {p.boardId && (
-                      <span className="text-xs text-slate-500">
-                        Board #{p.boardId}
+              {projects.map((p) => {
+                const checked = activeProjectKey === p.projectKey;
+                return (
+                  <div
+                    key={p.projectKey}
+                    className={`flex items-center justify-between h-10 rounded-lg border px-3 text-sm transition-colors ${
+                      checked
+                        ? "border-brand-500/60 bg-brand-50/50 dark:border-brand-500/50 dark:bg-brand-950/30"
+                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-600"
+                    }`}
+                  >
+                    <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
+                      <input
+                        type="radio"
+                        name="active-project"
+                        checked={checked}
+                        onChange={() => setActiveProjectKey(p.projectKey)}
+                        className="peer sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/25 ${
+                          checked
+                            ? "border-brand-500 bg-brand-500"
+                            : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950"
+                        }`}
+                      >
+                        {checked && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                        )}
                       </span>
+                      <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                        {p.projectKey}
+                      </span>
+                    </label>
+                    {projects.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveProject(p.projectKey)}
+                        className="text-slate-400 hover:text-red-500 transition-colors"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     )}
-                  </label>
-                  {projects.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveProject(p.projectKey)}
-                      className="text-slate-400 hover:text-red-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="flex gap-2">
@@ -222,13 +231,6 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
                 value={newProjectKey}
                 onChange={(e) => setNewProjectKey(e.target.value)}
                 className="flex-1"
-              />
-              <Input
-                type="text"
-                placeholder="Board ID"
-                value={newBoardId}
-                onChange={(e) => setNewBoardId(e.target.value)}
-                className="w-24 shrink-0"
               />
               <Button
                 variant="secondary"

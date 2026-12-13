@@ -8,6 +8,7 @@ import {
   FolderKanban,
   Keyboard,
 } from "lucide-react";
+import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import type { ProjectConfig } from "../types/config";
 import type { JiraUser } from "../types/jira";
 import { Select } from "./ui/Select";
@@ -24,8 +25,23 @@ interface SidebarProps {
   onOpenShortcuts?: () => void;
   projects: ProjectConfig[];
   activeProjectKey: string;
+  projectAvatars?: Record<string, string | undefined>;
   onSwitchProject: (projectKey: string) => void;
   currentUser?: JiraUser;
+}
+
+function ProjectIcon({ avatarUrl }: { avatarUrl?: string }) {
+  const resolved = useJiraAvatar(avatarUrl);
+  if (resolved) {
+    return (
+      <img
+        src={resolved}
+        alt=""
+        className="h-4 w-4 shrink-0 rounded-sm object-cover"
+      />
+    );
+  }
+  return <FolderKanban className="h-3.5 w-3.5 text-brand-500 shrink-0" />;
 }
 
 const NAV_ITEMS: { id: WorkspaceView; label: string; icon: typeof Kanban }[] = [
@@ -43,6 +59,7 @@ export function Sidebar({
   onOpenShortcuts,
   projects,
   activeProjectKey,
+  projectAvatars,
   onSwitchProject,
   currentUser,
 }: SidebarProps) {
@@ -98,12 +115,10 @@ export function Sidebar({
             ariaLabel="Project Switcher"
             value={activeProjectKey}
             onChange={onSwitchProject}
-            options={projects.map((p, idx) => ({
+            options={projects.map((p) => ({
               value: p.projectKey,
-              label: `${p.label ? `${p.label} (${p.projectKey})` : p.projectKey}${
-                idx < 9 ? ` · Ctrl+${idx + 1}` : ""
-              }`,
-              icon: <FolderKanban className="h-3.5 w-3.5 text-brand-500" />,
+              label: p.label ? `${p.label} (${p.projectKey})` : p.projectKey,
+              icon: <ProjectIcon avatarUrl={projectAvatars?.[p.projectKey]} />,
             }))}
           />
         </div>
@@ -164,11 +179,11 @@ export function Sidebar({
         {currentUser && (
           <div
             title={currentUser.displayName}
-            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5"
+            className="h-9 flex items-center gap-2.5 rounded-lg px-2"
           >
             <UserAvatar user={currentUser} sizeClass="h-6 w-6" />
             {!collapsed && (
-              <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
                 {currentUser.displayName}
               </span>
             )}
