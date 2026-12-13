@@ -58,7 +58,6 @@ const ISSUES: JiraIssue[] = [
     key: "PROJ-1",
     summary: "First task",
     status: { id: "10", name: "To Do", statusCategory: "To Do" },
-    labels: [],
     updated: "",
   },
   {
@@ -66,7 +65,6 @@ const ISSUES: JiraIssue[] = [
     key: "PROJ-2",
     summary: "Second task",
     status: { id: "10", name: "To Do", statusCategory: "To Do" },
-    labels: [],
     updated: "",
   },
 ];
@@ -255,7 +253,6 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
       status: { id: "10", name: "To Do", statusCategory: "To Do" },
       issueType: { id: "5", name: "Sub-task", subtask: true },
       parentKey: "PROJ-1",
-      labels: [],
       updated: "2026-04-01T10:00:00Z",
     };
 

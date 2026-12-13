@@ -243,11 +243,11 @@ export function KanbanBoard({
               className={`min-w-0 flex flex-col rounded-xl border transition-colors ${
                 isOver
                   ? "border-brand-500 bg-brand-50/50 dark:bg-brand-950/20"
-                  : "border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/50"
+                  : "border-transparent bg-[#F4F5F7] dark:bg-slate-900/50"
               }`}
             >
               {groupBy === "none" && (
-                <header className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <header className="px-3.5 py-2.5 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <StatusIcon status={status} className="h-4 w-4 shrink-0" />
                     <h3 className="text-sm font-semibold tracking-wide text-slate-800 dark:text-slate-100 truncate">

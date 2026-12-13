@@ -17,7 +17,6 @@ const ISSUES: JiraIssue[] = [
     status: STATUSES[0],
     priority: { id: "p1", name: "High" },
     assignee: { accountId: "u1", displayName: "Alice" },
-    labels: ["auth", "urgent"],
     updated: "2026-12-12T00:00:00Z",
   },
   {
@@ -27,7 +26,6 @@ const ISSUES: JiraIssue[] = [
     status: STATUSES[1],
     priority: { id: "p2", name: "Medium" },
     assignee: { accountId: "u2", displayName: "Bob" },
-    labels: ["ui"],
     updated: "2026-12-12T00:00:00Z",
   },
 ];

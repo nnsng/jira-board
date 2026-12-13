@@ -9,7 +9,6 @@ const ISSUES: JiraIssue[] = [
     key: "PROJ-1",
     summary: "API work",
     status: { id: "10", name: "In Progress", statusCategory: "In Progress" },
-    labels: [],
     timeTracking: {
       originalEstimate: "4h",
       timeSpent: "1h 30m",
@@ -25,7 +24,6 @@ const ISSUES: JiraIssue[] = [
     key: "PROJ-2",
     summary: "UI work",
     status: { id: "10", name: "In Progress", statusCategory: "In Progress" },
-    labels: [],
     timeTracking: {
       originalEstimate: "2h",
       timeSpent: "30m",

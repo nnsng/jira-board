@@ -57,8 +57,13 @@ export function useUpdateIssue(
                 ...(fields.description !== undefined
                   ? { description: fields.description }
                   : {}),
-                ...(fields.labels !== undefined
-                  ? { labels: fields.labels }
+                ...(fields.epicKey !== undefined
+                  ? {
+                      epicKey: fields.epicKey ?? undefined,
+                      ...(fields.epicKey === null
+                        ? { epicSummary: undefined }
+                        : {}),
+                    }
                   : {}),
                 ...(fields.storyPoints !== undefined
                   ? { storyPoints: fields.storyPoints ?? undefined }

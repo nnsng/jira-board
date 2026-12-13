@@ -13,6 +13,7 @@ import {
   ChevronRight,
   ChevronLeft,
   Check,
+  Zap,
 } from "lucide-react";
 import {
   DEFAULT_FILTERS,
@@ -43,7 +44,7 @@ interface PageFilterConfig {
   showPriority: boolean;
 }
 
-type FilterCategory = "status" | "assignee" | "type" | "priority";
+type FilterCategory = "status" | "assignee" | "type" | "priority" | "epic";
 
 const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
   board: {
@@ -113,13 +114,15 @@ export function FilterBar({
   const hasTypeFilter =
     cfg.showType && (filters.hideSubtasks || Boolean(filters.issueType));
   const hasPriorityFilter = cfg.showPriority && Boolean(filters.priorityId);
+  const hasEpicFilter = Boolean(filters.epicKey);
 
   const hasActiveFilter =
     Boolean(filters.search) ||
     hasStatusFilter ||
     hasAssigneeFilter ||
     hasTypeFilter ||
-    hasPriorityFilter;
+    hasPriorityFilter ||
+    hasEpicFilter;
 
   const selectedStatus = facets.statuses.find((s) => s.id === filters.statusId);
   const statusLabel =
@@ -195,6 +198,16 @@ export function FilterBar({
             label: "Priority",
             icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
             activeText: selectedPriority?.name,
+          },
+        ]
+      : []),
+    ...(facets.epics.length > 0
+      ? [
+          {
+            id: "epic" as const,
+            label: "Epic",
+            icon: <Zap className="h-3.5 w-3.5 text-slate-400" />,
+            activeText: filters.epicKey || undefined,
           },
         ]
       : []),
@@ -439,6 +452,34 @@ export function FilterBar({
                         ))}
                       </>
                     )}
+
+                    {activeCategory === "epic" && (
+                      <>
+                        <FilterMenuItem
+                          icon={<Zap className="h-3.5 w-3.5 text-slate-400" />}
+                          label="All Epics"
+                          selected={!filters.epicKey}
+                          onClick={() => {
+                            onChange({ ...filters, epicKey: "" });
+                            closeMenu();
+                          }}
+                        />
+                        {facets.epics.map((ep) => (
+                          <FilterMenuItem
+                            key={ep.key}
+                            icon={<Zap className="h-3.5 w-3.5 text-violet-500" />}
+                            label={
+                              ep.summary ? `${ep.key} — ${ep.summary}` : ep.key
+                            }
+                            selected={filters.epicKey === ep.key}
+                            onClick={() => {
+                              onChange({ ...filters, epicKey: ep.key });
+                              closeMenu();
+                            }}
+                          />
+                        ))}
+                      </>
+                    )}
                   </div>
                 </>
               )}
@@ -520,6 +561,24 @@ export function FilterBar({
             aria-label="Remove priority filter"
             onClick={() => onChange({ ...filters, priorityId: "" })}
             className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+
+      {hasEpicFilter && (
+        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300 max-w-[220px]">
+          <Zap className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+          <span className="truncate">
+            {facets.epics.find((e) => e.key === filters.epicKey)?.summary ||
+              filters.epicKey}
+          </span>
+          <button
+            type="button"
+            aria-label="Remove epic filter"
+            onClick={() => onChange({ ...filters, epicKey: "" })}
+            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer shrink-0"
           >
             <X className="h-3 w-3" />
           </button>

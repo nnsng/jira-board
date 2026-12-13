@@ -14,7 +14,8 @@ const SAMPLE_ISSUES: JiraIssue[] = [
     status: { id: "10", name: "To Do", statusCategory: "To Do" },
     priority: { id: "p1", name: "High" },
     assignee: { accountId: "u1", displayName: "Alice" },
-    labels: ["auth", "urgent"],
+    epicKey: "EPIC-1",
+    epicSummary: "Auth Revamp",
     sprint: { id: 100, name: "Sprint 1", state: "active" },
     updated: "2026-12-12T00:00:00Z",
   },
@@ -25,21 +26,25 @@ const SAMPLE_ISSUES: JiraIssue[] = [
     status: { id: "20", name: "In Progress", statusCategory: "In Progress" },
     priority: { id: "p2", name: "Medium" },
     assignee: { accountId: "u2", displayName: "Bob" },
-    labels: ["frontend"],
+    epicKey: "EPIC-2",
+    epicSummary: "UI Polish",
     updated: "2026-12-12T00:00:00Z",
   },
 ];
 
 describe("useIssueFilters", () => {
-  it("extracts facets for assignees, sprints, priorities, and labels", () => {
+  it("extracts facets for assignees, sprints, priorities, and epics", () => {
     const facets = extractFilterFacets(SAMPLE_ISSUES);
     expect(facets.assignees.map((a) => a.displayName)).toEqual(["Alice", "Bob"]);
     expect(facets.sprints.map((s) => s.name)).toEqual(["Sprint 1"]);
     expect(facets.priorities.map((p) => p.name)).toEqual(["Medium", "High"]);
-    expect(facets.labels).toEqual(["auth", "frontend", "urgent"]);
+    expect(facets.epics).toEqual([
+      { key: "EPIC-1", summary: "Auth Revamp" },
+      { key: "EPIC-2", summary: "UI Polish" },
+    ]);
   });
 
-  it("filters by My Issues, Priority, Label, Sprint, and search tokens", () => {
+  it("filters by My Issues, Priority, Epic, Sprint, and search tokens", () => {
     expect(
       filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, myIssuesOnly: true }, "u1").map(
         (i) => i.key,
@@ -53,13 +58,13 @@ describe("useIssueFilters", () => {
     ).toEqual(["PROJ-2"]);
 
     expect(
-      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, label: "frontend" }).map(
+      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, epicKey: "EPIC-2" }).map(
         (i) => i.key,
       ),
     ).toEqual(["PROJ-2"]);
 
     expect(
-      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, search: "login urgent" }).map(
+      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, search: "login Auth" }).map(
         (i) => i.key,
       ),
     ).toEqual(["PROJ-1"]);
@@ -77,7 +82,6 @@ describe("useIssueFilters", () => {
         key: "PROJ-3",
         summary: "Archived task",
         status: { id: "30", name: "Done", statusCategory: "Done" },
-        labels: [],
         updated: "2026-12-12T00:00:00Z",
       },
     ];

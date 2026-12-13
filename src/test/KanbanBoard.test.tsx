@@ -30,7 +30,6 @@ const ISSUES: JiraIssue[] = [
     key: "PROJ-10",
     summary: "Column A task",
     status: STATUSES[0],
-    labels: [],
     updated: "2026-12-12T00:00:00Z",
   },
   {
@@ -38,7 +37,6 @@ const ISSUES: JiraIssue[] = [
     key: "PROJ-11",
     summary: "Column B task",
     status: STATUSES[1],
-    labels: [],
     updated: "2026-12-12T00:00:00Z",
   },
 ];
@@ -69,7 +67,6 @@ describe("KanbanBoard & useTransitionIssue", () => {
         summary: "Parent Story",
         status: STATUSES[0],
         issueType: { id: "1", name: "Story", subtask: false },
-        labels: [],
         updated: "",
       },
       {
@@ -79,7 +76,6 @@ describe("KanbanBoard & useTransitionIssue", () => {
         status: STATUSES[2],
         issueType: { id: "2", name: "Sub-task", subtask: true },
         parentKey: "PROJ-100",
-        labels: [],
         updated: "",
       },
       {
@@ -88,7 +84,6 @@ describe("KanbanBoard & useTransitionIssue", () => {
         summary: "Standalone Task",
         status: STATUSES[0],
         issueType: { id: "3", name: "Task", subtask: false },
-        labels: [],
         updated: "",
       },
     ];

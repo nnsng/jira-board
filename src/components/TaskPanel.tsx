@@ -17,6 +17,7 @@ import {
   CornerDownRight,
   Pencil,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
@@ -36,6 +37,7 @@ import {
 import type {
   CreateIssuePayload,
   JiraAttachment,
+  JiraEpic,
   JiraIssue,
   JiraSprint,
   JiraStatus,
@@ -74,6 +76,7 @@ interface TaskPanelProps {
   boardStatuses?: JiraStatus[];
   availablePriorities: { id: string; name: string }[];
   availableSprints: JiraSprint[];
+  availableEpics?: JiraEpic[];
   currentUser?: JiraUser | null;
   draftsByKey: Record<string, TabDraft>;
   onUpdateDraft: (issueKey: string, patch: Partial<TabDraft>) => void;
@@ -195,6 +198,7 @@ export function TaskPanel({
   boardStatuses,
   availablePriorities,
   availableSprints,
+  availableEpics = [],
   currentUser,
   draftsByKey,
   onUpdateDraft,
@@ -232,10 +236,6 @@ export function TaskPanel({
   // Description editing
   const [editingDesc, setEditingDesc] = useState(false);
   const [descMode, setDescMode] = useState<"edit" | "preview">("edit");
-
-  // Labels input
-  const [addingLabel, setAddingLabel] = useState(false);
-  const [newLabel, setNewLabel] = useState("");
   const [submittingComment, setSubmittingComment] = useState(false);
 
   // Subtask inline creation
@@ -274,8 +274,6 @@ export function TaskPanel({
   useEffect(() => {
     if (!activeIssue) return;
     setEditingSummary(false);
-    setAddingLabel(false);
-    setNewLabel("");
     setAddingSubtask(false);
     setNewSubtaskSummary("");
     setMentionMatch(null);
@@ -323,8 +321,6 @@ export function TaskPanel({
 
   function commitSummary() {
     setEditingSummary(false);
-    setAddingLabel(false);
-    setNewLabel("");
     const trimmed = summaryInput.trim();
     if (trimmed && trimmed !== activeIssue.summary) {
       onUpdateIssue(activeIssue.key, { summary: trimmed });
@@ -338,24 +334,6 @@ export function TaskPanel({
     onUpdateIssue(activeIssue.key, { description: adf });
     onUpdateDraft(activeIssue.key, { description: undefined });
     setEditingDesc(false);
-  }
-
-  function handleAddLabel() {
-    const lbl = newLabel.trim();
-    if (!lbl || activeIssue.labels.includes(lbl)) {
-      setNewLabel("");
-      setAddingLabel(false);
-      return;
-    }
-    const next = [...activeIssue.labels, lbl];
-    onUpdateIssue(activeIssue.key, { labels: next });
-    setNewLabel("");
-    setAddingLabel(false);
-  }
-
-  function handleRemoveLabel(lbl: string) {
-    const next = activeIssue.labels.filter((l) => l !== lbl);
-    onUpdateIssue(activeIssue.key, { labels: next });
   }
 
   async function handleCreateInlineSubtask() {
@@ -691,8 +669,6 @@ export function TaskPanel({
                 if (e.key === "Escape") {
                   setSummaryInput(activeIssue.summary);
                   setEditingSummary(false);
-    setAddingLabel(false);
-    setNewLabel("");
                 }
               }}
               className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
@@ -884,59 +860,51 @@ export function TaskPanel({
             </div>
           </div>
 
-          {/* Labels */}
-          <div className="space-y-1.5">
-            <div className="text-sm font-medium text-slate-500">Labels</div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {activeIssue.labels.map((lbl) => (
-                <span
-                  key={lbl}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm text-slate-700 dark:text-slate-300"
-                >
-                  {lbl}
+          {/* Epic */}
+          {!isCurrentSubtask && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-500">Epic</span>
+                {activeIssue.epicKey && (
                   <button
                     type="button"
-                    aria-label={`Remove label ${lbl}`}
-                    onClick={() => handleRemoveLabel(lbl)}
-                    className="text-slate-400 hover:text-red-500"
+                    onClick={() => onOpenParent(activeIssue.epicKey!)}
+                    className="text-xs font-mono text-violet-600 dark:text-violet-400 hover:underline"
                   >
-                    <X className="h-3 w-3" />
+                    Open {activeIssue.epicKey}
                   </button>
-                </span>
-              ))}
-              {addingLabel ? (
-                <input
-                  type="text"
-                  autoFocus
-                  aria-label="New label"
-                  placeholder="Label name"
-                  value={newLabel}
-                  onChange={(e) => setNewLabel(e.target.value)}
-                  onBlur={handleAddLabel}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddLabel();
-                    } else if (e.key === "Escape") {
-                      setNewLabel("");
-                      setAddingLabel(false);
-                    }
-                  }}
-                  className="w-28 rounded-md border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-0.5 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setAddingLabel(true)}
-                  aria-label="Add label"
-                  className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-sm text-slate-500 dark:text-slate-400 hover:border-slate-400 hover:text-slate-700 dark:hover:border-slate-600 dark:hover:text-slate-200 transition-colors"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>Add label</span>
-                </button>
-              )}
+                )}
+              </div>
+              <Select
+                ariaLabel="Epic"
+                size="sm"
+                value={activeIssue.epicKey ?? ""}
+                onChange={(val) => {
+                  const chosen = availableEpics.find((e) => e.key === val);
+                  onUpdateIssue(
+                    activeIssue.key,
+                    { epicKey: val || null },
+                    {
+                      epicKey: val || undefined,
+                      epicSummary: chosen?.summary ?? undefined,
+                    },
+                  );
+                }}
+                options={[
+                  {
+                    value: "",
+                    label: "None",
+                    icon: <Minus className="h-3.5 w-3.5 text-slate-400" />,
+                  },
+                  ...availableEpics.map((ep) => ({
+                    value: ep.key,
+                    label: ep.summary ? `${ep.key} — ${ep.summary}` : ep.key,
+                    icon: <Zap className="h-3.5 w-3.5 text-violet-500" />,
+                  })),
+                ]}
+              />
             </div>
-          </div>
+          )}
 
           {/* Editable Description */}
           <div className="space-y-1.5">

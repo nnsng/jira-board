@@ -1,6 +1,12 @@
 import { useMemo } from "react";
 import { getPriorityRank } from "../components/PriorityBadge";
-import type { JiraIssue, JiraSprint, JiraStatus, JiraUser } from "../types/jira";
+import type {
+  JiraEpic,
+  JiraIssue,
+  JiraSprint,
+  JiraStatus,
+  JiraUser,
+} from "../types/jira";
 
 export interface IssueFilters {
   search: string;
@@ -11,7 +17,7 @@ export interface IssueFilters {
   assigneeId: string;
   sprintId: string;
   priorityId: string;
-  label: string;
+  epicKey: string;
 }
 
 export const DEFAULT_FILTERS: IssueFilters = {
@@ -23,7 +29,7 @@ export const DEFAULT_FILTERS: IssueFilters = {
   assigneeId: "",
   sprintId: "",
   priorityId: "",
-  label: "",
+  epicKey: "",
 };
 
 export interface FilterFacets {
@@ -32,7 +38,7 @@ export interface FilterFacets {
   statuses: JiraStatus[];
   priorities: { id: string; name: string }[];
   issueTypes: string[];
-  labels: string[];
+  epics: JiraEpic[];
 }
 
 function getStatusCategoryRank(statusCategory: string): number {
@@ -68,19 +74,23 @@ export function extractFilterFacets(
   issues: JiraIssue[],
   bootstrapSprints: JiraSprint[] = [],
   bootstrapStatuses: JiraStatus[] = [],
+  bootstrapEpics: JiraEpic[] = [],
 ): FilterFacets {
   const assigneeMap = new Map<string, JiraUser>();
   const sprintMap = new Map<number, JiraSprint>();
   const statusMap = new Map<string, JiraStatus>();
   const priorityMap = new Map<string, { id: string; name: string }>();
   const issueTypeSet = new Set<string>();
-  const labelSet = new Set<string>();
+  const epicMap = new Map<string, JiraEpic>();
 
   for (const s of bootstrapSprints) {
     sprintMap.set(s.id, s);
   }
   for (const st of bootstrapStatuses) {
     statusMap.set(st.id, st);
+  }
+  for (const ep of bootstrapEpics) {
+    epicMap.set(ep.key, ep);
   }
 
   for (const issue of issues) {
@@ -101,9 +111,15 @@ export function extractFilterFacets(
     }
     if (issue.issueType?.name) {
       issueTypeSet.add(issue.issueType.name);
+      if (issue.issueType.name.toLowerCase() === "epic") {
+        epicMap.set(issue.key, { key: issue.key, summary: issue.summary });
+      }
     }
-    for (const lbl of issue.labels) {
-      labelSet.add(lbl);
+    if (issue.epicKey && !epicMap.has(issue.epicKey)) {
+      epicMap.set(issue.epicKey, {
+        key: issue.epicKey,
+        summary: issue.epicSummary ?? issue.epicKey,
+      });
     }
   }
 
@@ -121,7 +137,9 @@ export function extractFilterFacets(
       return diff !== 0 ? diff : a.name.localeCompare(b.name);
     }),
     issueTypes: Array.from(issueTypeSet).sort((a, b) => a.localeCompare(b)),
-    labels: Array.from(labelSet).sort((a, b) => a.localeCompare(b)),
+    epics: Array.from(epicMap.values()).sort((a, b) =>
+      a.key.localeCompare(b.key),
+    ),
   };
 }
 
@@ -177,7 +195,7 @@ export function filterIssues(
     if (filters.priorityId && issue.priority?.id !== filters.priorityId) {
       return false;
     }
-    if (filters.label && !issue.labels.includes(filters.label)) {
+    if (filters.epicKey && issue.epicKey !== filters.epicKey) {
       return false;
     }
     if (tokens.length > 0) {
@@ -185,7 +203,8 @@ export function filterIssues(
         issue.key,
         issue.summary,
         issue.assignee?.displayName ?? "",
-        ...issue.labels,
+        issue.epicKey ?? "",
+        issue.epicSummary ?? "",
       ]
         .join(" ")
         .toLowerCase();
@@ -203,10 +222,17 @@ export function useIssueFilters(
   currentUserId?: string,
   bootstrapSprints: JiraSprint[] = [],
   bootstrapStatuses: JiraStatus[] = [],
+  bootstrapEpics: JiraEpic[] = [],
 ) {
   const facets = useMemo(
-    () => extractFilterFacets(issues, bootstrapSprints, bootstrapStatuses),
-    [issues, bootstrapSprints, bootstrapStatuses],
+    () =>
+      extractFilterFacets(
+        issues,
+        bootstrapSprints,
+        bootstrapStatuses,
+        bootstrapEpics,
+      ),
+    [issues, bootstrapSprints, bootstrapStatuses, bootstrapEpics],
   );
   const filteredIssues = useMemo(
     () => filterIssues(issues, filters, currentUserId),

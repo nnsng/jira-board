@@ -62,7 +62,8 @@ export interface JiraIssue {
   parentStatus?: JiraStatus;
   parentIssueType?: JiraIssueType;
   assignee?: JiraUser;
-  labels: string[];
+  epicKey?: string;
+  epicSummary?: string;
   storyPoints?: number;
   dueDate?: string;
   sprint?: JiraSprint;
@@ -76,11 +77,17 @@ export interface JiraProjectInfo {
   avatarUrl?: string;
 }
 
+export interface JiraEpic {
+  key: string;
+  summary: string;
+}
+
 export interface BootstrapData {
   statuses: JiraStatus[];
   issues: JiraIssue[];
   activeSprint?: JiraSprint | null;
   sprints?: JiraSprint[];
+  epics?: JiraEpic[];
   currentUser: JiraUser;
   project?: JiraProjectInfo | null;
 }
@@ -147,7 +154,7 @@ export interface PartialIssueFields {
   description?: unknown;
   priorityName?: string;
   assigneeId?: string | null;
-  labels?: string[];
+  epicKey?: string | null;
   storyPoints?: number | null;
   dueDate?: string | null;
   sprintId?: number | null;
@@ -161,6 +168,6 @@ export interface CreateIssuePayload {
   priorityName?: string;
   assigneeId?: string;
   sprintId?: number;
-  labels?: string[];
+  epicKey?: string;
   parentKey?: string;
 }

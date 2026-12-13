@@ -267,6 +267,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     data?.currentUser.accountId,
     data?.sprints,
     data?.statuses,
+    data?.epics,
   );
 
   const selectedSprint =
@@ -828,6 +829,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 boardStatuses={data.statuses}
                 availablePriorities={facets.priorities}
                 availableSprints={facets.sprints}
+                availableEpics={facets.epics}
                 currentUser={data.currentUser}
                 draftsByKey={draftsByKey}
                 onUpdateDraft={handleUpdateDraft}
@@ -886,6 +888,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           projectKey={config.activeProjectKey}
           availablePriorities={facets.priorities}
           availableSprints={facets.sprints}
+          availableEpics={facets.epics}
           currentUser={data?.currentUser}
           parentIssue={quickCreateParent}
           onClose={() => {

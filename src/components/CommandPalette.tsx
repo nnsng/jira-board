@@ -186,7 +186,8 @@ export function CommandPalette({
               issue.key,
               issue.summary,
               issue.assignee?.displayName ?? "",
-              issue.labels.join(" "),
+              issue.epicKey ?? "",
+              issue.epicSummary ?? "",
               extractDescriptionText(issue.description),
             ].join(" ");
             return matchesQuery(haystack, tokens);

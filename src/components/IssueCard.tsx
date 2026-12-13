@@ -1,5 +1,5 @@
 import type { DragEvent, MouseEvent } from "react";
-import { Calendar } from "lucide-react";
+import { Calendar, Zap } from "lucide-react";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
@@ -38,7 +38,6 @@ export function IssueCard({
 }: IssueCardProps) {
   const overdue = isOverdue(issue.dueDate);
   const subtask = isSubtaskIssue(issue);
-  const visibleLabels = issue.labels.slice(0, 2);
 
   function handleClick(e: MouseEvent<HTMLDivElement>) {
     onSelect(issue.key, e.ctrlKey);
@@ -72,7 +71,7 @@ export function IssueCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <IssueTypeIcon issueType={issue.issueType} />
-          <span className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums whitespace-nowrap text-slate-500 dark:text-slate-400">
+          <span className="font-mono text-xs font-medium tabular-nums whitespace-nowrap text-slate-500 dark:text-slate-400">
             {issue.key}
           </span>
         </div>
@@ -84,32 +83,39 @@ export function IssueCard({
         {issue.summary}
       </p>
 
-      {/* Row 3 (Footer): [Labels / Story Points / Due Date] | [Assignee Avatar] */}
+      {/* Row 3 (Footer): [Epic / Story Points / Due Date] | [Assignee Avatar] */}
       <div className="flex items-center justify-between gap-2 pt-0.5">
-        <div className="flex flex-wrap items-center gap-1 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
           {issue.storyPoints !== undefined && (
-            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="shrink-0 inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {issue.storyPoints} pts
             </span>
           )}
           <WorklogPill timeTracking={issue.timeTracking} />
-          {visibleLabels.map((lbl) => (
+          {issue.epicKey && (
             <span
-              key={lbl}
-              className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 truncate max-w-[84px]"
+              title={
+                issue.epicSummary
+                  ? `${issue.epicKey}: ${issue.epicSummary}`
+                  : issue.epicKey
+              }
+              className="inline-flex items-center gap-1 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300 min-w-0 truncate"
             >
-              {lbl}
+              <Zap className="h-2.5 w-2.5 shrink-0" />
+              <span className="truncate">
+                {issue.epicSummary || issue.epicKey}
+              </span>
             </span>
-          ))}
+          )}
           {issue.dueDate && (
             <span
-              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${
+              className={`shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${
                 overdue
                   ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
                   : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
               }`}
             >
-              <Calendar className="h-2.5 w-2.5" />
+              <Calendar className="h-2.5 w-2.5 shrink-0" />
               {issue.dueDate}
             </span>
           )}

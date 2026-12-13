@@ -51,7 +51,7 @@ describe("QuickCreateModal", () => {
         priorityName: undefined,
         assigneeId: undefined,
         sprintId: undefined,
-        labels: undefined,
+        epicKey: undefined,
         parentKey: "PROJ-42",
       });
     });

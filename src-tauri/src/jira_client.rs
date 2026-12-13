@@ -86,7 +86,10 @@ pub struct JiraIssue {
     pub parent_issue_type: Option<JiraIssueType>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assignee: Option<JiraUser>,
-    pub labels: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub epic_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub epic_summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub story_points: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,6 +110,13 @@ pub struct JiraProjectInfo {
     pub avatar_url: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct JiraEpic {
+    pub key: String,
+    pub summary: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BootstrapData {
@@ -116,6 +126,8 @@ pub struct BootstrapData {
     pub active_sprint: Option<JiraSprint>,
     #[serde(default)]
     pub sprints: Vec<JiraSprint>,
+    #[serde(default)]
+    pub epics: Vec<JiraEpic>,
     pub current_user: JiraUser,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project: Option<JiraProjectInfo>,
@@ -213,7 +225,7 @@ pub struct PartialIssueFields {
     pub description: Option<Value>,
     pub priority_name: Option<String>,
     pub assignee_id: Option<Option<String>>,
-    pub labels: Option<Vec<String>>,
+    pub epic_key: Option<Option<String>>,
     pub story_points: Option<Option<f64>>,
     pub due_date: Option<Option<String>>,
     pub sprint_id: Option<Option<u64>>,
@@ -229,7 +241,7 @@ pub struct CreateIssuePayload {
     pub priority_name: Option<String>,
     pub assignee_id: Option<String>,
     pub sprint_id: Option<u64>,
-    pub labels: Option<Vec<String>>,
+    pub epic_key: Option<String>,
     pub parent_key: Option<String>,
 }
 
@@ -458,6 +470,7 @@ pub fn parse_issues_search(
     value: &Value,
     sprint_field_id: &str,
     story_points_field_id: &str,
+    epic_link_field_id: Option<&str>,
 ) -> Vec<JiraIssue> {
     let Some(items) = value.get("issues").and_then(|v| v.as_array()) else {
         return Vec::new();
@@ -572,15 +585,31 @@ pub fn parse_issues_search(
                 .filter(|a| !a.is_null())
                 .and_then(|a| parse_myself(a).ok());
 
-            let labels = fields
-                .get("labels")
-                .and_then(|l| l.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                        .collect()
-                })
-                .unwrap_or_default();
+            let epic_from_link = epic_link_field_id
+                .and_then(|ef| fields.get(ef))
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string());
+
+            let is_subtask = issue_type.as_ref().map(|it| it.subtask).unwrap_or(false);
+            let parent_is_epic = parent_issue_type
+                .as_ref()
+                .map(|it| it.name.eq_ignore_ascii_case("Epic"))
+                .unwrap_or(false);
+
+            let (epic_key, epic_summary) = if let Some(ek) = epic_from_link {
+                let sum = if parent_key.as_deref() == Some(ek.as_str()) {
+                    parent_summary.clone()
+                } else {
+                    None
+                };
+                (Some(ek), sum)
+            } else if !is_subtask && parent_is_epic {
+                (parent_key.clone(), parent_summary.clone())
+            } else {
+                (None, None)
+            };
 
             let story_points = fields.get(story_points_field_id).and_then(|v| v.as_f64());
             let due_date = fields
@@ -612,7 +641,8 @@ pub fn parse_issues_search(
                 parent_status,
                 parent_issue_type,
                 assignee,
-                labels,
+                epic_key,
+                epic_summary,
                 story_points,
                 due_date,
                 sprint,
@@ -696,9 +726,10 @@ async fn fetch_board_sprints(
         .unwrap_or_default()
 }
 
-fn detect_custom_fields(fields_json: Option<&Value>) -> (String, String) {
+fn detect_custom_fields(fields_json: Option<&Value>) -> (String, String, Option<String>) {
     let mut sprint_field = "customfield_10020".to_string();
     let mut story_points_field = "customfield_10016".to_string();
+    let mut epic_link_field: Option<String> = None;
 
     if let Some(arr) = fields_json.and_then(|v| v.as_array()) {
         for f in arr {
@@ -718,11 +749,15 @@ fn detect_custom_fields(fields_json: Option<&Value>) -> (String, String) {
                 || name.eq_ignore_ascii_case("Story point estimate")
             {
                 story_points_field = id.to_string();
+            } else if custom == "com.pyxis.greenhopper.jira:gh-epic-link"
+                || name.eq_ignore_ascii_case("Epic Link")
+            {
+                epic_link_field = Some(id.to_string());
             }
         }
     }
 
-    (sprint_field, story_points_field)
+    (sprint_field, story_points_field, epic_link_field)
 }
 
 fn parse_project_info(value: &Value, fallback_key: &str) -> Option<JiraProjectInfo> {
@@ -744,8 +779,12 @@ fn parse_project_info(value: &Value, fallback_key: &str) -> Option<JiraProjectIn
     })
 }
 
-fn build_slim_fields_list(sprint_field_id: &str, story_points_field_id: &str) -> Vec<String> {
-    vec![
+fn build_slim_fields_list(
+    sprint_field_id: &str,
+    story_points_field_id: &str,
+    epic_link_field_id: Option<&str>,
+) -> Vec<String> {
+    let mut fields = vec![
         "summary".to_string(),
         "status".to_string(),
         "priority".to_string(),
@@ -753,13 +792,16 @@ fn build_slim_fields_list(sprint_field_id: &str, story_points_field_id: &str) ->
         "parent".to_string(),
         "subtasks".to_string(),
         "assignee".to_string(),
-        "labels".to_string(),
         "duedate".to_string(),
         "timetracking".to_string(),
         "updated".to_string(),
         story_points_field_id.to_string(),
         sprint_field_id.to_string(),
-    ]
+    ];
+    if let Some(ef) = epic_link_field_id {
+        fields.push(ef.to_string());
+    }
+    fields
 }
 
 async fn search_jql_with_subtasks(
@@ -771,13 +813,15 @@ async fn search_jql_with_subtasks(
     jql: &str,
     sprint_field_id: &str,
     story_points_field_id: &str,
+    epic_link_field_id: Option<&str>,
 ) -> Result<Vec<JiraIssue>, AppError> {
     let search_path = match deployment_type {
         DeploymentType::Cloud => "rest/api/3/search/jql",
         DeploymentType::DataCenter => "rest/api/2/search",
     };
     let search_url = format!("https://{domain}/{search_path}");
-    let fields_list = build_slim_fields_list(sprint_field_id, story_points_field_id);
+    let fields_list =
+        build_slim_fields_list(sprint_field_id, story_points_field_id, epic_link_field_id);
 
     let mut issues: Vec<JiraIssue> = Vec::new();
     let mut seen_keys: HashSet<String> = HashSet::new();
@@ -816,8 +860,12 @@ async fn search_jql_with_subtasks(
         )
         .await?;
 
-        let page_issues =
-            parse_issues_search(&page_json, sprint_field_id, story_points_field_id);
+        let page_issues = parse_issues_search(
+            &page_json,
+            sprint_field_id,
+            story_points_field_id,
+            epic_link_field_id,
+        );
         let page_count = page_issues.len() as u64;
 
         for issue in page_issues {
@@ -887,13 +935,67 @@ async fn search_jql_with_subtasks(
         )
         .await
         {
-            let sub_issues =
-                parse_issues_search(&sub_json, sprint_field_id, story_points_field_id);
+            let sub_issues = parse_issues_search(
+                &sub_json,
+                sprint_field_id,
+                story_points_field_id,
+                epic_link_field_id,
+            );
             issues.extend(sub_issues);
         }
     }
 
     Ok(issues)
+}
+
+async fn fetch_project_epics(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+) -> Vec<JiraEpic> {
+    let search_path = match deployment_type {
+        DeploymentType::Cloud => "rest/api/3/search/jql",
+        DeploymentType::DataCenter => "rest/api/2/search",
+    };
+    let search_url = format!("https://{domain}/{search_path}");
+    let body = json!({
+        "jql": format!("project = {project_key} AND issuetype = Epic ORDER BY updated DESC"),
+        "maxResults": 100,
+        "fields": ["summary"]
+    });
+    let Ok(resp) = send_json(
+        client
+            .post(&search_url)
+            .header(CONTENT_TYPE, "application/json")
+            .json(&body),
+        deployment_type,
+        email,
+        api_token,
+    )
+    .await
+    else {
+        return Vec::new();
+    };
+    resp.get("issues")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    let key = item.get("key")?.as_str()?.to_string();
+                    let summary = item
+                        .get("fields")
+                        .and_then(|f| f.get("summary"))
+                        .and_then(|s| s.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    Some(JiraEpic { key, summary })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub async fn fetch_project_bootstrap(
@@ -918,21 +1020,23 @@ pub async fn fetch_project_bootstrap(
     let statuses_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
     let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
 
-    let (myself_res, project_res, statuses_res, fields_res, sprints) = tokio::join!(
+    let (myself_res, project_res, statuses_res, fields_res, sprints, epics) = tokio::join!(
         send_json(client.get(myself_url), deployment_type, email, api_token),
         send_json(client.get(project_url), deployment_type, email, api_token),
         send_json(client.get(statuses_url), deployment_type, email, api_token),
         send_json(client.get(fields_url), deployment_type, email, api_token),
-        fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id)
+        fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id),
+        fetch_project_epics(client, &domain, deployment_type, email, api_token, project_key)
     );
 
-    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_res.ok().as_ref());
+    let (sprint_field_id, story_points_field_id, epic_link_field_id) =
+        detect_custom_fields(fields_res.ok().as_ref());
 
     // Phase 1 (Immediate UI): fetch open-sprint issues first for fast initial Board render
     let jql = format!(
         "project = {project_key} AND sprint in openSprints() ORDER BY updated DESC"
     );
-    let issues = search_jql_with_subtasks(
+    let mut issues = search_jql_with_subtasks(
         client,
         &domain,
         deployment_type,
@@ -941,8 +1045,23 @@ pub async fn fetch_project_bootstrap(
         &jql,
         &sprint_field_id,
         &story_points_field_id,
+        epic_link_field_id.as_deref(),
     )
     .await?;
+
+    let epic_summary_map: std::collections::HashMap<&str, &str> = epics
+        .iter()
+        .map(|e| (e.key.as_str(), e.summary.as_str()))
+        .collect();
+    for issue in &mut issues {
+        if issue.epic_summary.is_none() {
+            if let Some(ref ek) = issue.epic_key {
+                if let Some(&sum) = epic_summary_map.get(ek.as_str()) {
+                    issue.epic_summary = Some(sum.to_string());
+                }
+            }
+        }
+    }
 
     let current_user = parse_myself(&myself_res?)?;
     let project = project_res
@@ -959,6 +1078,7 @@ pub async fn fetch_project_bootstrap(
         issues,
         active_sprint,
         sprints,
+        epics,
         current_user,
         project,
     })
@@ -979,7 +1099,8 @@ pub async fn fetch_project_backlog(
     };
     let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
     let fields_res = send_json(client.get(fields_url), deployment_type, email, api_token).await;
-    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_res.ok().as_ref());
+    let (sprint_field_id, story_points_field_id, epic_link_field_id) =
+        detect_custom_fields(fields_res.ok().as_ref());
 
     let jql = format!(
         "project = {project_key} AND (sprint is EMPTY OR sprint not in openSprints()) AND statusCategory != Done ORDER BY updated DESC"
@@ -993,6 +1114,7 @@ pub async fn fetch_project_backlog(
         &jql,
         &sprint_field_id,
         &story_points_field_id,
+        epic_link_field_id.as_deref(),
     )
     .await
 }
@@ -1014,7 +1136,8 @@ pub async fn get_issue(
     let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
         .await
         .ok();
-    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_json.as_ref());
+    let (sprint_field_id, story_points_field_id, epic_link_field_id) =
+        detect_custom_fields(fields_json.as_ref());
 
     let url = format!(
         "https://{domain}/rest/api/{api_ver}/issue/{}",
@@ -1022,7 +1145,12 @@ pub async fn get_issue(
     );
     let full_issue = send_json(client.get(url), deployment_type, email, api_token).await?;
     let wrapped = json!({ "issues": [full_issue] });
-    parse_issues_search(&wrapped, &sprint_field_id, &story_points_field_id)
+    parse_issues_search(
+        &wrapped,
+        &sprint_field_id,
+        &story_points_field_id,
+        epic_link_field_id.as_deref(),
+    )
         .into_iter()
         .next()
         .ok_or_else(|| AppError::NetworkError(format!("Failed to parse issue {issue_key}")))
@@ -1418,9 +1546,6 @@ pub async fn update_issue(
             }
         }
     }
-    if let Some(labels) = fields.labels {
-        map.insert("labels".into(), json!(labels));
-    }
     if let Some(due_date_opt) = fields.due_date {
         match due_date_opt {
             Some(d) => {
@@ -1432,14 +1557,39 @@ pub async fn update_issue(
         }
     }
 
-    // Detect custom field IDs if story_points or sprint_id are being updated
-    if fields.story_points.is_some() || fields.sprint_id.is_some() {
+    // Detect custom field IDs if story_points, sprint_id, or epic_key are being updated
+    if fields.story_points.is_some() || fields.sprint_id.is_some() || fields.epic_key.is_some() {
         let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
         let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
             .await
             .ok();
-        let (sprint_field_id, story_points_field_id) =
+        let (sprint_field_id, story_points_field_id, epic_link_field_id) =
             detect_custom_fields(fields_json.as_ref());
+
+        if let Some(epic_opt) = fields.epic_key {
+            match deployment_type {
+                DeploymentType::Cloud => match epic_opt {
+                    Some(ek) if !ek.is_empty() => {
+                        map.insert("parent".into(), json!({ "key": ek }));
+                    }
+                    _ => {
+                        map.insert("parent".into(), Value::Null);
+                    }
+                },
+                DeploymentType::DataCenter => {
+                    if let Some(ef) = epic_link_field_id {
+                        match epic_opt {
+                            Some(ek) if !ek.is_empty() => {
+                                map.insert(ef, Value::String(ek));
+                            }
+                            _ => {
+                                map.insert(ef, Value::Null);
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         if let Some(sp_opt) = fields.story_points {
             match sp_opt {
@@ -1747,7 +1897,8 @@ pub async fn create_issue(
     let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
         .await
         .ok();
-    let (sprint_field_id, story_points_field_id) = detect_custom_fields(fields_json.as_ref());
+    let (sprint_field_id, story_points_field_id, epic_link_field_id) =
+        detect_custom_fields(fields_json.as_ref());
 
     let parent_key = payload
         .parent_key
@@ -1813,10 +1964,20 @@ pub async fn create_issue(
         if let Some(sprint_id) = payload.sprint_id {
             map.insert(sprint_field_id.clone(), json!(sprint_id));
         }
-    }
-    if let Some(labels) = payload.labels {
-        if !labels.is_empty() {
-            map.insert("labels".into(), json!(labels));
+        if let Some(epic_key) = payload.epic_key {
+            let trimmed = epic_key.trim();
+            if !trimmed.is_empty() {
+                match deployment_type {
+                    DeploymentType::Cloud => {
+                        map.insert("parent".into(), json!({ "key": trimmed }));
+                    }
+                    DeploymentType::DataCenter => {
+                        if let Some(ref ef) = epic_link_field_id {
+                            map.insert(ef.clone(), Value::String(trimmed.to_string()));
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1843,7 +2004,12 @@ pub async fn create_issue(
     );
     let full_issue = send_json(client.get(get_url), deployment_type, email, api_token).await?;
     let wrapped = json!({ "issues": [full_issue] });
-    parse_issues_search(&wrapped, &sprint_field_id, &story_points_field_id)
+    parse_issues_search(
+        &wrapped,
+        &sprint_field_id,
+        &story_points_field_id,
+        epic_link_field_id.as_deref(),
+    )
         .into_iter()
         .next()
         .ok_or_else(|| AppError::NetworkError("Failed to parse created issue".into()))
@@ -2037,7 +2203,7 @@ mod tests {
                         "priority": { "id": "3", "name": "High" },
                         "issuetype": { "id": "10001", "name": "Task" },
                         "assignee": { "accountId": "acc-1", "displayName": "Alice" },
-                        "labels": ["backend", "rust"],
+                        "customfield_10014": "PROJ-1",
                         "customfield_10016": 3.0,
                         "duedate": "2026-12-20",
                         "updated": "2026-12-12T08:00:00.000+0000"
@@ -2045,11 +2211,16 @@ mod tests {
                 }
             ]
         });
-        let issues = parse_issues_search(&raw, "customfield_10020", "customfield_10016");
+        let issues = parse_issues_search(
+            &raw,
+            "customfield_10020",
+            "customfield_10016",
+            Some("customfield_10014"),
+        );
         assert_eq!(issues.len(), 1);
         assert_eq!(issues[0].key, "PROJ-12");
         assert_eq!(issues[0].story_points, Some(3.0));
-        assert_eq!(issues[0].labels, vec!["backend", "rust"]);
+        assert_eq!(issues[0].epic_key.as_deref(), Some("PROJ-1"));
     }
 
     #[test]

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, Plus, Minus, Inbox } from "lucide-react";
+import { Loader2, Plus, Minus, Inbox, Zap } from "lucide-react";
 import { markdownToAdf } from "../lib/adf";
 import type {
   CreateIssuePayload,
+  JiraEpic,
   JiraSprint,
   JiraUser,
 } from "../types/jira";
@@ -18,6 +19,7 @@ interface QuickCreateModalProps {
   projectKey: string;
   availablePriorities: { id: string; name: string }[];
   availableSprints: JiraSprint[];
+  availableEpics?: JiraEpic[];
   currentUser?: JiraUser | null;
   parentIssue?: { key: string; summary?: string } | null;
   onClose: () => void;
@@ -30,6 +32,7 @@ export function QuickCreateModal({
   projectKey,
   availablePriorities,
   availableSprints,
+  availableEpics = [],
   currentUser,
   parentIssue,
   onClose,
@@ -41,17 +44,12 @@ export function QuickCreateModal({
   const [priorityName, setPriorityName] = useState("");
   const [assignee, setAssignee] = useState<JiraUser | null>(null);
   const [sprintId, setSprintId] = useState<string>("");
-  const [labelsInput, setLabelsInput] = useState("");
+  const [epicKey, setEpicKey] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!summary.trim()) return;
-
-    const labels = labelsInput
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
 
     setSubmitting(true);
     try {
@@ -66,7 +64,7 @@ export function QuickCreateModal({
         assigneeId: assignee?.accountId,
         sprintId:
           !parentIssue && sprintId ? Number(sprintId) : undefined,
-        labels: labels.length > 0 ? labels : undefined,
+        epicKey: !parentIssue && epicKey ? epicKey : undefined,
         parentKey: parentIssue?.key,
       });
       onClose();
@@ -186,7 +184,7 @@ export function QuickCreateModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className={parentIssue ? "space-y-1" : "grid grid-cols-2 gap-3"}>
             <div className="space-y-1">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Assignee
@@ -200,19 +198,7 @@ export function QuickCreateModal({
               />
             </div>
 
-            {parentIssue ? (
-              <div className="space-y-1">
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                  Labels (comma-separated)
-                </label>
-                <Input
-                  type="text"
-                  placeholder="frontend, bugfix"
-                  value={labelsInput}
-                  onChange={(e) => setLabelsInput(e.target.value)}
-                />
-              </div>
-            ) : (
+            {!parentIssue && (
               <div className="space-y-1">
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                   Sprint
@@ -250,13 +236,25 @@ export function QuickCreateModal({
           {!parentIssue && (
             <div className="space-y-1">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Labels (comma-separated)
+                Epic
               </label>
-              <Input
-                type="text"
-                placeholder="frontend, bugfix"
-                value={labelsInput}
-                onChange={(e) => setLabelsInput(e.target.value)}
+              <Select
+                ariaLabel="Epic"
+                size="md"
+                value={epicKey}
+                onChange={setEpicKey}
+                options={[
+                  {
+                    value: "",
+                    label: "None",
+                    icon: <Minus className="h-3.5 w-3.5 text-slate-400" />,
+                  },
+                  ...availableEpics.map((ep) => ({
+                    value: ep.key,
+                    label: ep.summary ? `${ep.key} — ${ep.summary}` : ep.key,
+                    icon: <Zap className="h-3.5 w-3.5 text-violet-500" />,
+                  })),
+                ]}
               />
             </div>
           )}

@@ -11,7 +11,6 @@ describe("SprintBacklogView progress calculation", () => {
         summary: "Done item",
         status: { id: "3", name: "Done", statusCategory: "Done" },
         storyPoints: 5,
-        labels: [],
         updated: "",
       },
       {
@@ -20,7 +19,6 @@ describe("SprintBacklogView progress calculation", () => {
         summary: "In progress item",
         status: { id: "2", name: "In Progress", statusCategory: "In Progress" },
         storyPoints: 3,
-        labels: [],
         updated: "",
       },
     ];

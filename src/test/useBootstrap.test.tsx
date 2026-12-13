@@ -78,7 +78,6 @@ describe("useBootstrap", () => {
           key: "PROJ-1",
           summary: "Open sprint issue",
           status: { id: "1", name: "To Do", statusCategory: "To Do" },
-          labels: [],
           updated: "",
         },
       ],
@@ -92,7 +91,6 @@ describe("useBootstrap", () => {
         key: "PROJ-1",
         summary: "Duplicate open sprint issue",
         status: { id: "1", name: "To Do", statusCategory: "To Do" },
-        labels: [],
         updated: "",
       },
       {
@@ -100,7 +98,6 @@ describe("useBootstrap", () => {
         key: "PROJ-2",
         summary: "Backlog issue",
         status: { id: "1", name: "To Do", statusCategory: "To Do" },
-        labels: [],
         updated: "",
       },
     ]);
