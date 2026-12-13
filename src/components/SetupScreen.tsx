@@ -106,32 +106,15 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
         <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">
-            Connect to Jira Cloud
+            Connect to Jira
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Your API token is stored securely in Windows Credential Manager and
+            Your token is stored securely in Windows Credential Manager and
             never written to disk.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="jira-domain"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              Jira Domain
-            </label>
-            <Input
-              id="jira-domain"
-              type="text"
-              required
-              placeholder="company.atlassian.net or jira.company.com"
-              value={jiraDomain}
-              onChange={(e) => handleDomainChange(e.target.value)}
-            />
-          </div>
-
           <div className="space-y-1.5">
             <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               Jira Type
@@ -164,6 +147,27 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
 
           <div className="space-y-1.5">
             <label
+              htmlFor="jira-domain"
+              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+            >
+              Jira Domain
+            </label>
+            <Input
+              id="jira-domain"
+              type="text"
+              required
+              placeholder={
+                deploymentType === "datacenter"
+                  ? "jira.company.com"
+                  : "company.atlassian.net"
+              }
+              value={jiraDomain}
+              onChange={(e) => handleDomainChange(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
               htmlFor="jira-email"
               className="block text-xs font-medium text-slate-600 dark:text-slate-400"
             >
@@ -192,7 +196,11 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
               id="jira-token"
               type="password"
               required
-              placeholder="ATATT3xFfGF0..."
+              placeholder={
+                deploymentType === "datacenter"
+                  ? "Enter your Personal Access Token"
+                  : "ATATT3xFfGF0..."
+              }
               value={apiToken}
               onChange={(e) => setApiToken(e.target.value)}
             />

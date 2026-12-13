@@ -11,6 +11,7 @@ import {
   Sun,
   Moon,
   Settings,
+  Plug,
 } from "lucide-react";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
@@ -18,7 +19,6 @@ import { Modal } from "./ui/Modal";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
 import type { AppConfig, DeploymentType, ProjectConfig, ThemeMode } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
-import { Select } from "./ui/Select";
 
 interface SettingsModalProps {
   config: AppConfig;
@@ -120,8 +120,44 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
         onSubmit={handleSave}
         className="max-h-[75vh] overflow-y-auto p-4 space-y-4"
       >
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Jira Type
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  {
+                    value: "cloud",
+                    label: "Jira Cloud (API Token)",
+                    icon: <Cloud className="h-3.5 w-3.5 text-sky-500 shrink-0" />,
+                  },
+                  {
+                    value: "datacenter",
+                    label: "Data Center / Server (PAT)",
+                    icon: <Server className="h-3.5 w-3.5 text-slate-500 shrink-0" />,
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDeploymentType(opt.value)}
+                  className={`h-9 rounded-lg border px-3 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                    deploymentType === opt.value
+                      ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
+                  }`}
+                >
+                  {opt.icon}
+                  <span className="truncate">{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Jira Domain
               </label>
@@ -133,7 +169,7 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Email
               </label>
@@ -146,14 +182,20 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Update API Token (leave blank to keep existing)
+              {deploymentType === "datacenter"
+                ? "Update Personal Access Token (leave blank to keep existing)"
+                : "Update API Token (leave blank to keep existing)"}
             </label>
             <div className="flex gap-2">
               <Input
                 type="password"
-                placeholder="Enter new API token"
+                placeholder={
+                  deploymentType === "datacenter"
+                    ? "Enter new Personal Access Token"
+                    : "Enter new API token"
+                }
                 value={apiToken}
                 onChange={(e) => setApiToken(e.target.value)}
                 className="flex-1"
@@ -165,12 +207,17 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
                 disabled={testing || !apiToken.trim()}
                 className="shrink-0"
               >
-                {testing ? "Testing..." : "Test"}
+                {testing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plug className="h-3.5 w-3.5" />
+                )}
+                {testing ? "Testing..." : "Test Connection"}
               </Button>
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               Projects
             </label>
@@ -243,63 +290,53 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Jira Type
-            </label>
-            <Select
-              ariaLabel="Jira Type"
-              size="md"
-              value={deploymentType}
-              onChange={(val) => setDeploymentType(val as DeploymentType)}
-              options={[
-                {
-                  value: "cloud",
-                  label: "Jira Cloud (Basic + API Token)",
-                  icon: <Cloud className="h-3.5 w-3.5 text-sky-500" />,
-                },
-                {
-                  value: "datacenter",
-                  label: "Jira Data Center / Server (Bearer PAT)",
-                  icon: <Server className="h-3.5 w-3.5 text-slate-500" />,
-                },
-              ]}
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
               Theme
-            </label>
-            <Select
-              ariaLabel="Theme"
-              size="md"
-              value={theme}
-              onChange={(val) => setTheme(val as ThemeMode)}
-              options={[
-                {
-                  value: "system",
-                  label: "System",
-                  icon: <Monitor className="h-3.5 w-3.5 text-slate-500" />,
-                },
-                {
-                  value: "light",
-                  label: "Light",
-                  icon: <Sun className="h-3.5 w-3.5 text-amber-500" />,
-                },
-                {
-                  value: "dark",
-                  label: "Dark",
-                  icon: <Moon className="h-3.5 w-3.5 text-indigo-400" />,
-                },
-              ]}
-            />
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    value: "system",
+                    label: "System",
+                    icon: <Monitor className="h-3.5 w-3.5 text-slate-500 shrink-0" />,
+                  },
+                  {
+                    value: "light",
+                    label: "Light",
+                    icon: <Sun className="h-3.5 w-3.5 text-amber-500 shrink-0" />,
+                  },
+                  {
+                    value: "dark",
+                    label: "Dark",
+                    icon: <Moon className="h-3.5 w-3.5 text-indigo-400 shrink-0" />,
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setTheme(opt.value)}
+                  className={`h-9 rounded-lg border px-3 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                    theme === opt.value
+                      ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
+                  }`}
+                >
+                  {opt.icon}
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {testResult && (
             <div className="flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>Authenticated as {testResult.displayName}</span>
+              <span>
+                Connected as <strong>{testResult.displayName}</strong>
+              </span>
             </div>
           )}
 

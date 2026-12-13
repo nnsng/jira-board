@@ -104,4 +104,23 @@ describe("SetupScreen", () => {
       expect(onConfigured).toHaveBeenCalledTimes(1);
     });
   });
+
+  it("updates placeholders when switching to Data Center", () => {
+    render(<SetupScreen onConfigured={vi.fn()} />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Data Center / Server (PAT)" }),
+    );
+
+    expect(
+      screen.getByRole("heading", { name: "Connect to Jira" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Personal Access Token (PAT)"),
+    ).toHaveAttribute("placeholder", "Enter your Personal Access Token");
+    expect(screen.getByLabelText("Jira Domain")).toHaveAttribute(
+      "placeholder",
+      "jira.company.com",
+    );
+  });
 });
