@@ -54,7 +54,11 @@ describe("ListView time tracking summary", () => {
     expect(summary).toHaveTextContent("Logged: 2h");
     expect(summary).toHaveTextContent("Remaining: 4h");
     expect(summary).toHaveTextContent("33%");
-    expect(screen.getByText("1h 30m / 4h")).toBeInTheDocument();
+    const pill1 = screen.getByText("1h 30m / 4h");
+    expect(pill1).toHaveAttribute(
+      "title",
+      "Logged: 1h 30m · Remaining: 2h 30m · Estimate: 4h",
+    );
     expect(screen.getByText("30m / 2h")).toBeInTheDocument();
   });
 });

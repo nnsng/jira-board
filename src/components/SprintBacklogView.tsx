@@ -8,6 +8,7 @@ import { PriorityBadge } from "./PriorityBadge";
 import { StatusBadge } from "./StatusBadge";
 import { UserAvatar } from "./UserAvatar";
 import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
+import { WorklogPill } from "./ui/WorklogPill";
 
 interface SprintBacklogViewProps {
   projectKey?: string;
@@ -104,6 +105,9 @@ function SprintIssueRow({
       </div>
 
       <div className="flex items-center gap-2.5 shrink-0 text-[13px]">
+        <div className="w-24 flex items-center justify-end">
+          <WorklogPill timeTracking={issue.timeTracking} />
+        </div>
         <div className="w-16 flex items-center justify-end">
           {subtaskCount > 0 && (
             <SubtaskProgressPill
@@ -119,7 +123,7 @@ function SprintIssueRow({
         </div>
         <div className="w-14 flex items-center justify-center">
           {issue.storyPoints !== undefined && (
-            <span className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 font-medium text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
+            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 tabular-nums whitespace-nowrap">
               {issue.storyPoints} pts
             </span>
           )}
