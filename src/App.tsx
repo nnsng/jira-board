@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { getConfig } from "./lib/tauri";
-import type { AppConfig, ThemeMode } from "./types/config";
+import { applyTheme } from "./lib/theme";
+import type { AppConfig } from "./types/config";
 import { SetupScreen } from "./components/SetupScreen";
 import { AppShell } from "./components/AppShell";
 
@@ -14,15 +15,6 @@ const queryClient = new QueryClient({
   },
 });
 
-function applyTheme(theme: ThemeMode) {
-  const root = document.documentElement;
-  const prefersDark =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-  const isDark = theme === "dark" || (theme === "system" && prefersDark);
-  root.classList.toggle("dark", isDark);
-}
-
 export function App() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,7 +25,7 @@ export function App() {
       .then((cfg) => {
         if (active) {
           setConfig(cfg);
-          if (cfg) applyTheme(cfg.theme);
+          if (cfg) applyTheme(cfg.theme, false);
         }
       })
       .catch(() => {
@@ -48,7 +40,16 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (config) applyTheme(config.theme);
+    if (!config) return;
+    applyTheme(config.theme, true);
+
+    if (config.theme !== "system" || typeof window === "undefined") return;
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+
+    const onChange = () => applyTheme("system", true);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, [config]);
 
   if (loading) {
