@@ -1,0 +1,137 @@
+# JiraBoard
+
+A fast, lightweight Windows 11 desktop app for managing Jira projects, built with **Tauri v2**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
+
+## Features
+
+- **Jira Cloud & Data Center Support**: Automatically detects deployment type from your Jira domain and connects directly via the Jira REST API.
+- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** (via `keyring`) and are never written to `config.json` on disk.
+- **Multiple Workspace Views**:
+  - **Board**: Kanban board with workflow-ordered status columns and quick status transitions.
+  - **Sprint & Backlog**: Manage active sprints and project backlog.
+  - **My Issues**: Dedicated list view of issues assigned to you.
+- **Multi-Tab Task Panel**:
+  - Open multiple issues simultaneously in tabs (`Ctrl+Click` to open in a new tab), with per-tab draft preservation.
+  - Edit descriptions and comments with **Markdown ↔ ADF (Atlassian Document Format)** conversion.
+  - Preview and download issue attachments.
+  - Update Status, Priority, Assignee (with searchable user picker), Sprint, and navigate to parent issues.
+  - **Worklog & Time Tracking**: View time-tracking progress, log time with quick duration presets (`15m`, `30m`, `1h`, `2h`, `4h`), and edit or delete worklogs.
+- **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, and priority; filters persist per project and view.
+- **Command Palette (`Ctrl+K`)**: Search issues, switch projects or views, toggle themes, quick-create issues, or update status/priority/assignee on the selected issue.
+- **Multi-Project Support**: Switch between configured Jira projects from the sidebar or with `Ctrl+1..9`.
+- **Native Windows Desktop Experience**:
+  - Custom frameless window with integrated window controls.
+  - **System Tray** integration: closing the window hides it to the tray; left-click to restore or quit from the tray menu.
+  - **Single Instance**: Launching the app again focuses the existing window.
+  - **Light / Dark / System** theme support.
+
+## Tech Stack
+
+- **Desktop & Backend**: [Tauri v2](https://v2.tauri.app/), Rust (`reqwest`, `tokio`, `serde`, `keyring`, `tauri-plugin-single-instance`)
+- **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS v4
+- **State & UI**: TanStack React Query v5, `cmdk`, `lucide-react`
+- **Testing**: Vitest 3, React Testing Library, `jsdom`
+
+## Prerequisites
+
+- **Node.js** (LTS recommended) & **npm**
+- **Rust & Cargo** (via [rustup](https://rustup.rs/))
+- **Microsoft Edge WebView2** & **Visual Studio C++ Build Tools** (per [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/))
+
+## Getting Started
+
+1. Install frontend dependencies:
+
+```bash
+npm install
+```
+
+2. Run the desktop app in development mode (starts the Vite dev server at `http://localhost:1420` and launches the Tauri window):
+
+```bash
+npm run tauri dev
+```
+
+Or run only the Vite frontend dev server:
+
+```bash
+npm run dev
+```
+
+## Building
+
+- Type-check and build the frontend (`dist/`):
+
+```bash
+npm run build
+```
+
+- Build the Windows NSIS installer (`.exe`) with Tauri:
+
+```bash
+npm run tauri build
+```
+
+The installer output is generated under `src-tauri/target/release/bundle/nsis/`.
+
+## Testing & Type Checking
+
+```bash
+# Run TypeScript type check
+npm run typecheck
+
+# Run frontend unit tests (Vitest)
+npm test
+
+# Run Vitest in watch mode
+npm run test:watch
+
+# Run Rust unit tests (inside src-tauri)
+cd src-tauri && cargo test
+```
+
+## Keyboard Shortcuts
+
+Press `?` in the app to open the shortcuts reference:
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl + K` | Open / close Command Palette |
+| `Ctrl + R` | Sync / refresh Jira board |
+| `Ctrl + S` | Toggle Sidebar |
+| `Ctrl + 1..9` | Switch configured Jira project |
+| `C` / `Ctrl + N` | Quick Create Issue |
+| `↑` / `↓` | Select previous / next issue |
+| `Enter` | Open selected issue in Task Panel |
+| `Ctrl + Click` | Open issue in a new tab |
+| `[` / `]` | Move issue to previous / next status |
+| `S` / `P` / `A` | Change Status / Priority / Assignee of selected issue |
+| `Ctrl + Enter` | Transition selected issue to Done |
+| `Ctrl + W` | Close active Task Panel tab |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch to next / previous tab |
+| `Esc` | Close modal / clear selection |
+
+## Project Structure
+
+```text
+jira-board/
+├── src/                    # Frontend source (React + TypeScript)
+│   ├── components/         # UI components (Board, List, Sprint, TaskPanel, Worklog, ...)
+│   │   └── ui/             # Shared UI primitives
+│   ├── hooks/              # Custom hooks (bootstrap, filters, mutations, transitions, ...)
+│   ├── lib/                # Utilities (ADF converter, Tauri IPC wrapper, theme, worklog)
+│   ├── test/               # Unit tests (Vitest + Testing Library)
+│   └── types/              # TypeScript type definitions (config, jira)
+├── src-tauri/              # Rust backend (Tauri v2)
+│   ├── src/
+│   │   ├── commands.rs     # Tauri IPC commands exposed to the frontend
+│   │   ├── config.rs       # config.json persistence & Windows Credential Manager keyring
+│   │   ├── error.rs        # Structured error types
+│   │   ├── jira_client.rs  # Jira REST API client
+│   │   └── lib.rs          # Tauri app setup, system tray & single-instance plugin
+│   ├── Cargo.toml
+│   └── tauri.conf.json
+├── index.html
+├── package.json
+└── vite.config.ts
+```
