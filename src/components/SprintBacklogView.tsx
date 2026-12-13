@@ -59,6 +59,7 @@ function SprintIssueRow({
 }) {
   return (
     <li
+      data-issue-key={issue.key}
       onClick={(e) => onSelect(issue.key, e.ctrlKey)}
       className={`py-3 pr-3.5 rounded-md flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${
         isNestedChild ? "pl-11 bg-slate-50/50 dark:bg-slate-900/40" : "pl-3.5"

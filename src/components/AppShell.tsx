@@ -40,6 +40,7 @@ import { SprintBacklogView } from "./SprintBacklogView";
 import { TaskPanel, type TabDraft } from "./TaskPanel";
 import { ToastContainer, type ToastMessage } from "./ToastContainer";
 import { Button } from "./ui/Button";
+import { ContextMenuProvider } from "./ui/ContextMenu";
 import { WindowControls } from "./WindowControls";
 import { Select } from "./ui/Select";
 
@@ -502,7 +503,13 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   }
 
   return (
-    <div className="h-screen flex overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <ContextMenuProvider
+      jiraDomain={config.jiraDomain}
+      onOpenIssue={handleSelectIssue}
+      onRefresh={handleManualSync}
+      onOpenSettings={() => setSettingsOpen(true)}
+    >
+      <div className="h-screen flex overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -589,7 +596,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 setCmdkOpen(true);
               }}
               title="Command Palette (Ctrl+K)"
-              className="hidden sm:inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-sm font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
+              className="hidden sm:inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-3 pr-1 text-sm font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
             >
               <Search className="h-3.5 w-3.5" />
               <span>Command</span>
@@ -814,6 +821,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-    </div>
+      </div>
+    </ContextMenuProvider>
   );
 }

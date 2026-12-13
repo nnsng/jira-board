@@ -376,6 +376,7 @@ export function KanbanBoard({
                 <div key={lane.id} className="space-y-2">
                   <div
                     onClick={(e) => onSelectIssue(lane.id, e.ctrlKey)}
+                    data-issue-key={lane.parent ? lane.id : undefined}
                     className={`w-full rounded-lg border bg-white dark:bg-slate-900 cursor-pointer transition-colors ${
                       isLaneSelected
                         ? "border-brand-500 ring-1 ring-brand-500 bg-brand-50/40 dark:bg-brand-950/20"

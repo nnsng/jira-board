@@ -185,6 +185,7 @@ export function ListView({
                 return (
                   <li
                     key={issue.id}
+                    data-issue-key={issue.key}
                     onClick={(e) => onSelectIssue(issue.key, e.ctrlKey)}
                     className={`py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${
                       isNestedChild
