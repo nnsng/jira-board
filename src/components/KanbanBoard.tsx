@@ -207,7 +207,12 @@ export function KanbanBoard({
     }
 
     return (
-      <div className="grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-3 min-w-full">
+      <div
+        className="grid gap-3 w-full"
+        style={{
+          gridTemplateColumns: `repeat(${Math.max(orderedStatuses.length, 1)}, minmax(0, 1fr))`,
+        }}
+      >
         {orderedStatuses.map((status) => {
           const columnIssues = byStatusId.get(status.id) ?? [];
           const dropKey = `${laneId}:${status.id}`;
@@ -346,11 +351,27 @@ export function KanbanBoard({
         }`}
       >
         {groupBy === "none" ? (
-          renderColumnsRow(issues, "flat")
+          <div
+            style={{
+              minWidth: `max(100%, ${orderedStatuses.length * 272}px)`,
+            }}
+          >
+            {renderColumnsRow(issues, "flat")}
+          </div>
         ) : (
-          <div className="space-y-4 w-max min-w-full">
+          <div
+            className="space-y-4"
+            style={{
+              minWidth: `max(100%, ${orderedStatuses.length * 272}px)`,
+            }}
+          >
             {/* Sticky column headers for swimlane mode */}
-            <div className="sticky top-0 z-10 grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-3 min-w-full bg-slate-50 dark:bg-slate-950 pt-3 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
+            <div
+              className="sticky top-0 z-10 grid gap-3 w-full bg-slate-50 dark:bg-slate-950 pt-3 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80"
+              style={{
+                gridTemplateColumns: `repeat(${Math.max(orderedStatuses.length, 1)}, minmax(0, 1fr))`,
+              }}
+            >
               {orderedStatuses.map((status) => (
                 <div
                   key={`header-${status.id}`}
