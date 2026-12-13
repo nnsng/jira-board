@@ -58,19 +58,31 @@ export function Sidebar({
         className="h-12 px-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
       >
         {!collapsed && (
-          <span className="font-semibold text-sm tracking-tight truncate">
-            JiraBoard
-          </span>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="h-8 w-8 inline-flex items-center justify-center shrink-0">
+              <img src="/jira-icon.svg" alt="" className="h-5 w-5" />
+            </span>
+            <span className="font-semibold text-sm tracking-tight truncate">
+              JiraBoard
+            </span>
+          </div>
         )}
         <button
           type="button"
           onClick={onToggleCollapse}
           title={collapsed ? "Expand Sidebar (Ctrl+S)" : "Collapse Sidebar (Ctrl+S)"}
           aria-label="Toggle Sidebar"
-          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="group h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
         >
           {collapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
+            <>
+              <img
+                src="/jira-icon.svg"
+                alt=""
+                className="h-5 w-5 group-hover:hidden group-focus-visible:hidden"
+              />
+              <PanelLeftOpen className="h-4 w-4 hidden group-hover:block group-focus-visible:block" />
+            </>
           ) : (
             <PanelLeftClose className="h-4 w-4" />
           )}
@@ -106,7 +118,7 @@ export function Sidebar({
               type="button"
               onClick={() => onSelectView(id)}
               title={collapsed ? label : undefined}
-              className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+              className={`w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
                 active
                   ? "bg-brand-50 text-brand-800 dark:bg-brand-950/60 dark:text-brand-300"
                   : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -125,9 +137,7 @@ export function Sidebar({
             type="button"
             onClick={onOpenShortcuts}
             title={collapsed ? "Keyboard Shortcuts (?)" : undefined}
-            className={`w-full flex items-center ${
-              collapsed ? "justify-center" : "justify-between"
-            } gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
+            className="w-full h-9 flex items-center justify-between gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2.5">
               <Keyboard className="h-4 w-4 shrink-0" />
@@ -145,9 +155,7 @@ export function Sidebar({
           type="button"
           onClick={onOpenSettings}
           title={collapsed ? "Settings" : undefined}
-          className={`w-full flex items-center ${
-            collapsed ? "justify-center" : ""
-          } gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer`}
+          className="w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
           <Settings className="h-4 w-4 shrink-0" />
           {!collapsed && <span>Settings</span>}
@@ -156,9 +164,7 @@ export function Sidebar({
         {currentUser && (
           <div
             title={currentUser.displayName}
-            className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 ${
-              collapsed ? "justify-center" : ""
-            }`}
+            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5"
           >
             <UserAvatar user={currentUser} sizeClass="h-6 w-6" />
             {!collapsed && (
