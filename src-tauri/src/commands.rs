@@ -155,6 +155,43 @@ pub async fn fetch_avatar(
 }
 
 #[tauri::command]
+pub async fn save_attachment(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    attachment_url: String,
+    default_filename: String,
+) -> Result<bool, AppError> {
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_file_name(&default_filename)
+        .save_file()
+        .await
+    else {
+        return Ok(false);
+    };
+
+    let cfg = load_config(&app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+
+    let bytes = jira_client::fetch_attachment_bytes(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &attachment_url,
+    )
+    .await?;
+
+    tokio::fs::write(file.path(), &bytes)
+        .await
+        .map_err(|e| AppError::NetworkError(format!("Failed to save attachment: {e}")))?;
+
+    Ok(true)
+}
+
+#[tauri::command]
 pub async fn get_issue(
     app: tauri::AppHandle,
     http: State<'_, HttpState>,

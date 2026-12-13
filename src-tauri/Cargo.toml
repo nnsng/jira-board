@@ -23,6 +23,7 @@ keyring = { version = "3", features = ["windows-native"] }
 thiserror = "2"
 base64 = "0.22"
 urlencoding = "2"
+rfd = "0.15"
 
 [profile.dev]
 debug = 0

@@ -207,7 +207,7 @@ export function KanbanBoard({
     }
 
     return (
-      <div className="flex gap-3 min-w-max">
+      <div className="grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-3 min-w-full">
         {orderedStatuses.map((status) => {
           const columnIssues = byStatusId.get(status.id) ?? [];
           const dropKey = `${laneId}:${status.id}`;
@@ -235,7 +235,7 @@ export function KanbanBoard({
                 }
               }}
               onDrop={(e) => handleDrop(e, status)}
-              className={`w-72 shrink-0 flex flex-col rounded-xl border transition-colors ${
+              className={`min-w-0 flex flex-col rounded-xl border transition-colors ${
                 isOver
                   ? "border-brand-500 bg-brand-50/50 dark:bg-brand-950/20"
                   : "border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/50"
@@ -267,7 +267,7 @@ export function KanbanBoard({
                   />
                 ))}
                 {groupBy === "none" && columnIssues.length === 0 && (
-                  <div className="py-8 text-center text-xs text-slate-400">
+                  <div className="py-8 text-center text-sm text-slate-400">
                     No issues
                   </div>
                 )}
@@ -348,13 +348,13 @@ export function KanbanBoard({
         {groupBy === "none" ? (
           renderColumnsRow(issues, "flat")
         ) : (
-          <div className="space-y-4 min-w-max">
+          <div className="space-y-4 w-max min-w-full">
             {/* Sticky column headers for swimlane mode */}
-            <div className="sticky top-0 z-10 flex gap-3 bg-slate-50 dark:bg-slate-950 pt-3 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
+            <div className="sticky top-0 z-10 grid grid-flow-col auto-cols-[minmax(260px,1fr)] gap-3 min-w-full bg-slate-50 dark:bg-slate-950 pt-3 pb-2.5 border-b border-slate-200/80 dark:border-slate-800/80">
               {orderedStatuses.map((status) => (
                 <div
                   key={`header-${status.id}`}
-                  className="w-72 shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                  className="min-w-0 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <StatusIcon status={status} className="h-4 w-4 shrink-0" />

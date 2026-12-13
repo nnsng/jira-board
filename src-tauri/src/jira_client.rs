@@ -1790,19 +1790,19 @@ pub async fn search_assignable_users(
     Ok(users)
 }
 
-pub async fn fetch_avatar_data_url(
+async fn fetch_binary_with_content_type(
     client: &Client,
     jira_domain: &str,
     deployment_type: DeploymentType,
     email: &str,
     api_token: &str,
-    avatar_url: &str,
-) -> Result<String, AppError> {
+    url: &str,
+) -> Result<(Vec<u8>, String), AppError> {
     let domain = normalize_domain(jira_domain);
     let expected_prefix = format!("https://{domain}/");
-    let mut req = client.get(avatar_url);
+    let mut req = client.get(url);
     // Only attach Jira credentials when fetching from the configured Jira host.
-    if avatar_url.starts_with(&expected_prefix) {
+    if url.starts_with(&expected_prefix) {
         req = req.header(
             AUTHORIZATION,
             auth_header_value(deployment_type, email, api_token),
@@ -1811,7 +1811,7 @@ pub async fn fetch_avatar_data_url(
     let resp = req
         .send()
         .await
-        .map_err(|e| AppError::NetworkError(format!("Failed to fetch avatar: {e}")))?;
+        .map_err(|e| AppError::NetworkError(format!("Failed to fetch binary: {e}")))?;
 
     if !resp.status().is_success() {
         return Err(classify_http_error(resp.status(), ""));
@@ -1821,17 +1821,57 @@ pub async fn fetch_avatar_data_url(
         .headers()
         .get(CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
-        .unwrap_or("image/png")
+        .unwrap_or("application/octet-stream")
         .split(';')
         .next()
-        .unwrap_or("image/png")
+        .unwrap_or("application/octet-stream")
         .to_string();
 
     let bytes = resp
         .bytes()
         .await
-        .map_err(|e| AppError::NetworkError(format!("Failed to read avatar bytes: {e}")))?;
+        .map_err(|e| AppError::NetworkError(format!("Failed to read bytes: {e}")))?;
 
+    Ok((bytes.to_vec(), content_type))
+}
+
+pub async fn fetch_attachment_bytes(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    attachment_url: &str,
+) -> Result<Vec<u8>, AppError> {
+    let (bytes, _) = fetch_binary_with_content_type(
+        client,
+        jira_domain,
+        deployment_type,
+        email,
+        api_token,
+        attachment_url,
+    )
+    .await?;
+    Ok(bytes)
+}
+
+pub async fn fetch_avatar_data_url(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    avatar_url: &str,
+) -> Result<String, AppError> {
+    let (bytes, content_type) = fetch_binary_with_content_type(
+        client,
+        jira_domain,
+        deployment_type,
+        email,
+        api_token,
+        avatar_url,
+    )
+    .await?;
     let b64 = BASE64.encode(&bytes);
     Ok(format!("data:{content_type};base64,{b64}"))
 }

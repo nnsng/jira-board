@@ -79,6 +79,7 @@ pub fn run() {
             commands::get_issue_transitions,
             commands::transition_issue,
             commands::fetch_avatar,
+            commands::save_attachment,
             commands::get_issue,
             commands::get_issue_details,
             commands::update_issue,

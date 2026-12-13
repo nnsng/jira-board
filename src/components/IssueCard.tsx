@@ -60,7 +60,7 @@ export function IssueCard({
       onAuxClick={handleAuxClick}
       data-issue-key={issue.key}
       data-testid={`issue-card-${issue.key}`}
-      className={`[content-visibility:auto] select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-3 space-y-2.5 shadow-xs transition-colors ${
+      className={`[content-visibility:auto] min-w-0 overflow-hidden select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-3 space-y-2.5 shadow-xs transition-colors ${
         subtask ? "border-l-2 border-l-brand-400 dark:border-l-brand-500 " : ""
       }${
         selected
@@ -80,7 +80,7 @@ export function IssueCard({
       </div>
 
       {/* Row 2: Summary (line-clamp-2) */}
-      <p className="text-sm font-normal leading-snug line-clamp-2 text-slate-700 dark:text-slate-200">
+      <p className="text-sm font-normal leading-snug line-clamp-2 break-words text-slate-700 dark:text-slate-200">
         {issue.summary}
       </p>
 

@@ -20,7 +20,12 @@ import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToMarkdown, markdownToAdf } from "../lib/adf";
-import { fetchAvatar, getIssueTransitions, openExternalUrl } from "../lib/tauri";
+import {
+  fetchAvatar,
+  getIssueTransitions,
+  openExternalUrl,
+  saveAttachment,
+} from "../lib/tauri";
 import type {
   CreateIssuePayload,
   JiraAttachment,
@@ -40,7 +45,7 @@ import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
 import { Button } from "./ui/Button";
 import { Input, Textarea } from "./ui/Input";
-import { Modal } from "./ui/Modal";
+import { ImagePreviewModal } from "./ImagePreviewModal";
 import { Select } from "./ui/Select";
 import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
 import { UserAvatar } from "./UserAvatar";
@@ -108,11 +113,7 @@ function AttachmentCard({
   async function handleDownload() {
     setDownloading(true);
     try {
-      const dataUrl = await fetchAvatar(attachment.content);
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = attachment.filename;
-      a.click();
+      await saveAttachment(attachment.content, attachment.filename);
     } finally {
       setDownloading(false);
     }
@@ -1176,25 +1177,11 @@ export function TaskPanel({
       )}
 
       {previewAttachment && (
-        <Modal
-          title={previewAttachment.filename}
-          icon={<Paperclip className="h-4 w-4 text-slate-400 shrink-0" />}
+        <ImagePreviewModal
+          attachment={previewAttachment}
+          dataUrl={previewDataUrl}
           onClose={() => setPreviewAttachment(null)}
-          closeLabel="Close attachment preview"
-          maxWidthClass="max-w-4xl"
-        >
-          <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100 dark:bg-slate-950 min-w-[300px] min-h-[200px] max-h-[80vh]">
-            {previewDataUrl ? (
-              <img
-                src={previewDataUrl}
-                alt={previewAttachment.filename}
-                className="max-w-full max-h-[75vh] object-contain"
-              />
-            ) : (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-            )}
-          </div>
-        </Modal>
+        />
       )}
     </aside>
   );

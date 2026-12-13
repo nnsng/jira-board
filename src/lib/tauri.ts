@@ -95,6 +95,16 @@ export async function fetchAvatar(avatarUrl: string): Promise<string> {
   return invoke<string>("fetch_avatar", { avatarUrl });
 }
 
+export async function saveAttachment(
+  attachmentUrl: string,
+  defaultFilename: string,
+): Promise<boolean> {
+  return invoke<boolean>("save_attachment", {
+    attachmentUrl,
+    defaultFilename,
+  });
+}
+
 export async function getIssue(issueKey: string): Promise<JiraIssue> {
   return invoke<JiraIssue>("get_issue", { issueKey });
 }
