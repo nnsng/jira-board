@@ -50,6 +50,11 @@ pub(super) fn auth_header_value(
 
 pub fn classify_http_error(status: StatusCode, body: &str) -> AppError {
     let code = status.as_u16();
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return AppError::NetworkError(
+            "Jira rate limit reached (429). Please wait a moment and retry.".to_string(),
+        );
+    }
     if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
         return AppError::AuthError(
             "Authentication failed (401/403). Please verify your Email and Jira API Token."
@@ -191,6 +196,10 @@ mod tests {
 
     #[test]
     fn classifies_auth_and_validation_errors() {
+        assert!(matches!(
+            classify_http_error(StatusCode::TOO_MANY_REQUESTS, ""),
+            AppError::NetworkError(_)
+        ));
         assert!(matches!(
             classify_http_error(StatusCode::UNAUTHORIZED, ""),
             AppError::AuthError(_)

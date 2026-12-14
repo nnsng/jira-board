@@ -2,7 +2,7 @@
 name = "jira-board"
 version = "0.1.0"
 description = "Fast, lightweight Windows 11 desktop app for managing Jira projects"
-authors = ["JiraBoard"]
+authors = ["Ngoc Sang Nguyen <sangngoc.nguyen@dxc.com>"]
 edition = "2021"
 
 [lib]

@@ -23,7 +23,7 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 - **Native Windows Desktop Experience**:
   - Custom frameless window with integrated window controls.
   - **System Tray** integration: closing the window hides it to the tray; left-click to restore or quit from the tray menu.
-  - **Single Instance**: Enforces a single instance per build type—re-launching focuses the existing window, while development builds (`JiraBoard [DEV]` with a `DEV` icon badge and `com.jiraboard.desktop.dev` identifier) run side-by-side with release builds.
+  - **Single Instance**: Enforces a single instance per build type—re-launching focuses the existing window, while development builds (`JiraBoard [DEV]` with a `DEV` icon badge and `com.dxc.snguyen70.jiraboard.dev` identifier) run side-by-side with release builds.
   - **Light / Dark / System** theme support.
 
 ## Tech Stack
