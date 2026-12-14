@@ -205,7 +205,7 @@ export function SprintBacklogView({
                     {sprint.name}
                   </h2>
                   <span
-                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[13px] font-medium capitalize ${
+                    className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium capitalize ${
                       sprint.state.toLowerCase() === "active"
                         ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
                         : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
@@ -214,7 +214,7 @@ export function SprintBacklogView({
                     {sprint.state}
                   </span>
                   {(sprint.startDate || sprint.endDate) && (
-                    <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
                       <Calendar className="h-3.5 w-3.5 shrink-0" />
                       {sprint.startDate
                         ? formatDisplayDate(sprint.startDate.slice(0, 10))
@@ -269,7 +269,7 @@ export function SprintBacklogView({
                   },
                 )}
                 {items.length === 0 && (
-                  <li className="py-5 text-center text-xs text-slate-500">
+                  <li className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
                     No issues in this sprint
                   </li>
                 )}
@@ -280,7 +280,7 @@ export function SprintBacklogView({
       })}
 
       {showBacklog && (
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
           <div
             role="button"
             tabIndex={0}
@@ -291,7 +291,11 @@ export function SprintBacklogView({
                 toggleSection("backlog");
               }
             }}
-            className="flex items-center justify-between cursor-pointer select-none"
+            className={`flex items-center justify-between cursor-pointer select-none ${
+              !collapsedSections["backlog"]
+                ? "pb-3 border-b border-slate-100 dark:border-slate-800"
+                : ""
+            }`}
           >
             <div className="flex items-center gap-2">
               {collapsedSections["backlog"] ? (
@@ -299,11 +303,11 @@ export function SprintBacklogView({
               ) : (
                 <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
               )}
-              <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">
+              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
                 Backlog
-              </h3>
+              </h2>
             </div>
-            <span className="text-[13px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
               {backlogIssues.length} issues
             </span>
           </div>
@@ -340,7 +344,7 @@ export function SprintBacklogView({
                 },
               )}
               {backlogIssues.length === 0 && (
-                <li className="py-5 text-center text-xs text-slate-500">
+                <li className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
                   Backlog is empty.
                 </li>
               )}

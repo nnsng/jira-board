@@ -180,7 +180,7 @@ export function WorklogTab({
       {/* Worklog List */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {isLoading ? (
-          <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
+          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 py-8 justify-center">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading work logs...
           </div>
@@ -226,7 +226,7 @@ export function WorklogTab({
                           size="sm"
                           onClick={() => setEditingId(null)}
                         >
-                          <X className="h-3 w-3" />
+                          <X className="h-3.5 w-3.5" />
                           Cancel
                         </Button>
                         <Button
@@ -239,7 +239,7 @@ export function WorklogTab({
                           }
                           onClick={() => void handleSaveEdit(wl.id)}
                         >
-                          <Check className="h-3 w-3" />
+                          <Check className="h-3.5 w-3.5" />
                           Save
                         </Button>
                       </div>
@@ -252,7 +252,7 @@ export function WorklogTab({
                           <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                             {wl.author.displayName}
                           </span>
-                          <span className="inline-flex items-center rounded-md bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800/60 px-1.5 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 shrink-0 tabular-nums">
+                          <span className="inline-flex items-center rounded-full bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800/60 px-2 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 shrink-0 tabular-nums">
                             {wl.timeSpent}
                           </span>
                           <span className="text-xs text-slate-400 shrink-0 tabular-nums">
@@ -285,7 +285,7 @@ export function WorklogTab({
                                     type="button"
                                     disabled={deletingId === wl.id}
                                     onClick={() => void handleDelete(wl.id)}
-                                    className="rounded bg-rose-600 px-1.5 py-0.5 text-xs text-white hover:bg-rose-700 disabled:opacity-50"
+                                    className="rounded bg-red-600 px-1.5 py-0.5 text-xs text-white hover:bg-red-700 disabled:opacity-50"
                                   >
                                     Delete
                                   </button>
@@ -303,7 +303,7 @@ export function WorklogTab({
                                   title="Delete work log"
                                   aria-label={`Delete work log ${wl.id}`}
                                   onClick={() => setConfirmDeleteId(wl.id)}
-                                  className="rounded p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors"
+                                  className="rounded p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/40 transition-colors"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>

@@ -67,7 +67,7 @@ export function TaskSubtasksSection({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-slate-500">Subtasks</span>
+          <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Subtasks</span>
           {subtasks.length > 0 && (
             <SubtaskProgressPill
               doneCount={doneSubtaskCount}
@@ -107,7 +107,7 @@ export function TaskSubtasksSection({
               <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
                 {sub.key}
               </span>
-              <span className="text-sm text-slate-800 dark:text-slate-200 truncate flex-1">
+              <span className="text-sm text-slate-700 dark:text-slate-200 truncate flex-1">
                 {sub.summary}
               </span>
               <UserAvatar user={sub.assignee} sizeClass="h-5 w-5" />

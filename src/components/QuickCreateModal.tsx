@@ -5,6 +5,7 @@ import { parseAppError } from "../lib/tauri";
 import type {
   CreateIssuePayload,
   JiraEpic,
+  JiraIssueType,
   JiraPriority,
   JiraSprint,
   JiraUser,
@@ -23,7 +24,11 @@ interface QuickCreateModalProps {
   availableSprints: JiraSprint[];
   availableEpics?: JiraEpic[];
   currentUser?: JiraUser | null;
-  parentIssue?: { key: string; summary?: string } | null;
+  parentIssue?: {
+    key: string;
+    summary?: string;
+    issueType?: JiraIssueType;
+  } | null;
   onClose: () => void;
   onCreate: (payload: CreateIssuePayload) => Promise<void>;
 }
@@ -97,15 +102,16 @@ export function QuickCreateModal({
         className="max-h-[75vh] overflow-y-auto p-4 space-y-3.5"
       >
           {parentIssue && (
-            <div className="flex items-center gap-2 rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
-              <span className="font-medium text-slate-500 dark:text-slate-400 shrink-0">
-                Parent:
-              </span>
-              <span className="font-mono font-medium text-slate-800 dark:text-slate-100 shrink-0">
+            <div
+              title={parentIssue.summary}
+              className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 px-3"
+            >
+              <IssueTypeIcon issueType={parentIssue.issueType} />
+              <span className="font-mono text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
                 {parentIssue.key}
               </span>
               {parentIssue.summary && (
-                <span className="truncate text-slate-500 dark:text-slate-400">
+                <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                   {parentIssue.summary}
                 </span>
               )}
@@ -118,7 +124,7 @@ export function QuickCreateModal({
                 Issue Type
               </label>
               {parentIssue ? (
-                <div className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 px-3 text-sm text-slate-700 dark:text-slate-200">
+                <div className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 px-3 text-sm text-slate-700 dark:text-slate-200">
                   <IssueTypeIcon
                     issueType={{ id: "Sub-task", name: "Sub-task", subtask: true }}
                   />

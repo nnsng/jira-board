@@ -97,7 +97,7 @@ export function Sidebar({
           onClick={onToggleCollapse}
           title={collapsed ? "Expand Sidebar (Ctrl+S)" : "Collapse Sidebar (Ctrl+S)"}
           aria-label="Toggle Sidebar"
-          className="group h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+          className="group h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
         >
           {collapsed ? (
             <>
@@ -116,7 +116,7 @@ export function Sidebar({
 
       {!collapsed && projects.length > 1 && (
         <div className="p-2.5 border-b border-slate-200 dark:border-slate-800">
-          <label className="block text-xs font-medium text-slate-400 mb-1 px-1">
+          <label className="block text-xs font-medium text-slate-400 dark:text-slate-500 mb-1 px-1">
             Project
           </label>
           <Select
@@ -167,7 +167,7 @@ export function Sidebar({
               {!collapsed && <span>Shortcuts</span>}
             </span>
             {!collapsed && (
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-400">
+              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-400 dark:text-slate-500">
                 ?
               </kbd>
             )}

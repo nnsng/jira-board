@@ -110,6 +110,8 @@ Press `?` in the app to open the shortcuts reference:
 | `Ctrl + Enter` | Transition selected issue to Done |
 | `Ctrl + W` | Close active Task Panel tab |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch to next / previous tab |
+| `Ctrl + Enter` | Submit / save comment (in comment editor) or open issue in new tab (in Command Palette) |
+| `+` / `-` / `0` | Zoom in / out / reset zoom (in Image Preview) |
 | `Esc` | Close modal / clear selection |
 
 ## Project Structure

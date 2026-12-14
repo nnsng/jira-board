@@ -113,6 +113,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const [quickCreateParent, setQuickCreateParent] = useState<{
     key: string;
     summary?: string;
+    issueType?: JiraIssue["issueType"];
   } | null>(null);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [cmdkMode, setCmdkMode] = useState<CommandPaletteMode>("root");
@@ -428,7 +429,11 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         const found =
           allIssues.find((i) => i.key === issueKey) ??
           fetchedIssuesByKey[issueKey];
-        setQuickCreateParent({ key: issueKey, summary: found?.summary });
+        setQuickCreateParent({
+          key: issueKey,
+          summary: found?.summary,
+          issueType: found?.issueType,
+        });
         setQuickCreateOpen(true);
       }}
       onRefresh={handleManualSync}
@@ -559,7 +564,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 connectionState === "connected"
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400 dark:hover:bg-emerald-900/40"
                   : connectionState === "syncing"
-                    ? "border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-400"
+                    ? "border-brand-200 bg-brand-50 text-brand-600 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-400"
                     : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-900/40"
               }`}
             >
@@ -631,7 +636,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 rightControls={
                   activeView === "board" ? (
                     <>
-                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                      <span className="text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap">
                         {boardGroupBy === "story"
                           ? `${boardSwimlanes.length} stories${
                               boardStandalone.length > 0
@@ -645,7 +650,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                         <button
                           type="button"
                           onClick={handleToggleAllBoardLanes}
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                          className="h-8 inline-flex items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {boardAllCollapsed ? (
                             <>
@@ -686,7 +691,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                     </>
                   ) : activeView === "my-issues" ? (
                     <>
-                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                      <span className="text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap">
                         {filteredIssues.length} issue
                         {filteredIssues.length === 1 ? "" : "s"}
                       </span>
@@ -775,6 +780,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   setQuickCreateParent({
                     key: parent.key,
                     summary: parent.summary,
+                    issueType: parent.issueType,
                   });
                   setQuickCreateOpen(true);
                 }}
@@ -844,7 +850,11 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           setQuickCreateOpen(true);
         }}
         onCreateSubtask={(parent) => {
-          setQuickCreateParent({ key: parent.key, summary: parent.summary });
+          setQuickCreateParent({
+            key: parent.key,
+            summary: parent.summary,
+            issueType: parent.issueType,
+          });
           setQuickCreateOpen(true);
         }}
         onRefresh={handleManualSync}

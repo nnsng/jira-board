@@ -206,7 +206,7 @@ export function CommandPalette({
       role="dialog"
       aria-modal="true"
       aria-label="Command Palette"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 pt-[14vh] px-4 select-none"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/50 dark:bg-black/55 pt-[14vh] px-4 select-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -231,7 +231,7 @@ export function CommandPalette({
           }
           ctrlEnterRef.current = e.key === "Enter" && e.ctrlKey;
         }}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl dark:shadow-black/50"
       >
         <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 px-3.5">
           {mode !== "root" ? (
@@ -257,16 +257,16 @@ export function CommandPalette({
             value={query}
             onValueChange={setQuery}
             placeholder={placeholder}
-            className="h-11 w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none select-text"
+            className="h-11 w-full bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none select-text"
           />
 
-          <kbd className="hidden sm:inline-flex items-center rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <kbd className="hidden sm:inline-flex items-center rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono font-medium text-slate-500 dark:text-slate-400">
             Esc
           </kbd>
         </div>
 
         <Command.List className="max-h-[360px] overflow-y-auto p-2 text-sm space-y-2">
-          <Command.Empty className="py-8 text-center text-xs text-slate-400">
+          <Command.Empty className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">
             No matching issues or commands
           </Command.Empty>
 

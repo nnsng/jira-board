@@ -150,7 +150,7 @@ function AttachmentCard({
           />
         </button>
       ) : (
-        <div className="h-10 w-10 shrink-0 rounded bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-500">
+        <div className="h-10 w-10 shrink-0 rounded bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400">
           <Paperclip className="h-4 w-4" />
         </div>
       )}
@@ -165,7 +165,7 @@ function AttachmentCard({
         >
           {attachment.filename}
         </button>
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-slate-400 dark:text-slate-500">
           {formatBytes(attachment.size)}
         </div>
       </div>
@@ -437,7 +437,7 @@ export function TaskPanel({
             void openExternalUrl(jiraBrowseUrl);
           }}
           title="Open in Jira"
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 px-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0 transition-colors"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 shrink-0 transition-colors"
         >
           <ExternalLink className="h-3 w-3" />
           Open in Jira
@@ -515,7 +515,7 @@ export function TaskPanel({
                   setEditingSummary(false);
                 }
               }}
-              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
+              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
             />
           ) : (
             <h2
@@ -524,7 +524,7 @@ export function TaskPanel({
                 setEditingSummary(true);
               }}
               title="Click to edit summary"
-              className="text-lg font-semibold leading-snug cursor-text rounded px-1 -mx-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+              className="text-lg font-semibold leading-snug text-slate-900 dark:text-slate-100 cursor-text rounded px-1 -mx-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
             >
               {activeIssue.summary}
             </h2>
@@ -536,7 +536,7 @@ export function TaskPanel({
               <div className="text-slate-500 dark:text-slate-400 mb-1">Status</div>
               <Select
                 ariaLabel="Issue Status"
-                triggerClassName="h-9 border-slate-200 rounded-lg"
+                triggerClassName="h-9 rounded-lg"
                 value={activeIssue.status.id}
                 onChange={(val) => {
                   const target = transitions.find((t) => t.to.id === val)?.to;
@@ -562,7 +562,7 @@ export function TaskPanel({
               <div className="text-slate-500 dark:text-slate-400 mb-1">Priority</div>
               <Select
                 ariaLabel="Issue Priority"
-                triggerClassName="h-9 border-slate-200 rounded-lg"
+                triggerClassName="h-9 rounded-lg"
                 value={activeIssue.priority?.name ?? ""}
                 onChange={(name) => {
                   if (!name) return;
@@ -615,7 +615,7 @@ export function TaskPanel({
               <div className="text-slate-500 dark:text-slate-400 mb-1">Assignee</div>
               <AssigneePicker
                 projectKey={projectKey}
-                triggerClassName="h-9 border-slate-200 rounded-lg"
+                triggerClassName="h-9 rounded-lg"
                 value={activeIssue.assignee}
                 currentUser={currentUser}
                 onSelect={(user: JiraUser | null) =>
@@ -644,7 +644,7 @@ export function TaskPanel({
               <div className="text-slate-500 dark:text-slate-400 mb-1">Sprint</div>
               <Select
                 ariaLabel="Issue Sprint"
-                triggerClassName="h-9 border-slate-200 rounded-lg"
+                triggerClassName="h-9 rounded-lg"
                 value={activeIssue.sprint ? String(activeIssue.sprint.id) : ""}
                 onChange={(val) => {
                   const sid = val ? Number(val) : null;
@@ -699,7 +699,7 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="h-9 border-slate-200 rounded-lg font-medium"
+                className="h-9 rounded-lg font-medium"
               />
             </div>
           </div>
@@ -708,7 +708,7 @@ export function TaskPanel({
           {!isCurrentSubtask && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-500">Epic</span>
+                <span className="text-sm font-medium text-slate-500 dark:text-slate-400">Epic</span>
                 {activeIssue.epicKey && (
                   <button
                     type="button"
@@ -721,7 +721,7 @@ export function TaskPanel({
               </div>
               <Select
                 ariaLabel="Epic"
-                triggerClassName="h-9 border-slate-200 rounded-lg"
+                triggerClassName="h-9 rounded-lg"
                 value={activeIssue.epicKey ?? ""}
                 onChange={(val) => {
                   const chosen = availableEpics.find((e) => e.key === val);
@@ -753,7 +753,7 @@ export function TaskPanel({
           {/* Editable Description */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-slate-500">
+              <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
                 Description
               </span>
               {editingDesc ? (
@@ -857,7 +857,7 @@ export function TaskPanel({
                   setDescMode("edit");
                   setEditingDesc(true);
                 }}
-                className="text-sm italic text-slate-400 hover:text-slate-600"
+                className="text-sm italic text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
               >
                 Add a description...
               </button>

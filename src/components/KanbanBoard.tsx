@@ -269,7 +269,7 @@ export function KanbanBoard({
               className={`min-w-0 flex flex-col rounded-xl border transition-colors ${
                 isOver
                   ? "border-dashed border-brand-500 bg-brand-50/50 dark:bg-brand-950/20"
-                  : "border-transparent bg-[#F4F5F7] dark:bg-slate-900/50"
+                  : "border-transparent bg-slate-100/80 dark:bg-slate-900/50"
               }`}
             >
               {groupBy === "none" && (
@@ -280,7 +280,7 @@ export function KanbanBoard({
                       {formatStatusTitleCase(status.name)}
                     </h3>
                   </div>
-                  <span className="rounded-full bg-slate-200 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                  <span className="rounded-full bg-slate-200/80 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                     {columnIssues.length}
                   </span>
                 </header>
@@ -299,7 +299,7 @@ export function KanbanBoard({
                   />
                 ))}
                 {groupBy === "none" && columnIssues.length === 0 && (
-                  <div className="py-8 text-center text-sm text-slate-400">
+                  <div className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">
                     No issues
                   </div>
                 )}
@@ -334,7 +334,7 @@ export function KanbanBoard({
               <button
                 type="button"
                 onClick={handleToggleAllLanes}
-                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className="h-8 inline-flex items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 {allCollapsed ? (
                   <>
@@ -350,7 +350,7 @@ export function KanbanBoard({
               </button>
             )}
           </div>
-          <span className="text-slate-400">
+          <span className="text-slate-400 dark:text-slate-500">
             {groupBy === "story"
               ? `${swimlanes.length} stories${
                   standalone.length > 0 ? ` · ${standalone.length} standalone` : ""
@@ -399,7 +399,7 @@ export function KanbanBoard({
                       {formatStatusTitleCase(status.name)}
                     </span>
                   </div>
-                  <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                  <span className="rounded-full bg-slate-200/80 dark:bg-slate-800 px-2.5 py-0.5 text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">
                     {issues.filter((i) => i.status.id === status.id).length}
                   </span>
                 </div>
@@ -442,7 +442,7 @@ export function KanbanBoard({
                           lane.parentIssueType ?? { id: "story", name: "Story" }
                         }
                       />
-                      <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {lane.id}
                       </span>
                       <span className="flex-1 min-w-0 text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
@@ -497,7 +497,7 @@ export function KanbanBoard({
                     <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                       Other Issues
                     </span>
-                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       {standalone.length} issues
                     </span>
                   </div>

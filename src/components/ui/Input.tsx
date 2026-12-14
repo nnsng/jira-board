@@ -5,7 +5,7 @@ import { formatDisplayDate, formatDisplayDateTime } from "../../lib/worklog";
 export type InputSize = "sm" | "md";
 
 const BASE_INPUT_CLASS =
-  "rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 placeholder:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors";
+  "rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 placeholder:text-slate-400 dark:placeholder:text-slate-500 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors";
 
 const INPUT_SIZE_CLASSES: Record<InputSize, string> = {
   sm: "h-8 px-3 text-sm",

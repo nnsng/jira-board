@@ -259,7 +259,7 @@ export function ListView({
                     : groupName}
                 </h2>
               </div>
-              <span className="text-xs text-slate-400 tabular-nums shrink-0">
+              <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                 {groupIssues.length}
               </span>
             </header>
@@ -285,6 +285,7 @@ export function ListView({
                     onToggleSubtasks={toggleParentSubtasks}
                     selected={selectedIssueKey === issue.key}
                     onSelect={onSelectIssue}
+                    className="rounded-md"
                     assigneeSlot={
                       !hideAssignee && (
                         <span className="w-28 truncate text-right">
@@ -301,7 +302,7 @@ export function ListView({
       })}
 
       {groups.length === 0 && (
-        <div className="py-16 text-center text-sm text-slate-500">
+        <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
           No issues match the current filters.
         </div>
       )}

@@ -120,12 +120,12 @@ export function ImagePreviewModal({
       role="dialog"
       aria-modal="true"
       aria-label={attachment.filename}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 p-4 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 dark:bg-black/70 p-4 select-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-[92vw] max-w-[92vw] h-[88vh] flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl">
+      <div className="w-[92vw] max-w-[92vw] h-[88vh] flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl dark:shadow-black/60">
         <header className="shrink-0 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <Paperclip className="h-4 w-4 text-slate-400 shrink-0" />

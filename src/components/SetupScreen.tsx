@@ -97,9 +97,9 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
         <WindowControls />
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center p-6">
-        <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
+        <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
             Connect to Jira
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">

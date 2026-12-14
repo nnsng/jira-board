@@ -67,7 +67,7 @@ export function WindowControls() {
         onClick={handleMinimize}
         title="Minimize"
         aria-label="Minimize window"
-        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors cursor-pointer"
+        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 transition-colors cursor-pointer"
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
@@ -76,7 +76,7 @@ export function WindowControls() {
         onClick={handleToggleMaximize}
         title={maximized ? "Restore" : "Maximize"}
         aria-label={maximized ? "Restore window" : "Maximize window"}
-        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors cursor-pointer"
+        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 transition-colors cursor-pointer"
       >
         {maximized ? (
           <Copy className="h-3 w-3" />
@@ -89,7 +89,7 @@ export function WindowControls() {
         onClick={handleClose}
         title="Close"
         aria-label="Close window"
-        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-500 hover:text-white transition-colors cursor-pointer"
+        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500/40 transition-colors cursor-pointer"
       >
         <X className="h-4 w-4" />
       </button>

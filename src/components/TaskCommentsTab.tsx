@@ -160,7 +160,7 @@ export function TaskCommentsTab({
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {isLoading ? (
-          <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
+          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 py-8 justify-center">
             <Loader2 className="h-4 w-4 animate-spin" />
             Loading comments...
           </div>
@@ -221,7 +221,7 @@ export function TaskCommentsTab({
                             title="Delete comment"
                             aria-label={`Delete comment ${c.id}`}
                             onClick={() => setConfirmDeleteCommentId(c.id)}
-                            className="rounded p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors"
+                            className="rounded p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/40 transition-colors"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

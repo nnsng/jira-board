@@ -35,11 +35,20 @@ const SHORTCUT_GROUPS: {
     ],
   },
   {
-    title: "Task Panel Tabs",
+    title: "Task Panel & Comments",
     items: [
       { keys: ["Ctrl", "W"], description: "Close active tab" },
       { keys: ["Ctrl", "Tab"], description: "Switch to next tab" },
       { keys: ["Ctrl", "Shift", "Tab"], description: "Switch to previous tab" },
+      { keys: ["Ctrl", "Enter"], description: "Submit / save comment" },
+    ],
+  },
+  {
+    title: "Command Palette & Preview",
+    items: [
+      { keys: ["Ctrl", "Enter"], description: "Open issue in new tab (Command Palette)" },
+      { keys: ["+", "/", "-"], description: "Zoom in / out (Image Preview)" },
+      { keys: ["0"], description: "Reset zoom (Image Preview)" },
     ],
   },
 ];
@@ -55,7 +64,7 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
       <div className="max-h-[70vh] overflow-y-auto p-4 space-y-5">
           {SHORTCUT_GROUPS.map((group) => (
             <section key={group.title} className="space-y-2">
-              <h3 className="text-xs font-medium text-slate-400">
+              <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 {group.title}
               </h3>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
@@ -70,13 +79,13 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
                     <span className="flex items-center gap-1 shrink-0">
                       {item.keys.map((k, idx) =>
                         k === "/" ? (
-                          <span key={idx} className="text-slate-400 text-xs">
+                          <span key={idx} className="text-slate-400 dark:text-slate-500 text-xs">
                             /
                           </span>
                         ) : (
                           <kbd
                             key={idx}
-                            className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-xs font-mono font-medium text-slate-600 dark:text-slate-300 shadow-2xs"
+                            className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono font-medium text-slate-600 dark:text-slate-300 shadow-2xs"
                           >
                             {k}
                           </kbd>

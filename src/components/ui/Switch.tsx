@@ -11,7 +11,7 @@ export function Switch({ checked, onChange, label }: SwitchProps) {
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none"
+      className="inline-flex items-center gap-2 rounded-md text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
     >
       <span
         className={`relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors ${

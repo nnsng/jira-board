@@ -49,11 +49,13 @@ export const IssueCard = memo(function IssueCard({
       data-issue-key={issue.key}
       data-testid={`issue-card-${issue.key}`}
       className={`[content-visibility:auto] min-w-0 overflow-hidden select-none cursor-pointer active:cursor-grabbing rounded-lg border bg-white dark:bg-slate-900 p-3 space-y-2.5 shadow-xs transition-colors ${
-        subtask ? "border-l-2 border-l-brand-400 dark:border-l-brand-500 " : ""
-      }${
         selected
           ? "border-brand-500 ring-1 ring-brand-500"
-          : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+          : `${
+              subtask
+                ? "border-l-2 border-l-brand-400 dark:border-l-brand-500 "
+                : ""
+            }border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700`
       }`}
     >
       {/* Row 1: [Type Icon] [Key (whitespace-nowrap)] | [Priority] */}

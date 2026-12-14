@@ -124,7 +124,7 @@ function renderInlineTokens(
       nodes.push(
         <span
           key={`mention-${keyIdx++}`}
-          className="inline-block rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.2 text-xs font-medium text-blue-700 dark:text-blue-300"
+          className="inline-block rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300"
         >
           @{g.mention}
         </span>,
@@ -252,7 +252,7 @@ export function RichTextView({
       blocks.push(
         <pre
           key={`pre-${blockKey++}`}
-          className="rounded-md bg-slate-900 text-slate-100 p-2.5 text-xs font-mono overflow-x-auto"
+          className="rounded-md bg-slate-900 dark:bg-slate-950 dark:border dark:border-slate-800 text-slate-100 p-2.5 text-xs font-mono overflow-x-auto"
         >
           <code>{codeLines.join("\n")}</code>
         </pre>,

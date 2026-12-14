@@ -38,12 +38,14 @@ export function IssueListRow({
       onClick={(e) => onSelect(issue.key, e.ctrlKey)}
       className={`py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${className} ${
         isNestedChild
-          ? "pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70 bg-slate-50/80 dark:bg-slate-900/60"
+          ? "pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70"
           : "pl-3.5"
       } ${
         selected
           ? "bg-brand-50/70 dark:bg-brand-950/30"
-          : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+          : isNestedChild
+            ? "bg-slate-50/80 dark:bg-slate-900/60 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
       }`}
     >
       <div className="flex-1 flex items-center gap-2.5 min-w-0 overflow-hidden">
@@ -68,7 +70,7 @@ export function IssueListRow({
           <span className="w-6 shrink-0" />
         ) : null}
         <IssueTypeIcon issueType={issue.issueType} />
-        <span className="w-24 shrink-0 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <span className="w-24 shrink-0 font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
           {issue.key}
         </span>
         <span
@@ -82,7 +84,7 @@ export function IssueListRow({
         </span>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0 text-[13px] text-slate-500">
+      <div className="flex items-center gap-2.5 shrink-0 text-xs text-slate-500 dark:text-slate-400">
         <div className="w-24 flex items-center justify-end">
           <WorklogPill timeTracking={issue.timeTracking} />
         </div>

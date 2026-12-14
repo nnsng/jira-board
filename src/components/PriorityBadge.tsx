@@ -70,9 +70,9 @@ export function PriorityBadge({
   return (
     <span
       title={`Priority: ${priority.name}`}
-      className={`inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap ${textClass}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${textClass}`}
     >
-      <Icon className="h-4 w-4 shrink-0" />
+      <Icon className="h-3.5 w-3.5 shrink-0" />
       {showLabel && <span>{priority.name}</span>}
     </span>
   );
