@@ -28,6 +28,14 @@ fn avatar_cache_path(app: &tauri::AppHandle, avatar_url: &str) -> Option<PathBuf
     Some(cache_dir.join(format!("{h1:016x}{h2:016x}.txt")))
 }
 
+fn load_jira_credentials(app: &tauri::AppHandle) -> Result<(AppConfig, String), AppError> {
+    let cfg = load_config(app)?
+        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
+    let api_token = load_api_token(&cfg.email)?
+        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+    Ok((cfg, api_token))
+}
+
 pub struct HttpState(pub Client);
 
 #[tauri::command]
@@ -83,11 +91,7 @@ pub async fn fetch_project_bootstrap(
     http: State<'_, HttpState>,
     project_key: String,
 ) -> Result<BootstrapData, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     let board_id = cfg
         .projects
         .iter()
@@ -112,11 +116,7 @@ pub async fn get_issue_transitions(
     http: State<'_, HttpState>,
     issue_key: String,
 ) -> Result<Vec<JiraTransition>, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::get_issue_transitions(
         &http.0,
         &cfg.jira_domain,
@@ -135,11 +135,7 @@ pub async fn transition_issue(
     issue_key: String,
     transition_id: String,
 ) -> Result<(), AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::transition_issue(
         &http.0,
         &cfg.jira_domain,
@@ -177,11 +173,7 @@ pub async fn fetch_avatar(
         }
     }
 
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     let data_url = jira_client::fetch_avatar_data_url(
         &http.0,
         &cfg.jira_domain,
@@ -217,11 +209,7 @@ pub async fn save_attachment(
         return Ok(false);
     };
 
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     let bytes = jira_client::fetch_attachment_bytes(
         &http.0,
         &cfg.jira_domain,
@@ -245,11 +233,7 @@ pub async fn get_issue(
     http: State<'_, HttpState>,
     issue_key: String,
 ) -> Result<JiraIssue, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::get_issue(
         &http.0,
         &cfg.jira_domain,
@@ -267,11 +251,7 @@ pub async fn get_issue_details(
     http: State<'_, HttpState>,
     issue_key: String,
 ) -> Result<IssueDetails, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::get_issue_details(
         &http.0,
         &cfg.jira_domain,
@@ -290,11 +270,7 @@ pub async fn update_issue(
     issue_key: String,
     fields: PartialIssueFields,
 ) -> Result<(), AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::update_issue(
         &http.0,
         &cfg.jira_domain,
@@ -314,11 +290,7 @@ pub async fn add_comment(
     issue_key: String,
     body_adf: serde_json::Value,
 ) -> Result<JiraComment, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::add_comment(
         &http.0,
         &cfg.jira_domain,
@@ -339,11 +311,7 @@ pub async fn update_comment(
     comment_id: String,
     body_adf: serde_json::Value,
 ) -> Result<JiraComment, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::update_comment(
         &http.0,
         &cfg.jira_domain,
@@ -364,11 +332,7 @@ pub async fn delete_comment(
     issue_key: String,
     comment_id: String,
 ) -> Result<(), AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::delete_comment(
         &http.0,
         &cfg.jira_domain,
@@ -388,11 +352,7 @@ pub async fn add_worklog(
     issue_key: String,
     payload: WorklogPayload,
 ) -> Result<JiraWorklog, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::add_worklog(
         &http.0,
         &cfg.jira_domain,
@@ -413,11 +373,7 @@ pub async fn update_worklog(
     worklog_id: String,
     payload: WorklogPayload,
 ) -> Result<JiraWorklog, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::update_worklog(
         &http.0,
         &cfg.jira_domain,
@@ -438,11 +394,7 @@ pub async fn delete_worklog(
     issue_key: String,
     worklog_id: String,
 ) -> Result<(), AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::delete_worklog(
         &http.0,
         &cfg.jira_domain,
@@ -461,11 +413,7 @@ pub async fn create_issue(
     http: State<'_, HttpState>,
     payload: CreateIssuePayload,
 ) -> Result<JiraIssue, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::create_issue(
         &http.0,
         &cfg.jira_domain,
@@ -484,11 +432,7 @@ pub async fn search_assignable_users(
     query: String,
     project_key: Option<String>,
 ) -> Result<Vec<JiraUser>, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     let key = project_key.unwrap_or(cfg.active_project_key);
     jira_client::search_assignable_users(
         &http.0,
@@ -508,11 +452,7 @@ pub async fn fetch_project_backlog(
     http: State<'_, HttpState>,
     project_key: String,
 ) -> Result<Vec<JiraIssue>, AppError> {
-    let cfg = load_config(&app)?
-        .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
-
+    let (cfg, api_token) = load_jira_credentials(&app)?;
     jira_client::fetch_project_backlog(
         &http.0,
         &cfg.jira_domain,

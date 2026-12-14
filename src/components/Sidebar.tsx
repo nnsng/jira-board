@@ -82,6 +82,14 @@ export function Sidebar({
             <span className="font-semibold text-sm tracking-tight truncate">
               JiraBoard
             </span>
+            {import.meta.env.DEV && (
+              <span
+                title="Running in Vite/Tauri dev mode"
+                className="rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:border-amber-700/80 dark:bg-amber-950/70 dark:text-amber-300 shrink-0"
+              >
+                DEV
+              </span>
+            )}
           </div>
         )}
         <button

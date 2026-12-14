@@ -37,9 +37,20 @@ pub fn run() {
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
 
+            let app_label = if cfg!(debug_assertions) {
+                "JiraBoard [DEV]"
+            } else {
+                "JiraBoard"
+            };
+            if cfg!(debug_assertions) {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_title(app_label);
+                }
+            }
+
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("JiraBoard")
+                .tooltip(app_label)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => show_main_window(app),
