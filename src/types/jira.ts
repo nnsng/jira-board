@@ -62,10 +62,10 @@ export interface JiraIssue {
   parentStatus?: JiraStatus;
   parentIssueType?: JiraIssueType;
   assignee?: JiraUser;
+  reporter?: JiraUser;
   epicKey?: string;
   epicSummary?: string;
   storyPoints?: number;
-  dueDate?: string;
   sprint?: JiraSprint;
   timeTracking?: JiraTimeTracking;
   updated: string;
@@ -156,7 +156,6 @@ export interface PartialIssueFields {
   assigneeId?: string | null;
   epicKey?: string | null;
   storyPoints?: number | null;
-  dueDate?: string | null;
   sprintId?: number | null;
 }
 

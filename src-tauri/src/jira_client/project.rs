@@ -116,7 +116,7 @@ fn build_slim_fields_list(
         "parent".to_string(),
         "subtasks".to_string(),
         "assignee".to_string(),
-        "duedate".to_string(),
+        "reporter".to_string(),
         "timetracking".to_string(),
         "updated".to_string(),
         story_points_field_id.to_string(),

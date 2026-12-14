@@ -81,13 +81,13 @@ pub struct JiraIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assignee: Option<JiraUser>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub reporter: Option<JiraUser>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub epic_key: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub epic_summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub story_points: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub due_date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sprint: Option<JiraSprint>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -221,7 +221,6 @@ pub struct PartialIssueFields {
     pub assignee_id: Option<Option<String>>,
     pub epic_key: Option<Option<String>>,
     pub story_points: Option<Option<f64>>,
-    pub due_date: Option<Option<String>>,
     pub sprint_id: Option<Option<u64>>,
 }
 

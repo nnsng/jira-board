@@ -152,13 +152,6 @@ pub async fn update_issue(
         };
         map.insert("assignee".into(), val);
     }
-    if let Some(due_date_opt) = fields.due_date {
-        let val = match due_date_opt {
-            Some(d) => Value::String(d),
-            None => Value::Null,
-        };
-        map.insert("duedate".into(), val);
-    }
 
     // Detect custom field IDs if story_points, sprint_id, or epic_key are being updated
     if fields.story_points.is_some() || fields.sprint_id.is_some() || fields.epic_key.is_some() {

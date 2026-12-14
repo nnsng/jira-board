@@ -444,7 +444,7 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
     const editBtn = await screen.findByRole("button", {
       name: "Edit comment c1",
     });
-    expect(screen.getByTitle(/\b(AM|PM)\b/)).toBeInTheDocument();
+    expect(screen.getByText(/Dec 12, .*\b(AM|PM)\b/)).toBeInTheDocument();
     fireEvent.click(editBtn);
 
     const editBox = screen.getByLabelText("Edit comment");

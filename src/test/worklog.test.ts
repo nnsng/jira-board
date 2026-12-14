@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  formatDisplayDate,
+  formatDisplayDateTime,
   formatLocal12hDateTime,
   formatSecondsToDuration,
   isValidJiraDuration,
@@ -39,5 +41,19 @@ describe("worklog helpers", () => {
     expect(displayed).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} (AM|PM)$/);
     expect(inputVal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(displayed.slice(0, 10)).toBe(inputVal.slice(0, 10));
+  });
+
+  it("formats display date and datetime, omitting current year and including other years", () => {
+    const currentYear = new Date().getFullYear();
+    const sameYearDate = new Date(currentYear, 11, 2, 12, 3);
+    const otherYear = currentYear - 1;
+    const otherYearDate = new Date(otherYear, 11, 2, 12, 3);
+
+    expect(formatDisplayDate(`${currentYear}-12-02`)).toBe("Dec 2");
+    expect(formatDisplayDate(`${otherYear}-12-02`)).toBe(`Dec 2, ${otherYear}`);
+    expect(formatDisplayDateTime(sameYearDate)).toBe("Dec 2, 12:03 PM");
+    expect(formatDisplayDateTime(otherYearDate)).toBe(
+      `Dec 2, ${otherYear}, 12:03 PM`,
+    );
   });
 });

@@ -24,8 +24,7 @@ import { useIssueDetails } from "../hooks/useIssueDetails";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToMarkdown, markdownToAdf } from "../lib/adf";
 import {
-  formatLocal12hDateTime,
-  formatRelativeDateTime,
+  formatDisplayDateTime,
 } from "../lib/worklog";
 import {
   fetchAvatar,
@@ -488,7 +487,7 @@ export function TaskPanel({
       className="w-[440px] xl:w-[520px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col min-h-0 overflow-hidden"
     >
       {/* Tab Bar */}
-      <div className="h-12 shrink-0 flex items-center border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
+      <div className="h-12 shrink-0 flex items-center border-b border-slate-200/60 dark:border-slate-800/60 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
         <div className="flex items-center flex-1 min-w-0 h-full overflow-x-auto">
           {openIssues.map((issue) => {
             const isActive = issue.key === activeIssue.key;
@@ -501,10 +500,10 @@ export function TaskPanel({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectTab(issue.key)}
-                className={`group flex items-center gap-1.5 h-full px-3 text-sm font-mono border-r border-r-slate-200 dark:border-r-slate-800 cursor-pointer shrink-0 ${
+                className={`group flex items-center gap-1.5 h-full px-3 text-sm font-mono cursor-pointer shrink-0 transition-colors ${
                   isActive
-                    ? "bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 font-medium border-b-2 border-b-brand-500 dark:border-b-brand-500"
-                    : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium"
+                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
                 }`}
               >
                 <IssueTypeIcon issueType={issue.issueType} className="h-3 w-3 shrink-0" />
@@ -543,7 +542,7 @@ export function TaskPanel({
       </div>
 
       {/* Header */}
-      <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+      <div className="px-4 pt-2.5 pb-1 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {activeIssue.parentKey && (
             <>
@@ -552,16 +551,20 @@ export function TaskPanel({
                 onClick={() => onOpenParent(activeIssue.parentKey!)}
                 title={
                   activeIssue.parentSummary
-                    ? `Open parent: ${activeIssue.parentSummary}`
-                    : `Open parent ${activeIssue.parentKey}`
+                    ? activeIssue.parentSummary
+                    : activeIssue.parentKey
                 }
-                className="inline-flex items-center rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-sm font-mono text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline shrink-0"
+                className="inline-flex items-center gap-1.5 px-1.5 py-0.5 -ml-1.5 rounded text-xs font-mono text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 shrink-0 transition-colors cursor-pointer"
               >
-                {activeIssue.parentKey}
+                <IssueTypeIcon
+                  issueType={activeIssue.parentIssueType}
+                  className="h-3.5 w-3.5 shrink-0 opacity-70"
+                />
+                <span>{activeIssue.parentKey}</span>
               </button>
               <span
                 aria-hidden="true"
-                className="text-slate-400 dark:text-slate-600 select-none"
+                className="text-xs text-slate-300 dark:text-slate-600 select-none"
               >
                 /
               </span>
@@ -573,7 +576,7 @@ export function TaskPanel({
             type="button"
             onClick={handleCopyKey}
             title="Copy issue key"
-            className="inline-flex items-center gap-2 font-mono text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white shrink-0"
+            className="inline-flex items-center gap-2 font-mono text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white shrink-0"
           >
             {activeIssue.key}
             {copiedKey === activeIssue.key ? (
@@ -601,7 +604,7 @@ export function TaskPanel({
       </div>
 
       {/* Sub-tabs: Details | Attachments | Comments | Worklog */}
-      <div className="px-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 text-sm font-medium">
+      <div className="px-3 border-b border-slate-200/70 dark:border-slate-800/70 flex items-center gap-2 text-sm font-medium">
         {(
           [
             {
@@ -687,11 +690,12 @@ export function TaskPanel({
           )}
 
           {/* Properties Grid */}
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-3 text-sm">
+          <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <div className="text-slate-500 dark:text-slate-400 mb-1">Status</div>
               <Select
                 ariaLabel="Issue Status"
+                triggerClassName="h-9 border-slate-200 rounded-lg"
                 value={activeIssue.status.id}
                 onChange={(val) => {
                   const target = transitions.find((t) => t.to.id === val)?.to;
@@ -717,6 +721,7 @@ export function TaskPanel({
               <div className="text-slate-500 dark:text-slate-400 mb-1">Priority</div>
               <Select
                 ariaLabel="Issue Priority"
+                triggerClassName="h-9 border-slate-200 rounded-lg"
                 value={activeIssue.priority?.name ?? ""}
                 onChange={(name) => {
                   if (!name) return;
@@ -769,6 +774,7 @@ export function TaskPanel({
               <div className="text-slate-500 dark:text-slate-400 mb-1">Assignee</div>
               <AssigneePicker
                 projectKey={projectKey}
+                triggerClassName="h-9 border-slate-200 rounded-lg"
                 value={activeIssue.assignee}
                 currentUser={currentUser}
                 onSelect={(user: JiraUser | null) =>
@@ -782,9 +788,22 @@ export function TaskPanel({
             </div>
 
             <div>
+              <div className="text-slate-500 dark:text-slate-400 mb-1">Reporter</div>
+              <div className="h-9 w-full inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3 text-sm font-medium text-slate-700 dark:text-slate-200">
+                <span className="shrink-0 inline-flex items-center justify-center">
+                  <UserAvatar user={activeIssue.reporter} sizeClass="h-4 w-4" />
+                </span>
+                <span className="truncate">
+                  {activeIssue.reporter?.displayName ?? "Unknown"}
+                </span>
+              </div>
+            </div>
+
+            <div>
               <div className="text-slate-500 dark:text-slate-400 mb-1">Sprint</div>
               <Select
                 ariaLabel="Issue Sprint"
+                triggerClassName="h-9 border-slate-200 rounded-lg"
                 value={activeIssue.sprint ? String(activeIssue.sprint.id) : ""}
                 onChange={(val) => {
                   const sid = val ? Number(val) : null;
@@ -839,23 +858,7 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="font-medium"
-              />
-            </div>
-
-            <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Due Date</div>
-              <Input
-                type="date"
-                size="sm"
-                aria-label="Due Date"
-                value={activeIssue.dueDate ?? ""}
-                onChange={(e) =>
-                  onUpdateIssue(activeIssue.key, {
-                    dueDate: e.target.value || null,
-                  })
-                }
-                className="font-medium"
+                className="h-9 border-slate-200 rounded-lg font-medium"
               />
             </div>
           </div>
@@ -869,7 +872,7 @@ export function TaskPanel({
                   <button
                     type="button"
                     onClick={() => onOpenParent(activeIssue.epicKey!)}
-                    className="text-xs font-mono text-violet-600 dark:text-violet-400 hover:underline"
+                    className="text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
                   >
                     Open {activeIssue.epicKey}
                   </button>
@@ -877,7 +880,7 @@ export function TaskPanel({
               </div>
               <Select
                 ariaLabel="Epic"
-                size="sm"
+                triggerClassName="h-9 border-slate-200 rounded-lg"
                 value={activeIssue.epicKey ?? ""}
                 onChange={(val) => {
                   const chosen = availableEpics.find((e) => e.key === val);
@@ -898,7 +901,7 @@ export function TaskPanel({
                   },
                   ...availableEpics.map((ep) => ({
                     value: ep.key,
-                    label: ep.summary ? `${ep.key} — ${ep.summary}` : ep.key,
+                    label: ep.summary || ep.key,
                     icon: <Zap className="h-3.5 w-3.5 text-violet-500" />,
                   })),
                 ]}
@@ -913,7 +916,7 @@ export function TaskPanel({
                 Description
               </span>
               {editingDesc ? (
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-2 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() =>
@@ -921,7 +924,7 @@ export function TaskPanel({
                     }
                     className="text-brand-700 dark:text-brand-400 hover:underline"
                   >
-                    {descMode === "edit" ? "Preview" : "Edit"}
+                    {descMode === "edit" ? "Preview" : "Write"}
                   </button>
                 </div>
               ) : (
@@ -931,7 +934,7 @@ export function TaskPanel({
                     setDescMode("edit");
                     setEditingDesc(true);
                   }}
-                  className="text-sm text-brand-700 dark:text-brand-400 hover:underline"
+                  className="text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
                 >
                   Edit
                 </button>
@@ -992,7 +995,7 @@ export function TaskPanel({
                 </div>
               </div>
             ) : descriptionValue ? (
-              <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300">
+              <div className="rounded-lg border border-transparent bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300">
                 <RichTextView
                   text={descriptionValue}
                   attachments={detailsQuery.data?.attachments}
@@ -1049,7 +1052,7 @@ export function TaskPanel({
                         setAddingSubtask(true);
                       }
                     }}
-                    className="inline-flex items-center gap-1 text-sm text-brand-700 dark:text-brand-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add subtask
@@ -1204,21 +1207,11 @@ export function TaskPanel({
                           <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
                             {c.author.displayName}
                           </span>
-                          <span
-                            title={formatLocal12hDateTime(c.created)}
-                            className="text-xs text-slate-400 shrink-0 tabular-nums"
-                          >
-                            {formatRelativeDateTime(c.created)}
+                          <span className="text-xs text-slate-400 shrink-0 tabular-nums">
+                            {formatDisplayDateTime(c.created)}
                           </span>
                           {isEdited && (
-                            <span
-                              title={
-                                c.updated
-                                  ? `Edited ${formatLocal12hDateTime(c.updated)}`
-                                  : "Edited"
-                              }
-                              className="text-xs text-slate-400/80 shrink-0"
-                            >
+                            <span className="text-xs text-slate-400/80 shrink-0">
                               (edited)
                             </span>
                           )}

@@ -11,6 +11,7 @@ interface AssigneePickerProps {
   currentUser?: JiraUser | null;
   onSelect: (user: JiraUser | null) => void;
   size?: "sm" | "md";
+  triggerClassName?: string;
 }
 
 export function AssigneePicker({
@@ -19,6 +20,7 @@ export function AssigneePicker({
   currentUser,
   onSelect,
   size = "sm",
+  triggerClassName = "",
 }: AssigneePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -106,10 +108,13 @@ export function AssigneePicker({
     };
   }, [open, query, projectKey]);
 
-  const heightClass =
+  const baseHeightClass =
     size === "sm"
       ? "h-8 px-3 text-sm font-medium"
       : "h-10 px-3 text-sm font-normal";
+  const heightClass = /\bh-/.test(triggerClassName)
+    ? baseHeightClass.replace(/\bh-\S+\s*/, "")
+    : baseHeightClass;
   const optionSizeClass = "text-sm";
 
   return (
@@ -120,7 +125,7 @@ export function AssigneePicker({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors ${heightClass}`}
+        className={`w-full inline-flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors ${heightClass} ${triggerClassName}`}
       >
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="shrink-0 inline-flex items-center justify-center">

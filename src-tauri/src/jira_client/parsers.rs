@@ -225,6 +225,10 @@ pub fn parse_issues_search(
                 .get("assignee")
                 .filter(|a| !a.is_null())
                 .and_then(|a| parse_myself(a).ok());
+            let reporter = fields
+                .get("reporter")
+                .filter(|r| !r.is_null())
+                .and_then(|r| parse_myself(r).ok());
 
             let epic_from_link = epic_link_field_id
                 .and_then(|ef| fields.get(ef))
@@ -253,10 +257,6 @@ pub fn parse_issues_search(
             };
 
             let story_points = fields.get(story_points_field_id).and_then(|v| v.as_f64());
-            let due_date = fields
-                .get("duedate")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
             let sprint = fields
                 .get(sprint_field_id)
                 .and_then(|v| v.as_array())
@@ -286,10 +286,10 @@ pub fn parse_issues_search(
                 parent_status,
                 parent_issue_type,
                 assignee,
+                reporter,
                 epic_key,
                 epic_summary,
                 story_points,
-                due_date,
                 sprint,
                 time_tracking,
                 updated,
@@ -664,9 +664,9 @@ mod tests {
                         "priority": { "id": "3", "name": "High" },
                         "issuetype": { "id": "10001", "name": "Task" },
                         "assignee": { "accountId": "acc-1", "displayName": "Alice" },
+                        "reporter": { "accountId": "acc-2", "displayName": "Bob" },
                         "customfield_10014": "PROJ-1",
                         "customfield_10016": 3.0,
-                        "duedate": "2026-12-20",
                         "updated": "2026-12-12T08:00:00.000+0000"
                     }
                 }
@@ -682,6 +682,10 @@ mod tests {
         assert_eq!(issues[0].key, "PROJ-12");
         assert_eq!(issues[0].story_points, Some(3.0));
         assert_eq!(issues[0].epic_key.as_deref(), Some("PROJ-1"));
+        assert_eq!(
+            issues[0].reporter.as_ref().map(|r| r.display_name.as_str()),
+            Some("Bob")
+        );
     }
 
     #[test]

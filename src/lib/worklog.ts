@@ -83,6 +83,51 @@ const SHORT_MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ] as const;
 
+function parseDateOnlyOrTimestamp(input: Date | string): Date {
+  if (typeof input === "string") {
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim());
+    if (dateOnly) {
+      return new Date(
+        Number(dateOnly[1]),
+        Number(dateOnly[2]) - 1,
+        Number(dateOnly[3]),
+      );
+    }
+  }
+  return parseJiraTimestamp(input);
+}
+
+/**
+ * Formats a Date or ISO/YYYY-MM-DD string into `Dec 2` (or `Dec 2, 2025` if year !== current year or `alwaysIncludeYear` is true).
+ */
+export function formatDisplayDate(
+  input: Date | string,
+  options?: { alwaysIncludeYear?: boolean },
+): string {
+  const d = parseDateOnlyOrTimestamp(input);
+  if (Number.isNaN(d.getTime())) return String(input);
+  const monthDay = `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
+  const includeYear =
+    options?.alwaysIncludeYear || d.getFullYear() !== new Date().getFullYear();
+  return includeYear ? `${monthDay}, ${d.getFullYear()}` : monthDay;
+}
+
+/**
+ * Formats a Date or ISO string into `Dec 2, 12:03 PM` (or `Dec 2, 2025, 12:03 PM` if year !== current year or `alwaysIncludeYear` is true).
+ */
+export function formatDisplayDateTime(
+  input: Date | string,
+  options?: { alwaysIncludeYear?: boolean },
+): string {
+  const d = parseJiraTimestamp(input);
+  if (Number.isNaN(d.getTime())) return String(input);
+  const datePart = formatDisplayDate(d, options);
+  const rawHours = d.getHours();
+  const period = rawHours >= 12 ? "PM" : "AM";
+  const hours12 = rawHours % 12 || 12;
+  return `${datePart}, ${pad2(hours12)}:${pad2(d.getMinutes())} ${period}`;
+}
+
 export function formatRelativeDateTime(input: Date | string): string {
   const d = parseJiraTimestamp(input);
   const diffMs = Date.now() - d.getTime();
@@ -92,10 +137,7 @@ export function formatRelativeDateTime(input: Date | string): string {
     if (diffMs < 86_400_000) return `${Math.floor(diffMs / 3_600_000)}h ago`;
     if (diffMs < 7 * 86_400_000) return `${Math.floor(diffMs / 86_400_000)}d ago`;
   }
-  const rawHours = d.getHours();
-  const period = rawHours >= 12 ? "PM" : "AM";
-  const hours12 = rawHours % 12 || 12;
-  return `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}, ${pad2(hours12)}:${pad2(d.getMinutes())} ${period}`;
+  return formatDisplayDateTime(d);
 }
 
 /**

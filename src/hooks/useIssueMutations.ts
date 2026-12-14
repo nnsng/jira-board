@@ -70,9 +70,6 @@ export function useUpdateIssue(
                 ...(fields.storyPoints !== undefined
                   ? { storyPoints: fields.storyPoints ?? undefined }
                   : {}),
-                ...(fields.dueDate !== undefined
-                  ? { dueDate: fields.dueDate ?? undefined }
-                  : {}),
                 ...optimisticPatch,
               };
             }),

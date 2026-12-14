@@ -3,6 +3,7 @@ import { usePersistedState } from "../hooks/usePersistedState";
 import { Calendar, ChevronDown, ChevronRight } from "lucide-react";
 import type { JiraIssue, JiraSprint } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
+import { formatDisplayDate } from "../lib/worklog";
 import { orderWithSubtasks } from "./ListView";
 import { PriorityBadge } from "./PriorityBadge";
 import { StatusBadge } from "./StatusBadge";
@@ -280,8 +281,13 @@ export function SprintBacklogView({
                   {(sprint.startDate || sprint.endDate) && (
                     <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">
                       <Calendar className="h-3.5 w-3.5 shrink-0" />
-                      {sprint.startDate?.slice(0, 10) ?? "?"} →{" "}
-                      {sprint.endDate?.slice(0, 10) ?? "?"}
+                      {sprint.startDate
+                        ? formatDisplayDate(sprint.startDate.slice(0, 10))
+                        : "?"}{" "}
+                      →{" "}
+                      {sprint.endDate
+                        ? formatDisplayDate(sprint.endDate.slice(0, 10))
+                        : "?"}
                     </span>
                   )}
                 </div>

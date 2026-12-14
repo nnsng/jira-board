@@ -1,5 +1,5 @@
 import { memo, type DragEvent, type MouseEvent } from "react";
-import { Calendar, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
@@ -12,12 +12,6 @@ interface IssueCardProps {
   onSelect: (issueKey: string, openInNewTab: boolean) => void;
   onDragStart?: (e: DragEvent<HTMLDivElement>, issue: JiraIssue) => void;
   onDragEnd?: () => void;
-}
-
-function isOverdue(dueDate?: string): boolean {
-  if (!dueDate) return false;
-  const today = new Date().toISOString().slice(0, 10);
-  return dueDate < today;
 }
 
 export function isSubtaskIssue(issue: JiraIssue): boolean {
@@ -36,7 +30,6 @@ export const IssueCard = memo(function IssueCard({
   onDragStart,
   onDragEnd,
 }: IssueCardProps) {
-  const overdue = isOverdue(issue.dueDate);
   const subtask = isSubtaskIssue(issue);
 
   function handleClick(e: MouseEvent<HTMLDivElement>) {
@@ -83,7 +76,7 @@ export const IssueCard = memo(function IssueCard({
         {issue.summary}
       </p>
 
-      {/* Row 3 (Footer): [Epic / Story Points / Due Date] | [Assignee Avatar] */}
+      {/* Row 3 (Footer): [Epic / Story Points] | [Assignee Avatar] */}
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
           {issue.storyPoints !== undefined && (
@@ -105,18 +98,6 @@ export const IssueCard = memo(function IssueCard({
               <span className="truncate">
                 {issue.epicSummary || issue.epicKey}
               </span>
-            </span>
-          )}
-          {issue.dueDate && (
-            <span
-              className={`shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${
-                overdue
-                  ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
-                  : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-              }`}
-            >
-              <Calendar className="h-2.5 w-2.5 shrink-0" />
-              {issue.dueDate}
             </span>
           )}
         </div>
