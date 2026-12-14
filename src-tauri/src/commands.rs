@@ -7,7 +7,26 @@ use crate::jira_client::{
     JiraUser, JiraWorklog, PartialIssueFields, TestConnectionResult, WorklogPayload,
 };
 use reqwest::Client;
-use tauri::State;
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+use tauri::{Manager, State};
+
+const AVATAR_CACHE_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+fn avatar_cache_path(app: &tauri::AppHandle, avatar_url: &str) -> Option<PathBuf> {
+    let cache_dir = app.path().app_cache_dir().ok()?.join("avatars");
+    // Dual FNV-1a 64-bit hash to avoid external hash crate dependencies
+    let mut h1: u64 = 0xcbf29ce484222325;
+    let mut h2: u64 = 0x84222325cbf29ce4;
+    for &b in avatar_url.as_bytes() {
+        h1 ^= b as u64;
+        h1 = h1.wrapping_mul(0x100000001b3);
+        h2 = h2.wrapping_mul(0x100000001b3);
+        h2 ^= b as u64;
+    }
+    Some(cache_dir.join(format!("{h1:016x}{h2:016x}.txt")))
+}
 
 pub struct HttpState(pub Client);
 
@@ -36,6 +55,7 @@ pub fn save_config(
             save_api_token(&config.email, trimmed)?;
         }
     }
+    jira_client::clear_metadata_cache();
     save_config_to_disk(&app, &config)
 }
 
@@ -138,12 +158,31 @@ pub async fn fetch_avatar(
     http: State<'_, HttpState>,
     avatar_url: String,
 ) -> Result<String, AppError> {
+    let cache_path = avatar_cache_path(&app, &avatar_url);
+    if let Some(ref path) = cache_path {
+        if let Ok(meta) = fs::metadata(path) {
+            let is_fresh = meta
+                .modified()
+                .ok()
+                .and_then(|m| SystemTime::now().duration_since(m).ok())
+                .map(|age| age < AVATAR_CACHE_TTL)
+                .unwrap_or(false);
+            if is_fresh {
+                if let Ok(cached) = fs::read_to_string(path) {
+                    if cached.starts_with("data:") {
+                        return Ok(cached);
+                    }
+                }
+            }
+        }
+    }
+
     let cfg = load_config(&app)?
         .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
     let api_token = load_api_token(&cfg.email)?
         .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
 
-    jira_client::fetch_avatar_data_url(
+    let data_url = jira_client::fetch_avatar_data_url(
         &http.0,
         &cfg.jira_domain,
         cfg.deployment_type,
@@ -151,7 +190,16 @@ pub async fn fetch_avatar(
         &api_token,
         &avatar_url,
     )
-    .await
+    .await?;
+
+    if let Some(ref path) = cache_path {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(path, &data_url);
+    }
+
+    Ok(data_url)
 }
 
 #[tauri::command]

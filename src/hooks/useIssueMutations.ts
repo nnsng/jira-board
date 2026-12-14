@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { bootstrapQueryKey } from "./useBootstrap";
 import { issueDetailsQueryKey } from "./useIssueDetails";
 import {
@@ -7,6 +7,8 @@ import {
   createIssue,
   deleteComment,
   deleteWorklog,
+  getIssue,
+  getIssueDetails,
   parseAppError,
   updateComment,
   updateIssue,
@@ -91,13 +93,9 @@ export function useUpdateIssue(
         }
         onErrorToast(parseAppError(err).message);
       },
-      onSettled: (_data, _err, vars) => {
-        void queryClient.invalidateQueries({ queryKey });
-        if (vars.fields.description !== undefined) {
-          void queryClient.invalidateQueries({
-            queryKey: issueDetailsQueryKey(vars.issueKey),
-          });
-        }
+      onSettled: () => {},
+      onSuccess: (_data, vars) => {
+        void syncSingleIssueInBootstrap(queryClient, vars.issueKey);
       },
     },
   );
@@ -194,15 +192,74 @@ export function useCreateIssue(
   return useMutation<JiraIssue, Error, CreateIssuePayload>({
     mutationFn: (payload) => createIssue(payload),
     onSuccess: (created) => {
-      queryClient.setQueryData<BootstrapData>(queryKey, (prev) =>
-        prev ? { ...prev, issues: [created, ...prev.issues] } : prev,
-      );
-      void queryClient.invalidateQueries({ queryKey });
+      queryClient.setQueryData<BootstrapData>(queryKey, (prev) => {
+        if (!prev) return prev;
+        if (prev.issues.some((i) => i.key === created.key)) return prev;
+        return { ...prev, issues: [created, ...prev.issues] };
+      });
     },
     onError: (err) => {
       onErrorToast(parseAppError(err).message);
     },
   });
+}
+
+async function syncSingleIssueInBootstrap(
+  queryClient: QueryClient,
+  issueKey: string,
+) {
+  try {
+    const freshIssue = await getIssue(issueKey);
+    queryClient.setQueriesData<BootstrapData>(
+      { queryKey: ["bootstrap"] },
+      (prev) => {
+        if (!prev) return prev;
+        let changed = false;
+        const nextIssues = prev.issues.map((item) => {
+          if (item.key !== issueKey) return item;
+          changed = true;
+          return freshIssue;
+        });
+        return changed ? { ...prev, issues: nextIssues } : prev;
+      },
+    );
+  } catch {
+    // Keep optimistic state if background single-issue sync fails
+  }
+}
+
+async function syncWorklogsAndTimeTracking(
+  queryClient: QueryClient,
+  issueKey: string,
+) {
+  try {
+    const details = await getIssueDetails(issueKey);
+    queryClient.setQueryData<IssueDetails>(
+      issueDetailsQueryKey(issueKey),
+      details,
+    );
+    queryClient.setQueriesData<BootstrapData>(
+      { queryKey: ["bootstrap"] },
+      (prev) => {
+        if (!prev) return prev;
+        let changed = false;
+        const nextIssues = prev.issues.map((item) => {
+          if (item.key !== issueKey) return item;
+          changed = true;
+          return {
+            ...item,
+            timeTracking: details.timeTracking,
+          };
+        });
+        return changed ? { ...prev, issues: nextIssues } : prev;
+      },
+    );
+  } catch {
+    void queryClient.invalidateQueries({
+      queryKey: issueDetailsQueryKey(issueKey),
+    });
+    void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+  }
 }
 
 export function useAddWorklog(
@@ -220,8 +277,7 @@ export function useAddWorklog(
           ? { ...prev, worklogs: [...(prev.worklogs ?? []), created] }
           : { comments: [], attachments: [], worklogs: [created] },
       );
-      void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      void syncWorklogsAndTimeTracking(queryClient, issueKey);
     },
     onError: (err) => {
       onErrorToast(parseAppError(err).message);
@@ -254,8 +310,7 @@ export function useUpdateWorklog(
             }
           : prev,
       );
-      void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      void syncWorklogsAndTimeTracking(queryClient, issueKey);
     },
     onError: (err) => {
       onErrorToast(parseAppError(err).message);
@@ -281,8 +336,7 @@ export function useDeleteWorklog(
             }
           : prev,
       );
-      void queryClient.invalidateQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      void syncWorklogsAndTimeTracking(queryClient, issueKey);
     },
     onError: (err) => {
       onErrorToast(parseAppError(err).message);

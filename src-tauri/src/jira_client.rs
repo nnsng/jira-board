@@ -5,7 +5,35 @@ use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::{OnceLock, RwLock};
+use std::time::{Duration, Instant};
+
+const FIELD_CACHE_TTL: Duration = Duration::from_secs(60 * 60);
+const METADATA_CACHE_TTL: Duration = Duration::from_secs(30 * 60);
+
+type CustomFieldIds = (String, String, Option<String>);
+
+#[derive(Default)]
+struct JiraMetadataCache {
+    custom_fields: HashMap<String, (Instant, CustomFieldIds)>,
+    board_ids: HashMap<String, u64>,
+    myself: HashMap<String, (Instant, JiraUser)>,
+    projects: HashMap<String, (Instant, Option<JiraProjectInfo>)>,
+    statuses: HashMap<String, (Instant, Vec<JiraStatus>)>,
+}
+
+static METADATA_CACHE: OnceLock<RwLock<JiraMetadataCache>> = OnceLock::new();
+
+fn metadata_cache() -> &'static RwLock<JiraMetadataCache> {
+    METADATA_CACHE.get_or_init(|| RwLock::new(JiraMetadataCache::default()))
+}
+
+pub fn clear_metadata_cache() {
+    if let Ok(mut guard) = metadata_cache().write() {
+        *guard = JiraMetadataCache::default();
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -619,8 +647,12 @@ pub fn parse_issues_search(
             let sprint = fields
                 .get(sprint_field_id)
                 .and_then(|v| v.as_array())
-                .and_then(|arr| arr.last())
-                .and_then(parse_sprint_value);
+                .and_then(|arr| {
+                    arr.iter()
+                        .filter_map(parse_sprint_value)
+                        .filter(|s| !s.state.eq_ignore_ascii_case("closed"))
+                        .last()
+                });
             let time_tracking = fields.get("timetracking").and_then(parse_time_tracking);
             let updated = fields
                 .get("updated")
@@ -693,20 +725,35 @@ async fn fetch_board_sprints(
     let resolved_board_id = match board_id {
         Some(id) => Some(id),
         None => {
-            let url = format!(
-                "https://{domain}/rest/agile/1.0/board?projectKeyOrId={}",
-                urlencoding::encode(project_key)
-            );
-            let boards = match send_json(client.get(url), deployment_type, email, api_token).await {
-                Ok(b) => b,
-                Err(_) => return Vec::new(),
-            };
-            boards
-                .get("values")
-                .and_then(|v| v.as_array())
-                .and_then(|arr| arr.first())
-                .and_then(|b| b.get("id"))
-                .and_then(|id| id.as_u64())
+            let cache_key = format!("{domain}|{project_key}");
+            let cached_id = metadata_cache()
+                .read()
+                .ok()
+                .and_then(|g| g.board_ids.get(&cache_key).copied());
+            if cached_id.is_some() {
+                cached_id
+            } else {
+                let url = format!(
+                    "https://{domain}/rest/agile/1.0/board?projectKeyOrId={}",
+                    urlencoding::encode(project_key)
+                );
+                let boards = match send_json(client.get(url), deployment_type, email, api_token).await {
+                    Ok(b) => b,
+                    Err(_) => return Vec::new(),
+                };
+                let found = boards
+                    .get("values")
+                    .and_then(|v| v.as_array())
+                    .and_then(|arr| arr.first())
+                    .and_then(|b| b.get("id"))
+                    .and_then(|id| id.as_u64());
+                if let Some(id) = found {
+                    if let Ok(mut guard) = metadata_cache().write() {
+                        guard.board_ids.insert(cache_key, id);
+                    }
+                }
+                found
+            }
         }
     };
 
@@ -722,7 +769,12 @@ async fn fetch_board_sprints(
     sprints
         .get("values")
         .and_then(|v| v.as_array())
-        .map(|arr| arr.iter().filter_map(parse_sprint_value).collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(parse_sprint_value)
+                .filter(|s| !s.state.eq_ignore_ascii_case("closed"))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -998,6 +1050,145 @@ async fn fetch_project_epics(
         .unwrap_or_default()
 }
 
+async fn get_custom_fields(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+) -> CustomFieldIds {
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let cache_key = format!("{domain}|{api_ver}");
+    if let Ok(guard) = metadata_cache().read() {
+        if let Some((fetched_at, ids)) = guard.custom_fields.get(&cache_key) {
+            if fetched_at.elapsed() < FIELD_CACHE_TTL {
+                return ids.clone();
+            }
+        }
+    }
+
+    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
+    match send_json(client.get(fields_url), deployment_type, email, api_token).await {
+        Ok(fields_json) => {
+            let ids = detect_custom_fields(Some(&fields_json));
+            if let Ok(mut guard) = metadata_cache().write() {
+                guard
+                    .custom_fields
+                    .insert(cache_key, (Instant::now(), ids.clone()));
+            }
+            ids
+        }
+        Err(_) => detect_custom_fields(None),
+    }
+}
+
+async fn get_myself_cached(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+) -> Result<JiraUser, AppError> {
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let cache_key = format!("{domain}|{api_ver}|{email}");
+    if let Ok(guard) = metadata_cache().read() {
+        if let Some((fetched_at, user)) = guard.myself.get(&cache_key) {
+            if fetched_at.elapsed() < METADATA_CACHE_TTL {
+                return Ok(user.clone());
+            }
+        }
+    }
+
+    let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
+    let res = send_json(client.get(myself_url), deployment_type, email, api_token).await?;
+    let user = parse_myself(&res)?;
+    if let Ok(mut guard) = metadata_cache().write() {
+        guard
+            .myself
+            .insert(cache_key, (Instant::now(), user.clone()));
+    }
+    Ok(user)
+}
+
+async fn get_project_cached(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+) -> Option<JiraProjectInfo> {
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let cache_key = format!("{domain}|{api_ver}|{project_key}");
+    if let Ok(guard) = metadata_cache().read() {
+        if let Some((fetched_at, info)) = guard.projects.get(&cache_key) {
+            if fetched_at.elapsed() < METADATA_CACHE_TTL {
+                return info.clone();
+            }
+        }
+    }
+
+    let encoded_key = urlencoding::encode(project_key);
+    let project_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}");
+    let info = send_json(client.get(project_url), deployment_type, email, api_token)
+        .await
+        .ok()
+        .and_then(|v| parse_project_info(&v, project_key));
+    if info.is_some() {
+        if let Ok(mut guard) = metadata_cache().write() {
+            guard
+                .projects
+                .insert(cache_key, (Instant::now(), info.clone()));
+        }
+    }
+    info
+}
+
+async fn get_statuses_cached(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+) -> Result<Vec<JiraStatus>, AppError> {
+    let api_ver = match deployment_type {
+        DeploymentType::Cloud => "3",
+        DeploymentType::DataCenter => "2",
+    };
+    let cache_key = format!("{domain}|{api_ver}|{project_key}");
+    if let Ok(guard) = metadata_cache().read() {
+        if let Some((fetched_at, statuses)) = guard.statuses.get(&cache_key) {
+            if fetched_at.elapsed() < METADATA_CACHE_TTL {
+                return Ok(statuses.clone());
+            }
+        }
+    }
+
+    let encoded_key = urlencoding::encode(project_key);
+    let statuses_url =
+        format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
+    let res = send_json(client.get(statuses_url), deployment_type, email, api_token).await?;
+    let statuses = parse_project_statuses(&res);
+    if !statuses.is_empty() {
+        if let Ok(mut guard) = metadata_cache().write() {
+            guard
+                .statuses
+                .insert(cache_key, (Instant::now(), statuses.clone()));
+        }
+    }
+    Ok(statuses)
+}
+
 pub async fn fetch_project_bootstrap(
     client: &Client,
     jira_domain: &str,
@@ -1008,29 +1199,17 @@ pub async fn fetch_project_bootstrap(
     board_id: Option<u64>,
 ) -> Result<BootstrapData, AppError> {
     let domain = normalize_domain(jira_domain);
-    let encoded_key = urlencoding::encode(project_key);
 
-    let api_ver = match deployment_type {
-        DeploymentType::Cloud => "3",
-        DeploymentType::DataCenter => "2",
-    };
-
-    let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
-    let project_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}");
-    let statuses_url = format!("https://{domain}/rest/api/{api_ver}/project/{encoded_key}/statuses");
-    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
-
-    let (myself_res, project_res, statuses_res, fields_res, sprints, epics) = tokio::join!(
-        send_json(client.get(myself_url), deployment_type, email, api_token),
-        send_json(client.get(project_url), deployment_type, email, api_token),
-        send_json(client.get(statuses_url), deployment_type, email, api_token),
-        send_json(client.get(fields_url), deployment_type, email, api_token),
+    let (myself_res, project, statuses_res, custom_fields, sprints, epics) = tokio::join!(
+        get_myself_cached(client, &domain, deployment_type, email, api_token),
+        get_project_cached(client, &domain, deployment_type, email, api_token, project_key),
+        get_statuses_cached(client, &domain, deployment_type, email, api_token, project_key),
+        get_custom_fields(client, &domain, deployment_type, email, api_token),
         fetch_board_sprints(client, &domain, deployment_type, email, api_token, project_key, board_id),
         fetch_project_epics(client, &domain, deployment_type, email, api_token, project_key)
     );
 
-    let (sprint_field_id, story_points_field_id, epic_link_field_id) =
-        detect_custom_fields(fields_res.ok().as_ref());
+    let (sprint_field_id, story_points_field_id, epic_link_field_id) = custom_fields;
 
     // Phase 1 (Immediate UI): fetch open-sprint issues first for fast initial Board render
     let jql = format!(
@@ -1063,11 +1242,8 @@ pub async fn fetch_project_bootstrap(
         }
     }
 
-    let current_user = parse_myself(&myself_res?)?;
-    let project = project_res
-        .ok()
-        .and_then(|v| parse_project_info(&v, project_key));
-    let statuses = parse_project_statuses(&statuses_res?);
+    let current_user = myself_res?;
+    let statuses = statuses_res?;
     let active_sprint = sprints
         .iter()
         .find(|s| s.state.eq_ignore_ascii_case("active"))
@@ -1093,14 +1269,8 @@ pub async fn fetch_project_backlog(
     project_key: &str,
 ) -> Result<Vec<JiraIssue>, AppError> {
     let domain = normalize_domain(jira_domain);
-    let api_ver = match deployment_type {
-        DeploymentType::Cloud => "3",
-        DeploymentType::DataCenter => "2",
-    };
-    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
-    let fields_res = send_json(client.get(fields_url), deployment_type, email, api_token).await;
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
-        detect_custom_fields(fields_res.ok().as_ref());
+        get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
     let jql = format!(
         "project = {project_key} AND (sprint is EMPTY OR sprint not in openSprints()) AND statusCategory != Done ORDER BY updated DESC"
@@ -1132,12 +1302,8 @@ pub async fn get_issue(
         DeploymentType::Cloud => "3",
         DeploymentType::DataCenter => "2",
     };
-    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
-    let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
-        .await
-        .ok();
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
-        detect_custom_fields(fields_json.as_ref());
+        get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
     let url = format!(
         "https://{domain}/rest/api/{api_ver}/issue/{}",
@@ -1559,12 +1725,8 @@ pub async fn update_issue(
 
     // Detect custom field IDs if story_points, sprint_id, or epic_key are being updated
     if fields.story_points.is_some() || fields.sprint_id.is_some() || fields.epic_key.is_some() {
-        let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
-        let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
-            .await
-            .ok();
         let (sprint_field_id, story_points_field_id, epic_link_field_id) =
-            detect_custom_fields(fields_json.as_ref());
+            get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
         if let Some(epic_opt) = fields.epic_key {
             match deployment_type {
@@ -1893,12 +2055,8 @@ pub async fn create_issue(
         DeploymentType::Cloud => "3",
         DeploymentType::DataCenter => "2",
     };
-    let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
-    let fields_json = send_json(client.get(fields_url), deployment_type, email, api_token)
-        .await
-        .ok();
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
-        detect_custom_fields(fields_json.as_ref());
+        get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
     let parent_key = payload
         .parent_key

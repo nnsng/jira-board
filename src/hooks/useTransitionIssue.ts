@@ -62,8 +62,5 @@ export function useTransitionIssue(
       const parsed = parseAppError(err);
       onErrorToast(parsed.message);
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey });
-    },
   });
 }

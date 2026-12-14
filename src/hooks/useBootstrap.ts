@@ -8,11 +8,15 @@ import type { AppError, BootstrapData, JiraIssue } from "../types/jira";
 
 export type ConnectionState = "connected" | "syncing" | "disconnected";
 
-export const BOOTSTRAP_REFETCH_INTERVAL_MS = 5 * 60_000;
-export const BOOTSTRAP_STALE_TIME_MS = 60_000;
+export const BOOTSTRAP_REFETCH_INTERVAL_MS = 15 * 60_000;
+export const BOOTSTRAP_STALE_TIME_MS = 5 * 60_000;
 
 export function bootstrapQueryKey(projectKey: string) {
   return ["bootstrap", projectKey] as const;
+}
+
+export function bootstrapBacklogQueryKey(projectKey: string) {
+  return ["bootstrap-backlog", projectKey] as const;
 }
 
 export function useBootstrap(projectKey: string | undefined, enabled = true) {
@@ -37,11 +41,7 @@ export function useBootstrap(projectKey: string | undefined, enabled = true) {
 
   // Phase 2 (Background): fetch Backlog & non-open-sprint issues after Phase 1 renders the Board
   useQuery<JiraIssue[], AppError>({
-    queryKey: [
-      "bootstrap-backlog",
-      projectKey ?? "",
-      query.dataUpdatedAt,
-    ] as const,
+    queryKey: bootstrapBacklogQueryKey(projectKey ?? ""),
     queryFn: async () => {
       try {
         const backlogIssues = await fetchProjectBacklog(projectKey!);
@@ -69,6 +69,7 @@ export function useBootstrap(projectKey: string | undefined, enabled = true) {
     },
     enabled: Boolean(projectKey) && enabled && query.isSuccess,
     staleTime: BOOTSTRAP_REFETCH_INTERVAL_MS,
+    refetchOnWindowFocus: false,
     retry: 0,
   });
 

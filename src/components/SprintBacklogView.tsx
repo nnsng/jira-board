@@ -176,15 +176,20 @@ export function SprintBacklogView({
   }
 
   const { sprintGroups, backlogIssues } = useMemo(() => {
+    const isNotClosed = (s: JiraSprint) => s.state.toLowerCase() !== "closed";
     const sprintMetaMap = new Map<number, JiraSprint>();
-    if (activeSprint) sprintMetaMap.set(activeSprint.id, activeSprint);
-    for (const s of sprints) sprintMetaMap.set(s.id, s);
+    if (activeSprint && isNotClosed(activeSprint)) {
+      sprintMetaMap.set(activeSprint.id, activeSprint);
+    }
+    for (const s of sprints) {
+      if (isNotClosed(s)) sprintMetaMap.set(s.id, s);
+    }
 
     const issuesBySprint = new Map<number, JiraIssue[]>();
     const backlog: JiraIssue[] = [];
 
     for (const issue of issues) {
-      if (issue.sprint) {
+      if (issue.sprint && isNotClosed(issue.sprint)) {
         if (!sprintMetaMap.has(issue.sprint.id)) {
           sprintMetaMap.set(issue.sprint.id, issue.sprint);
         }

@@ -84,7 +84,9 @@ export function extractFilterFacets(
   const epicMap = new Map<string, JiraEpic>();
 
   for (const s of bootstrapSprints) {
-    sprintMap.set(s.id, s);
+    if (s.state.toLowerCase() !== "closed") {
+      sprintMap.set(s.id, s);
+    }
   }
   for (const st of bootstrapStatuses) {
     statusMap.set(st.id, st);
@@ -97,7 +99,7 @@ export function extractFilterFacets(
     if (issue.assignee) {
       assigneeMap.set(issue.assignee.accountId, issue.assignee);
     }
-    if (issue.sprint) {
+    if (issue.sprint && issue.sprint.state.toLowerCase() !== "closed") {
       sprintMap.set(issue.sprint.id, issue.sprint);
     }
     if (issue.status?.id && !statusMap.has(issue.status.id)) {

@@ -11,7 +11,11 @@ import {
   Search,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { bootstrapQueryKey, useBootstrap } from "../hooks/useBootstrap";
+import {
+  bootstrapBacklogQueryKey,
+  bootstrapQueryKey,
+  useBootstrap,
+} from "../hooks/useBootstrap";
 import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
 import { useIssueFilters, DEFAULT_FILTERS, type IssueFilters } from "../hooks/useIssueFilters";
 import {
@@ -170,12 +174,15 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
 
   const handleManualSync = useCallback(() => {
     void refetch();
+    void queryClient.invalidateQueries({
+      queryKey: bootstrapBacklogQueryKey(config.activeProjectKey),
+    });
     for (const key of openTabKeys) {
       void queryClient.invalidateQueries({
         queryKey: issueDetailsQueryKey(key),
       });
     }
-  }, [refetch, openTabKeys, queryClient]);
+  }, [refetch, openTabKeys, queryClient, config.activeProjectKey]);
 
   const pushErrorToast = useCallback((message: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

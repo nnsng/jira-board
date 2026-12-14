@@ -1,4 +1,4 @@
-import type { DragEvent, MouseEvent } from "react";
+import { memo, type DragEvent, type MouseEvent } from "react";
 import { Calendar, Zap } from "lucide-react";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
@@ -29,7 +29,7 @@ export function isSubtaskIssue(issue: JiraIssue): boolean {
   );
 }
 
-export function IssueCard({
+export const IssueCard = memo(function IssueCard({
   issue,
   selected = false,
   onSelect,
@@ -125,4 +125,4 @@ export function IssueCard({
       </div>
     </div>
   );
-}
+});

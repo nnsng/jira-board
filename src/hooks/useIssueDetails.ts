@@ -17,7 +17,8 @@ export function useIssueDetails(issueKey: string | undefined, enabled = true) {
       }
     },
     enabled: Boolean(issueKey) && enabled,
-    staleTime: 30_000,
+    staleTime: 3 * 60_000,
+    refetchOnWindowFocus: false,
     gcTime: 5 * 60_000, // Garbage-collected after 5 min of inactivity (Spec 03)
     retry: 1,
   });

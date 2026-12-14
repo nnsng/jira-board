@@ -81,6 +81,25 @@ export function FilterBar({
   onChange,
 }: FilterBarProps) {
   const cfg = PAGE_FILTER_CONFIG[view];
+  const [searchInput, setSearchInput] = useState(filters.search);
+  const latestRef = useRef({ filters, onChange });
+  latestRef.current = { filters, onChange };
+
+  useEffect(() => {
+    setSearchInput(filters.search);
+  }, [filters.search]);
+
+  useEffect(() => {
+    if (searchInput === latestRef.current.filters.search) return;
+    const timer = window.setTimeout(() => {
+      const { filters: cur, onChange: emit } = latestRef.current;
+      if (searchInput !== cur.search) {
+        emit({ ...cur, search: searchInput });
+      }
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<FilterCategory | null>(
     null,
@@ -235,8 +254,8 @@ export function FilterBar({
           type="text"
           aria-label="Filter issues"
           placeholder={cfg.searchPlaceholder}
-          value={filters.search}
-          onChange={(e) => onChange({ ...filters, search: e.target.value })}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
           className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 pl-8 pr-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
         />
       </div>
