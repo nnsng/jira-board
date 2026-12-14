@@ -1,5 +1,5 @@
 import { memo, type DragEvent, type MouseEvent } from "react";
-import { Zap } from "lucide-react";
+import { CornerDownRight, Zap } from "lucide-react";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
@@ -9,6 +9,7 @@ import { WorklogPill } from "./ui/WorklogPill";
 interface IssueCardProps {
   issue: JiraIssue;
   selected?: boolean;
+  showParentTag?: boolean;
   onSelect: (issueKey: string, openInNewTab: boolean) => void;
   onDragStart?: (e: DragEvent<HTMLDivElement>, issue: JiraIssue) => void;
   onDragEnd?: () => void;
@@ -26,6 +27,7 @@ export function isSubtaskIssue(issue: JiraIssue): boolean {
 export const IssueCard = memo(function IssueCard({
   issue,
   selected = false,
+  showParentTag = false,
   onSelect,
   onDragStart,
   onDragEnd,
@@ -85,6 +87,19 @@ export const IssueCard = memo(function IssueCard({
             </span>
           )}
           <WorklogPill timeTracking={issue.timeTracking} />
+          {showParentTag && subtask && issue.parentKey && (
+            <span
+              title={
+                issue.parentSummary
+                  ? `${issue.parentKey}: ${issue.parentSummary}`
+                  : issue.parentKey
+              }
+              className="shrink-0 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 whitespace-nowrap"
+            >
+              <CornerDownRight className="h-3 w-3 shrink-0 text-slate-400" />
+              <span>{issue.parentKey}</span>
+            </span>
+          )}
           {issue.epicKey && (
             <span
               title={
@@ -92,9 +107,9 @@ export const IssueCard = memo(function IssueCard({
                   ? `${issue.epicKey}: ${issue.epicSummary}`
                   : issue.epicKey
               }
-              className="inline-flex items-center gap-1 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300 min-w-0 truncate"
+              className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-300 min-w-0 truncate"
             >
-              <Zap className="h-2.5 w-2.5 shrink-0" />
+              <Zap className="h-3 w-3 shrink-0" />
               <span className="truncate">
                 {issue.epicSummary || issue.epicKey}
               </span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   WifiOff,
@@ -9,6 +9,9 @@ import {
   Inbox,
   FolderKanban,
   Search,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Rows3,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -42,7 +45,13 @@ import type {
 } from "../types/jira";
 import { FilterBar } from "./FilterBar";
 import { isSubtaskIssue } from "./IssueCard";
-import { KanbanBoard, sortStatusesByWorkflow } from "./KanbanBoard";
+import {
+  KanbanBoard,
+  buildStorySwimlanes,
+  isLaneAllDone,
+  sortStatusesByWorkflow,
+  type BoardGroupBy,
+} from "./KanbanBoard";
 import {
   CommandPalette,
   type CommandPaletteMode,
@@ -125,6 +134,13 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   >({});
   const [draftsByKey, setDraftsByKey] = useState<Record<string, TabDraft>>({});
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [boardGroupBy, setBoardGroupBy] = usePersistedState<BoardGroupBy>(
+    `jiraboard:board:groupBy:${config.activeProjectKey}`,
+    "story",
+  );
+  const [boardCollapsedLanes, setBoardCollapsedLanes] = usePersistedState<
+    Record<string, boolean>
+  >(`jiraboard:board:collapsedLanes:${config.activeProjectKey}`, {});
 
   const filters = filtersByView[activeView];
   const setFilters = useCallback(
@@ -276,6 +292,38 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     data?.statuses,
     data?.epics,
   );
+
+  const { swimlanes: boardSwimlanes, standalone: boardStandalone } = useMemo(
+    () => buildStorySwimlanes(filteredIssues),
+    [filteredIssues],
+  );
+
+  const boardAllLaneIds = useMemo(() => {
+    const ids = boardSwimlanes.map((l) => l.id);
+    if (boardStandalone.length > 0) ids.push("__other__");
+    return ids;
+  }, [boardSwimlanes, boardStandalone.length]);
+
+  const boardAllDoneById = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const lane of boardSwimlanes) {
+      map.set(lane.id, isLaneAllDone(lane));
+    }
+    return map;
+  }, [boardSwimlanes]);
+
+  const boardAllCollapsed =
+    boardAllLaneIds.length > 0 &&
+    boardAllLaneIds.every(
+      (id) => boardCollapsedLanes[id] ?? (boardAllDoneById.get(id) ?? false),
+    );
+
+  const handleToggleAllBoardLanes = useCallback(() => {
+    const next: Record<string, boolean> = {};
+    const targetValue = !boardAllCollapsed;
+    for (const id of boardAllLaneIds) next[id] = targetValue;
+    setBoardCollapsedLanes(next);
+  }, [boardAllCollapsed, boardAllLaneIds, setBoardCollapsedLanes]);
 
   const selectedSprint =
     filters.sprintId && filters.sprintId !== "__backlog__"
@@ -790,6 +838,64 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 facets={facets}
                 currentUser={data.currentUser}
                 onChange={setFilters}
+                rightControls={
+                  activeView === "board" ? (
+                    <>
+                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                        {boardGroupBy === "story"
+                          ? `${boardSwimlanes.length} stories${
+                              boardStandalone.length > 0
+                                ? ` · ${boardStandalone.length} standalone`
+                                : ""
+                            }`
+                          : `${filteredIssues.length} issues`}
+                      </span>
+
+                      {boardGroupBy === "story" && boardAllLaneIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleToggleAllBoardLanes}
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {boardAllCollapsed ? (
+                            <>
+                              <ChevronsUpDown className="h-3.5 w-3.5" />
+                              <span>Expand all</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronsDownUp className="h-3.5 w-3.5" />
+                              <span>Collapse all</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        aria-pressed={boardGroupBy === "story"}
+                        onClick={() =>
+                          setBoardGroupBy(
+                            boardGroupBy === "story" ? "none" : "story",
+                          )
+                        }
+                        title={
+                          boardGroupBy === "story"
+                            ? "Grouped by Story — click for Flat view"
+                            : "Flat view — click to group by Story"
+                        }
+                        className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors shrink-0 ${
+                          boardGroupBy === "story"
+                            ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
+                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
+                        }`}
+                      >
+                        <Rows3 className="h-3.5 w-3.5 shrink-0" />
+                        <span>By Story</span>
+                      </button>
+                    </>
+                  ) : undefined
+                }
               />
 
               {activeView === "board" && (
@@ -798,6 +904,11 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   statuses={data.statuses}
                   issues={filteredIssues}
                   selectedIssueKey={focusedIssueKey ?? activeTabKey}
+                  groupBy={boardGroupBy}
+                  onGroupByChange={setBoardGroupBy}
+                  collapsedLanes={boardCollapsedLanes}
+                  onCollapsedLanesChange={setBoardCollapsedLanes}
+                  hideToolbar
                   onSelectIssue={handleSelectIssue}
                   onMoveIssue={handleMoveIssue}
                 />

@@ -251,7 +251,7 @@ export function QuickCreateModal({
                   },
                   ...availableEpics.map((ep) => ({
                     value: ep.key,
-                    label: ep.summary ? `${ep.key} — ${ep.summary}` : ep.key,
+                    label: ep.summary || ep.key,
                     icon: <Zap className="h-3.5 w-3.5 text-violet-500" />,
                   })),
                 ]}

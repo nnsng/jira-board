@@ -263,7 +263,7 @@ export function ListView({
                         : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     }`}
                   >
-                    <div className="flex-1 flex items-center gap-2 min-w-0 overflow-hidden">
+                    <div className="flex-1 flex items-center gap-2.5 min-w-0 overflow-hidden">
                       {subtaskCount > 0 ? (
                         <button
                           type="button"
@@ -287,12 +287,16 @@ export function ListView({
                         <span className="w-6 shrink-0" />
                       ) : null}
                       <IssueTypeIcon issueType={issue.issueType} />
-                      <span className="w-26 shrink-0">
-                        <span className="inline-block rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                          {issue.key}
-                        </span>
+                      <span className="w-24 shrink-0 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {issue.key}
                       </span>
-                      <span className="truncate font-normal text-slate-700 dark:text-slate-200">
+                      <span
+                        className={`truncate ${
+                          isNestedChild
+                            ? "font-normal text-slate-700 dark:text-slate-200"
+                            : "font-medium text-slate-900 dark:text-slate-100"
+                        }`}
+                      >
                         {issue.summary}
                       </span>
                     </div>

@@ -100,7 +100,17 @@ describe("KanbanBoard & useTransitionIssue", () => {
     expect(screen.getByText("Parent Story")).toBeInTheDocument();
     expect(screen.getByText("1/1")).toBeInTheDocument();
     expect(screen.getByText("Other Issues")).toBeInTheDocument();
+    // Completed (1/1) story is auto-collapsed by default
+    expect(screen.queryByText("PROJ-101")).not.toBeInTheDocument();
+
+    // Expanding the story reveals its child subtask
+    fireEvent.click(screen.getByRole("button", { name: "Toggle subtasks for PROJ-100" }));
     expect(screen.getByText("PROJ-101")).toBeInTheDocument();
+
+    // Switching to None (Flat) mode shows the parent Story tag on subtask cards
+    fireEvent.click(screen.getByRole("button", { name: "By Story" }));
+    const subtaskCard = screen.getByTestId("issue-card-PROJ-101");
+    expect(within(subtaskCard).getByText("PROJ-100")).toBeInTheDocument();
   });
 
   it("maps columns strictly by status.id even when sharing statusCategory", () => {
@@ -113,7 +123,7 @@ describe("KanbanBoard & useTransitionIssue", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "None" }));
+    fireEvent.click(screen.getByRole("button", { name: "By Story" }));
 
     const col10 = screen.getByTestId("kanban-column-10");
     const col11 = screen.getByTestId("kanban-column-11");

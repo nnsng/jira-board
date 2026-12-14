@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Search,
   X,
   EyeOff,
   CircleDot,
@@ -9,9 +8,7 @@ import {
   Users,
   Shapes,
   Flag,
-  Plus,
-  ChevronRight,
-  ChevronLeft,
+  ChevronDown,
   Check,
   Zap,
 } from "lucide-react";
@@ -33,10 +30,10 @@ interface FilterBarProps {
   facets: FilterFacets;
   currentUser?: JiraUser;
   onChange: (next: IssueFilters) => void;
+  rightControls?: ReactNode;
 }
 
 interface PageFilterConfig {
-  searchPlaceholder: string;
   showType: boolean;
   showStatus: boolean;
   showAssignee: boolean;
@@ -44,11 +41,10 @@ interface PageFilterConfig {
   showPriority: boolean;
 }
 
-type FilterCategory = "status" | "assignee" | "type" | "priority" | "epic";
+type OpenMenu = "assignee" | "type" | "status" | "priority" | "epic" | null;
 
 const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
   board: {
-    searchPlaceholder: "Search board...",
     showType: true,
     showStatus: true,
     showAssignee: true,
@@ -56,7 +52,6 @@ const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
     showPriority: true,
   },
   "my-issues": {
-    searchPlaceholder: "Search my issues...",
     showType: true,
     showStatus: true,
     showAssignee: false,
@@ -64,7 +59,6 @@ const PAGE_FILTER_CONFIG: Record<WorkspaceView, PageFilterConfig> = {
     showPriority: true,
   },
   sprint: {
-    searchPlaceholder: "Search sprint & backlog...",
     showType: true,
     showStatus: true,
     showAssignee: true,
@@ -79,45 +73,26 @@ export function FilterBar({
   facets,
   currentUser,
   onChange,
+  rightControls,
 }: FilterBarProps) {
   const cfg = PAGE_FILTER_CONFIG[view];
-  const [searchInput, setSearchInput] = useState(filters.search);
-  const latestRef = useRef({ filters, onChange });
-  latestRef.current = { filters, onChange };
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({
+    top: 0,
+    left: 0,
+  });
+  const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setSearchInput(filters.search);
-  }, [filters.search]);
-
-  useEffect(() => {
-    if (searchInput === latestRef.current.filters.search) return;
-    const timer = window.setTimeout(() => {
-      const { filters: cur, onChange: emit } = latestRef.current;
-      if (searchInput !== cur.search) {
-        emit({ ...cur, search: searchInput });
-      }
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<FilterCategory | null>(
-    null,
-  );
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
+    if (!openMenu) return;
     function handleMouseDown(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-        setActiveCategory(null);
+      if (barRef.current && !barRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
       }
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setMenuOpen(false);
-        setActiveCategory(null);
+        setOpenMenu(null);
       }
     }
     document.addEventListener("mousedown", handleMouseDown);
@@ -126,7 +101,7 @@ export function FilterBar({
       document.removeEventListener("mousedown", handleMouseDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [menuOpen]);
+  }, [openMenu]);
 
   const hasStatusFilter = cfg.showStatus && Boolean(filters.statusId);
   const hasAssigneeFilter = cfg.showAssignee && Boolean(filters.assigneeId);
@@ -174,67 +149,25 @@ export function FilterBar({
     ? "Hide Sub-tasks"
     : filters.issueType || "";
 
-  const availableCategories: {
-    id: FilterCategory;
-    label: string;
-    icon: React.ReactNode;
-    activeText?: string;
-  }[] = [
-    ...(cfg.showStatus
-      ? [
-          {
-            id: "status" as const,
-            label: "Status",
-            icon: <CircleDashed className="h-3.5 w-3.5 text-slate-400" />,
-            activeText: statusLabel || undefined,
-          },
-        ]
-      : []),
-    ...(cfg.showAssignee
-      ? [
-          {
-            id: "assignee" as const,
-            label: "Assignee",
-            icon: <Users className="h-3.5 w-3.5 text-slate-400" />,
-            activeText: assigneeLabel || undefined,
-          },
-        ]
-      : []),
-    ...(cfg.showType
-      ? [
-          {
-            id: "type" as const,
-            label: "Type",
-            icon: <Shapes className="h-3.5 w-3.5 text-slate-400" />,
-            activeText: typeLabel || undefined,
-          },
-        ]
-      : []),
-    ...(cfg.showPriority
-      ? [
-          {
-            id: "priority" as const,
-            label: "Priority",
-            icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
-            activeText: selectedPriority?.name,
-          },
-        ]
-      : []),
-    ...(facets.epics.length > 0
-      ? [
-          {
-            id: "epic" as const,
-            label: "Epic",
-            icon: <Zap className="h-3.5 w-3.5 text-slate-400" />,
-            activeText: filters.epicKey || undefined,
-          },
-        ]
-      : []),
-  ];
+  const selectedEpic = facets.epics.find((e) => e.key === filters.epicKey);
 
   function closeMenu() {
-    setMenuOpen(false);
-    setActiveCategory(null);
+    setOpenMenu(null);
+  }
+
+  function toggleMenu(menu: Exclude<OpenMenu, null>, el: HTMLElement) {
+    if (openMenu === menu) {
+      setOpenMenu(null);
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    const maxLeft =
+      typeof window !== "undefined" ? Math.max(8, window.innerWidth - 260) : rect.left;
+    setMenuPos({
+      top: rect.bottom + 4,
+      left: Math.min(rect.left, maxLeft),
+    });
+    setOpenMenu(menu);
   }
 
   function handleSelectType(value: string) {
@@ -246,378 +179,376 @@ export function FilterBar({
     closeMenu();
   }
 
+  function triggerClass(active: boolean, isOpen: boolean) {
+    if (active) {
+      return "border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-300";
+    }
+    if (isOpen) {
+      return "border-brand-500 ring-2 ring-brand-500/20 bg-brand-50/50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300";
+    }
+    return "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900";
+  }
+
   return (
-    <div className="min-h-12 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 flex flex-wrap items-center gap-2 select-none">
-      <div className="relative flex-1 min-w-[140px] max-w-xs">
-        <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-        <input
-          type="text"
-          aria-label="Filter issues"
-          placeholder={cfg.searchPlaceholder}
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          className="h-8 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 pl-8 pr-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 select-text transition-colors"
+    <div
+      ref={barRef}
+      className="h-11 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 flex items-center gap-3 select-none"
+    >
+      {/* Left: Single-row horizontally scrollable filter strip */}
+      <div className="relative flex-1 min-w-0 flex items-center">
+        <div
+          onScroll={() => {
+            if (openMenu) setOpenMenu(null);
+          }}
+          className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar pr-5 py-0.5"
+        >
+          {/* Assignee */}
+          {cfg.showAssignee && (
+            <button
+              type="button"
+              aria-label="Assignee filter"
+              aria-expanded={openMenu === "assignee"}
+              onClick={(e) => toggleMenu("assignee", e.currentTarget)}
+              className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${triggerClass(
+                hasAssigneeFilter,
+                openMenu === "assignee",
+              )}`}
+            >
+              {hasAssigneeFilter ? (
+                filters.assigneeId === "__unassigned__" ? (
+                  <UserX className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <UserAvatar user={selectedAssignee} sizeClass="h-4 w-4" />
+                )
+              ) : (
+                <Users className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>{assigneeLabel || "Assignee"}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+            </button>
+          )}
+
+          {/* Type */}
+          {cfg.showType && (
+            <button
+              type="button"
+              aria-label="Type filter"
+              aria-expanded={openMenu === "type"}
+              onClick={(e) => toggleMenu("type", e.currentTarget)}
+              className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${triggerClass(
+                hasTypeFilter,
+                openMenu === "type",
+              )}`}
+            >
+              {hasTypeFilter ? (
+                filters.hideSubtasks ? (
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <IssueTypeIcon
+                    issueType={{ id: filters.issueType, name: filters.issueType }}
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
+                )
+              ) : (
+                <Shapes className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>{typeLabel || "Type"}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+            </button>
+          )}
+
+          {/* Status */}
+          {cfg.showStatus && (
+            <button
+              type="button"
+              aria-label="Status filter"
+              aria-expanded={openMenu === "status"}
+              onClick={(e) => toggleMenu("status", e.currentTarget)}
+              className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${triggerClass(
+                hasStatusFilter,
+                openMenu === "status",
+              )}`}
+            >
+              {hasStatusFilter ? (
+                filters.statusId === "__not_done__" ? (
+                  <CircleDot className="h-3.5 w-3.5 shrink-0" />
+                ) : selectedStatus ? (
+                  <StatusIcon status={selectedStatus} />
+                ) : (
+                  <CircleDashed className="h-3.5 w-3.5 shrink-0" />
+                )
+              ) : (
+                <CircleDashed className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>{statusLabel || "Status"}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+            </button>
+          )}
+
+          {/* Priority */}
+          {cfg.showPriority && (
+            <button
+              type="button"
+              aria-label="Priority filter"
+              aria-expanded={openMenu === "priority"}
+              onClick={(e) => toggleMenu("priority", e.currentTarget)}
+              className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${triggerClass(
+                hasPriorityFilter,
+                openMenu === "priority",
+              )}`}
+            >
+              {hasPriorityFilter && selectedPriority ? (
+                <PriorityBadge priority={selectedPriority} showLabel={false} />
+              ) : (
+                <Flag className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              )}
+              <span>{selectedPriority?.name || "Priority"}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+            </button>
+          )}
+
+          {/* Epic */}
+          {facets.epics.length > 0 && (
+            <button
+              type="button"
+              aria-label="Epic filter"
+              aria-expanded={openMenu === "epic"}
+              onClick={(e) => toggleMenu("epic", e.currentTarget)}
+              className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors whitespace-nowrap shrink-0 ${triggerClass(
+                hasEpicFilter,
+                openMenu === "epic",
+              )}`}
+            >
+              <Zap
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  hasEpicFilter ? "text-violet-500" : "text-slate-400"
+                }`}
+              />
+              <span>{selectedEpic?.summary || filters.epicKey || "Epic"}</span>
+              <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+            </button>
+          )}
+
+          {hasActiveFilter && (
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...DEFAULT_FILTERS,
+                  sprintId: filters.sprintId,
+                  myIssuesOnly: view === "my-issues",
+                })
+              }
+              className="whitespace-nowrap shrink-0 h-8 inline-flex items-center gap-1 rounded-md px-2 text-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="h-3 w-3" /> Clear
+            </button>
+          )}
+        </div>
+
+        {/* Subtle right fade hint for horizontal overflow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 top-0 bottom-0 w-5 bg-gradient-to-l from-white dark:from-slate-900 to-transparent"
         />
       </div>
 
-      {availableCategories.length > 0 && (
-        <div ref={menuRef} className="relative">
-          <button
-            type="button"
-            aria-label="Add Filter"
-            aria-expanded={menuOpen}
+      {/* Fixed-positioned dropdown menus so overflow-x-auto never clips them */}
+      {openMenu === "assignee" && cfg.showAssignee && (
+        <div
+          style={{ top: menuPos.top, left: menuPos.left }}
+          className="fixed z-50 min-w-[220px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
+        >
+          <FilterMenuItem
+            icon={<Users className="h-3.5 w-3.5 text-slate-400" />}
+            label="All Assignees"
+            selected={!filters.assigneeId}
             onClick={() => {
-              setMenuOpen((prev) => !prev);
-              setActiveCategory(null);
+              onChange({ ...filters, assigneeId: "" });
+              closeMenu();
             }}
-            className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-3 text-sm font-medium cursor-pointer transition-colors ${
-              menuOpen
-                ? "border-brand-500 ring-2 ring-brand-500/20 bg-brand-50/50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-900"
-            }`}
-          >
-            <Plus className="h-3.5 w-3.5 text-slate-400" />
-            <span>Filter</span>
-          </button>
-
-          {menuOpen && (
-            <div className="absolute left-0 top-full mt-1 z-50 min-w-[220px] max-w-[280px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm">
-              {activeCategory === null ? (
-                availableCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setActiveCategory(cat.id)}
-                    className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      {cat.icon}
-                      <span>{cat.label}</span>
-                    </span>
-                    <span className="flex items-center gap-1 text-xs text-slate-400">
-                      {cat.activeText && (
-                        <span className="max-w-[90px] truncate text-brand-600 dark:text-brand-400 font-medium">
-                          {cat.activeText}
-                        </span>
-                      )}
-                      <ChevronRight className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setActiveCategory(null)}
-                    className="w-full px-2.5 py-1.5 flex items-center gap-1.5 text-left font-medium text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer mb-0.5"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>
-                      {activeCategory === "status"
-                        ? "Status"
-                        : activeCategory === "assignee"
-                          ? "Assignee"
-                          : activeCategory === "type"
-                            ? "Type"
-                            : "Priority"}
-                    </span>
-                  </button>
-
-                  <div className="max-h-60 overflow-y-auto py-0.5">
-                    {activeCategory === "status" && (
-                      <>
-                        <FilterMenuItem
-                          icon={<CircleDashed className="h-3.5 w-3.5 text-slate-400" />}
-                          label="All Statuses"
-                          selected={!filters.statusId}
-                          onClick={() => {
-                            onChange({ ...filters, statusId: "" });
-                            closeMenu();
-                          }}
-                        />
-                        <FilterMenuItem
-                          icon={<CircleDot className="h-3.5 w-3.5 text-brand-500" />}
-                          label="Hide Done"
-                          selected={filters.statusId === "__not_done__"}
-                          onClick={() => {
-                            onChange({ ...filters, statusId: "__not_done__" });
-                            closeMenu();
-                          }}
-                        />
-                        {facets.statuses.map((st) => (
-                          <FilterMenuItem
-                            key={st.id}
-                            icon={<StatusIcon status={st} />}
-                            label={formatStatusTitleCase(st.name)}
-                            selected={filters.statusId === st.id}
-                            onClick={() => {
-                              onChange({ ...filters, statusId: st.id });
-                              closeMenu();
-                            }}
-                          />
-                        ))}
-                      </>
-                    )}
-
-                    {activeCategory === "assignee" && (
-                      <>
-                        <FilterMenuItem
-                          icon={<Users className="h-3.5 w-3.5 text-slate-400" />}
-                          label="All Assignees"
-                          selected={!filters.assigneeId}
-                          onClick={() => {
-                            onChange({ ...filters, assigneeId: "" });
-                            closeMenu();
-                          }}
-                        />
-                        {currentUser && (
-                          <FilterMenuItem
-                            icon={<UserAvatar user={currentUser} sizeClass="h-4 w-4" />}
-                            label={`${currentUser.displayName} (Me)`}
-                            selected={filters.assigneeId === currentUser.accountId}
-                            onClick={() => {
-                              onChange({
-                                ...filters,
-                                assigneeId: currentUser.accountId,
-                              });
-                              closeMenu();
-                            }}
-                          />
-                        )}
-                        {cfg.showUnassigned && (
-                          <FilterMenuItem
-                            icon={<UserX className="h-3.5 w-3.5 text-slate-400" />}
-                            label="Unassigned"
-                            selected={filters.assigneeId === "__unassigned__"}
-                            onClick={() => {
-                              onChange({
-                                ...filters,
-                                assigneeId: "__unassigned__",
-                              });
-                              closeMenu();
-                            }}
-                          />
-                        )}
-                        {facets.assignees
-                          .filter((a) => a.accountId !== currentUser?.accountId)
-                          .map((a) => (
-                            <FilterMenuItem
-                              key={a.accountId}
-                              icon={<UserAvatar user={a} sizeClass="h-4 w-4" />}
-                              label={a.displayName}
-                              selected={filters.assigneeId === a.accountId}
-                              onClick={() => {
-                                onChange({ ...filters, assigneeId: a.accountId });
-                                closeMenu();
-                              }}
-                            />
-                          ))}
-                      </>
-                    )}
-
-                    {activeCategory === "type" && (
-                      <>
-                        <FilterMenuItem
-                          icon={<Shapes className="h-3.5 w-3.5 text-slate-400" />}
-                          label="All Types"
-                          selected={!filters.hideSubtasks && !filters.issueType}
-                          onClick={() => handleSelectType("")}
-                        />
-                        <FilterMenuItem
-                          icon={<EyeOff className="h-3.5 w-3.5 text-slate-400" />}
-                          label="Hide Sub-tasks"
-                          selected={filters.hideSubtasks}
-                          onClick={() => handleSelectType("__hide_subtasks__")}
-                        />
-                        {facets.issueTypes.map((t) => (
-                          <FilterMenuItem
-                            key={t}
-                            icon={
-                              <IssueTypeIcon
-                                issueType={{ id: t, name: t }}
-                                className="h-3.5 w-3.5"
-                              />
-                            }
-                            label={t}
-                            selected={!filters.hideSubtasks && filters.issueType === t}
-                            onClick={() => handleSelectType(t)}
-                          />
-                        ))}
-                      </>
-                    )}
-
-                    {activeCategory === "priority" && (
-                      <>
-                        <FilterMenuItem
-                          icon={<Flag className="h-3.5 w-3.5 text-slate-400" />}
-                          label="All Priorities"
-                          selected={!filters.priorityId}
-                          onClick={() => {
-                            onChange({ ...filters, priorityId: "" });
-                            closeMenu();
-                          }}
-                        />
-                        {facets.priorities.map((p) => (
-                          <FilterMenuItem
-                            key={p.id}
-                            icon={<PriorityBadge priority={p} showLabel={false} />}
-                            label={p.name}
-                            selected={filters.priorityId === p.id}
-                            onClick={() => {
-                              onChange({ ...filters, priorityId: p.id });
-                              closeMenu();
-                            }}
-                          />
-                        ))}
-                      </>
-                    )}
-
-                    {activeCategory === "epic" && (
-                      <>
-                        <FilterMenuItem
-                          icon={<Zap className="h-3.5 w-3.5 text-slate-400" />}
-                          label="All Epics"
-                          selected={!filters.epicKey}
-                          onClick={() => {
-                            onChange({ ...filters, epicKey: "" });
-                            closeMenu();
-                          }}
-                        />
-                        {facets.epics.map((ep) => (
-                          <FilterMenuItem
-                            key={ep.key}
-                            icon={<Zap className="h-3.5 w-3.5 text-violet-500" />}
-                            label={
-                              ep.summary ? `${ep.key} — ${ep.summary}` : ep.key
-                            }
-                            selected={filters.epicKey === ep.key}
-                            onClick={() => {
-                              onChange({ ...filters, epicKey: ep.key });
-                              closeMenu();
-                            }}
-                          />
-                        ))}
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
+          />
+          {currentUser && (
+            <FilterMenuItem
+              icon={<UserAvatar user={currentUser} sizeClass="h-4 w-4" />}
+              label={`${currentUser.displayName} (Me)`}
+              selected={filters.assigneeId === currentUser.accountId}
+              onClick={() => {
+                onChange({
+                  ...filters,
+                  assigneeId: currentUser.accountId,
+                });
+                closeMenu();
+              }}
+            />
           )}
+          {cfg.showUnassigned && (
+            <FilterMenuItem
+              icon={<UserX className="h-3.5 w-3.5 text-slate-400" />}
+              label="Unassigned"
+              selected={filters.assigneeId === "__unassigned__"}
+              onClick={() => {
+                onChange({
+                  ...filters,
+                  assigneeId: "__unassigned__",
+                });
+                closeMenu();
+              }}
+            />
+          )}
+          {facets.assignees
+            .filter((a) => a.accountId !== currentUser?.accountId)
+            .map((a) => (
+              <FilterMenuItem
+                key={a.accountId}
+                icon={<UserAvatar user={a} sizeClass="h-4 w-4" />}
+                label={a.displayName}
+                selected={filters.assigneeId === a.accountId}
+                onClick={() => {
+                  onChange({
+                    ...filters,
+                    assigneeId: a.accountId,
+                  });
+                  closeMenu();
+                }}
+              />
+            ))}
         </div>
       )}
 
-      {hasStatusFilter && statusLabel && (
-        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
-          {filters.statusId === "__not_done__" ? (
-            <CircleDot className="h-3.5 w-3.5" />
-          ) : selectedStatus ? (
-            <StatusIcon status={selectedStatus} />
-          ) : (
-            <CircleDashed className="h-3.5 w-3.5" />
-          )}
-          <span>{statusLabel}</span>
-          <button
-            type="button"
-            aria-label="Remove status filter"
-            onClick={() => onChange({ ...filters, statusId: "" })}
-            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </span>
-      )}
-
-      {hasAssigneeFilter && assigneeLabel && (
-        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
-          {filters.assigneeId === "__unassigned__" ? (
-            <UserX className="h-3.5 w-3.5" />
-          ) : (
-            <UserAvatar user={selectedAssignee} sizeClass="h-4 w-4" />
-          )}
-          <span className="whitespace-nowrap">{assigneeLabel}</span>
-          <button
-            type="button"
-            aria-label="Remove assignee filter"
-            onClick={() => onChange({ ...filters, assigneeId: "" })}
-            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </span>
-      )}
-
-      {hasTypeFilter && (
-        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
-          {filters.hideSubtasks ? (
-            <EyeOff className="h-3.5 w-3.5" />
-          ) : (
-            <IssueTypeIcon
-              issueType={{ id: filters.issueType, name: filters.issueType }}
-              className="h-3.5 w-3.5"
-            />
-          )}
-          <span>{typeLabel}</span>
-          <button
-            type="button"
-            aria-label="Remove type filter"
-            onClick={() =>
-              onChange({ ...filters, hideSubtasks: false, issueType: "" })
-            }
-            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </span>
-      )}
-
-      {hasPriorityFilter && selectedPriority && (
-        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300">
-          <PriorityBadge priority={selectedPriority} showLabel={false} />
-          <span>{selectedPriority.name}</span>
-          <button
-            type="button"
-            aria-label="Remove priority filter"
-            onClick={() => onChange({ ...filters, priorityId: "" })}
-            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </span>
-      )}
-
-      {hasEpicFilter && (
-        <span className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 text-sm font-medium text-brand-700 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-300 max-w-[220px]">
-          <Zap className="h-3.5 w-3.5 text-violet-500 shrink-0" />
-          <span className="truncate">
-            {facets.epics.find((e) => e.key === filters.epicKey)?.summary ||
-              filters.epicKey}
-          </span>
-          <button
-            type="button"
-            aria-label="Remove epic filter"
-            onClick={() => onChange({ ...filters, epicKey: "" })}
-            className="rounded hover:bg-brand-100 dark:hover:bg-brand-900 p-0.5 cursor-pointer shrink-0"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        </span>
-      )}
-
-      {hasActiveFilter && (
-        <button
-          type="button"
-          onClick={() =>
-            onChange({
-              ...DEFAULT_FILTERS,
-              sprintId: filters.sprintId,
-              myIssuesOnly: view === "my-issues",
-            })
-          }
-          className="shrink-0 h-8 inline-flex items-center gap-1 rounded-md px-2.5 text-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+      {openMenu === "type" && cfg.showType && (
+        <div
+          style={{ top: menuPos.top, left: menuPos.left }}
+          className="fixed z-50 min-w-[200px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
         >
-          <X className="h-3 w-3" /> Clear
-        </button>
+          <FilterMenuItem
+            icon={<Shapes className="h-3.5 w-3.5 text-slate-400" />}
+            label="All Types"
+            selected={!filters.hideSubtasks && !filters.issueType}
+            onClick={() => handleSelectType("")}
+          />
+          <FilterMenuItem
+            icon={<EyeOff className="h-3.5 w-3.5 text-slate-400" />}
+            label="Hide Sub-tasks"
+            selected={filters.hideSubtasks}
+            onClick={() => handleSelectType("__hide_subtasks__")}
+          />
+          {facets.issueTypes.map((t) => (
+            <FilterMenuItem
+              key={t}
+              icon={
+                <IssueTypeIcon
+                  issueType={{ id: t, name: t }}
+                  className="h-3.5 w-3.5"
+                />
+              }
+              label={t}
+              selected={!filters.hideSubtasks && filters.issueType === t}
+              onClick={() => handleSelectType(t)}
+            />
+          ))}
+        </div>
+      )}
+
+      {openMenu === "status" && cfg.showStatus && (
+        <div
+          style={{ top: menuPos.top, left: menuPos.left }}
+          className="fixed z-50 min-w-[200px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
+        >
+          <FilterMenuItem
+            icon={<CircleDashed className="h-3.5 w-3.5 text-slate-400" />}
+            label="All Statuses"
+            selected={!filters.statusId}
+            onClick={() => {
+              onChange({ ...filters, statusId: "" });
+              closeMenu();
+            }}
+          />
+          <FilterMenuItem
+            icon={<CircleDot className="h-3.5 w-3.5 text-brand-500" />}
+            label="Hide Done"
+            selected={filters.statusId === "__not_done__"}
+            onClick={() => {
+              onChange({ ...filters, statusId: "__not_done__" });
+              closeMenu();
+            }}
+          />
+          {facets.statuses.map((st) => (
+            <FilterMenuItem
+              key={st.id}
+              icon={<StatusIcon status={st} />}
+              label={formatStatusTitleCase(st.name)}
+              selected={filters.statusId === st.id}
+              onClick={() => {
+                onChange({ ...filters, statusId: st.id });
+                closeMenu();
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {openMenu === "priority" && cfg.showPriority && (
+        <div
+          style={{ top: menuPos.top, left: menuPos.left }}
+          className="fixed z-50 min-w-[180px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
+        >
+          <FilterMenuItem
+            icon={<Flag className="h-3.5 w-3.5 text-slate-400" />}
+            label="All Priorities"
+            selected={!filters.priorityId}
+            onClick={() => {
+              onChange({ ...filters, priorityId: "" });
+              closeMenu();
+            }}
+          />
+          {facets.priorities.map((p) => (
+            <FilterMenuItem
+              key={p.id}
+              icon={<PriorityBadge priority={p} showLabel={false} />}
+              label={p.name}
+              selected={filters.priorityId === p.id}
+              onClick={() => {
+                onChange({ ...filters, priorityId: p.id });
+                closeMenu();
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {openMenu === "epic" && facets.epics.length > 0 && (
+        <div
+          style={{ top: menuPos.top, left: menuPos.left }}
+          className="fixed z-50 min-w-[200px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
+        >
+          <FilterMenuItem
+            icon={<Zap className="h-3.5 w-3.5 text-slate-400" />}
+            label="All Epics"
+            selected={!filters.epicKey}
+            onClick={() => {
+              onChange({ ...filters, epicKey: "" });
+              closeMenu();
+            }}
+          />
+          {facets.epics.map((ep) => (
+            <FilterMenuItem
+              key={ep.key}
+              icon={<Zap className="h-3.5 w-3.5 text-violet-500" />}
+              label={ep.summary || ep.key}
+              selected={filters.epicKey === ep.key}
+              onClick={() => {
+                onChange({ ...filters, epicKey: ep.key });
+                closeMenu();
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Right: Board summary + Collapse all + View toggle (pinned right) */}
+      {rightControls && (
+        <div className="shrink-0 flex items-center gap-2">{rightControls}</div>
       )}
     </div>
   );
@@ -629,7 +560,7 @@ function FilterMenuItem({
   selected,
   onClick,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
   selected: boolean;
   onClick: () => void;
@@ -638,7 +569,7 @@ function FilterMenuItem({
     <button
       type="button"
       onClick={onClick}
-      className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-2 text-left cursor-pointer ${
+      className={`w-full px-2.5 py-1.5 flex items-center justify-between gap-3 text-left cursor-pointer ${
         selected
           ? "bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 font-medium"
           : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -646,7 +577,7 @@ function FilterMenuItem({
     >
       <span className="flex items-center gap-2 min-w-0">
         <span className="shrink-0 flex items-center">{icon}</span>
-        <span className="truncate">{label}</span>
+        <span className="whitespace-nowrap">{label}</span>
       </span>
       {selected && <Check className="h-3.5 w-3.5 shrink-0 text-brand-600" />}
     </button>
