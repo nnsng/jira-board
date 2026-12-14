@@ -128,6 +128,51 @@ fn build_slim_fields_list(
     fields
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn search_jql_ranked_with_fallback(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    jql_filter: &str,
+    sprint_field_id: &str,
+    story_points_field_id: &str,
+    epic_link_field_id: Option<&str>,
+) -> Result<Vec<JiraIssue>, AppError> {
+    let ranked_jql = format!("{jql_filter} ORDER BY Rank ASC");
+    match search_jql_with_subtasks(
+        client,
+        domain,
+        deployment_type,
+        email,
+        api_token,
+        &ranked_jql,
+        sprint_field_id,
+        story_points_field_id,
+        epic_link_field_id,
+    )
+    .await
+    {
+        Err(AppError::JiraValidationError { .. }) => {
+            let fallback_jql = format!("{jql_filter} ORDER BY updated DESC");
+            search_jql_with_subtasks(
+                client,
+                domain,
+                deployment_type,
+                email,
+                api_token,
+                &fallback_jql,
+                sprint_field_id,
+                story_points_field_id,
+                epic_link_field_id,
+            )
+            .await
+        }
+        other => other,
+    }
+}
+
 async fn search_jql_with_subtasks(
     client: &Client,
     domain: &str,
@@ -238,23 +283,43 @@ async fn search_jql_with_subtasks(
         .collect();
 
     if !to_fetch.is_empty() {
-        let sub_jql = format!("key in ({})", to_fetch.join(","));
-        let sub_body = json!({
-            "jql": sub_jql,
-            "maxResults": 100,
-            "fields": fields_list
-        });
-        if let Ok(sub_json) = send_json(
+        let sub_keys = to_fetch.join(",");
+        let ranked_sub_jql = format!("key in ({sub_keys}) ORDER BY Rank ASC");
+        let sub_json = match send_json(
             client
                 .post(&search_url)
                 .header(CONTENT_TYPE, "application/json")
-                .json(&sub_body),
+                .json(&json!({
+                    "jql": ranked_sub_jql,
+                    "maxResults": 100,
+                    "fields": fields_list
+                })),
             deployment_type,
             email,
             api_token,
         )
         .await
         {
+            Ok(json) => Some(json),
+            Err(AppError::JiraValidationError { .. }) => send_json(
+                client
+                    .post(&search_url)
+                    .header(CONTENT_TYPE, "application/json")
+                    .json(&json!({
+                        "jql": format!("key in ({sub_keys})"),
+                        "maxResults": 100,
+                        "fields": fields_list
+                    })),
+                deployment_type,
+                email,
+                api_token,
+            )
+            .await
+            .ok(),
+            Err(_) => None,
+        };
+
+        if let Some(sub_json) = sub_json {
             let sub_issues = parse_issues_search(
                 &sub_json,
                 sprint_field_id,
@@ -329,14 +394,14 @@ pub async fn fetch_project_bootstrap(
     let (sprint_field_id, story_points_field_id, epic_link_field_id) = custom_fields;
 
     // Phase 1 (Immediate UI): fetch open-sprint issues first for fast initial Board render
-    let jql = format!("project = {project_key} AND sprint in openSprints() ORDER BY updated DESC");
-    let mut issues = search_jql_with_subtasks(
+    let jql_filter = format!("project = {project_key} AND sprint in openSprints()");
+    let mut issues = search_jql_ranked_with_fallback(
         client,
         &domain,
         deployment_type,
         email,
         api_token,
-        &jql,
+        &jql_filter,
         &sprint_field_id,
         &story_points_field_id,
         epic_link_field_id.as_deref(),
@@ -387,16 +452,16 @@ pub async fn fetch_project_backlog(
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
         get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
-    let jql = format!(
-        "project = {project_key} AND (sprint is EMPTY OR sprint not in openSprints()) AND statusCategory != Done ORDER BY updated DESC"
+    let jql_filter = format!(
+        "project = {project_key} AND (sprint is EMPTY OR sprint not in openSprints()) AND statusCategory != Done"
     );
-    search_jql_with_subtasks(
+    search_jql_ranked_with_fallback(
         client,
         &domain,
         deployment_type,
         email,
         api_token,
-        &jql,
+        &jql_filter,
         &sprint_field_id,
         &story_points_field_id,
         epic_link_field_id.as_deref(),
