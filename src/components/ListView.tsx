@@ -6,11 +6,29 @@ import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { StatusBadge, StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
-import { Select } from "./ui/Select";
+import { Select, type SelectOption } from "./ui/Select";
 import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
 import { WorklogPill } from "./ui/WorklogPill";
 
 export type ListGroupBy = "status" | "priority" | "sprint";
+
+export const LIST_GROUP_BY_OPTIONS: SelectOption[] = [
+  {
+    value: "status",
+    label: "Status",
+    icon: <CircleDot className="h-3.5 w-3.5 text-slate-400" />,
+  },
+  {
+    value: "priority",
+    label: "Priority",
+    icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
+  },
+  {
+    value: "sprint",
+    label: "Sprint",
+    icon: <Layers className="h-3.5 w-3.5 text-slate-400" />,
+  },
+];
 
 export interface OrderedIssueItem {
   issue: JiraIssue;
@@ -161,23 +179,7 @@ export function ListView({
               ariaLabel="Group list by"
               value={groupBy}
               onChange={(val) => setGroupBy(val as ListGroupBy)}
-              options={[
-                {
-                  value: "status",
-                  label: "Status",
-                  icon: <CircleDot className="h-3.5 w-3.5 text-slate-400" />,
-                },
-                {
-                  value: "priority",
-                  label: "Priority",
-                  icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
-                },
-                {
-                  value: "sprint",
-                  label: "Sprint",
-                  icon: <Layers className="h-3.5 w-3.5 text-slate-400" />,
-                },
-              ]}
+              options={LIST_GROUP_BY_OPTIONS}
             />
           </div>
         </div>

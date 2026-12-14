@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Check,
   Zap,
+  Search,
 } from "lucide-react";
 import {
   DEFAULT_FILTERS,
@@ -77,6 +78,7 @@ export function FilterBar({
 }: FilterBarProps) {
   const cfg = PAGE_FILTER_CONFIG[view];
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [menuSearch, setMenuSearch] = useState("");
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({
     top: 0,
     left: 0,
@@ -84,7 +86,10 @@ export function FilterBar({
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!openMenu) return;
+    if (!openMenu) {
+      setMenuSearch("");
+      return;
+    }
     function handleMouseDown(e: MouseEvent) {
       if (barRef.current && !barRef.current.contains(e.target as Node)) {
         setOpenMenu(null);
@@ -160,6 +165,7 @@ export function FilterBar({
       setOpenMenu(null);
       return;
     }
+    setMenuSearch("");
     const rect = el.getBoundingClientRect();
     const maxLeft =
       typeof window !== "undefined" ? Math.max(8, window.innerWidth - 260) : rect.left;
@@ -354,67 +360,93 @@ export function FilterBar({
       </div>
 
       {/* Fixed-positioned dropdown menus so overflow-x-auto never clips them */}
-      {openMenu === "assignee" && cfg.showAssignee && (
-        <div
-          style={{ top: menuPos.top, left: menuPos.left }}
-          className="fixed z-50 min-w-[220px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
-        >
-          <FilterMenuItem
-            icon={<Users className="h-3.5 w-3.5 text-slate-400" />}
-            label="All Assignees"
-            selected={!filters.assigneeId}
-            onClick={() => {
-              onChange({ ...filters, assigneeId: "" });
-              closeMenu();
-            }}
-          />
-          {currentUser && (
-            <FilterMenuItem
-              icon={<UserAvatar user={currentUser} sizeClass="h-4 w-4" />}
-              label={`${currentUser.displayName} (Me)`}
-              selected={filters.assigneeId === currentUser.accountId}
-              onClick={() => {
-                onChange({
-                  ...filters,
-                  assigneeId: currentUser.accountId,
-                });
-                closeMenu();
-              }}
+      {openMenu === "assignee" && cfg.showAssignee && (() => {
+        const query = menuSearch.trim().toLowerCase();
+        const showCurrentUser =
+          currentUser &&
+          (!query || currentUser.displayName.toLowerCase().includes(query));
+        const showUnassigned =
+          cfg.showUnassigned && (!query || "unassigned".includes(query));
+        const filteredAssignees = facets.assignees
+          .filter((a) => a.accountId !== currentUser?.accountId)
+          .filter((a) => !query || a.displayName.toLowerCase().includes(query));
+        const hasAnyMatch =
+          !query || showCurrentUser || showUnassigned || filteredAssignees.length > 0;
+
+        return (
+          <div
+            style={{ top: menuPos.top, left: menuPos.left }}
+            className="fixed z-50 min-w-[230px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg text-sm flex flex-col max-h-72"
+          >
+            <FilterMenuSearch
+              placeholder="Search assignee..."
+              value={menuSearch}
+              onChange={setMenuSearch}
             />
-          )}
-          {cfg.showUnassigned && (
-            <FilterMenuItem
-              icon={<UserX className="h-3.5 w-3.5 text-slate-400" />}
-              label="Unassigned"
-              selected={filters.assigneeId === "__unassigned__"}
-              onClick={() => {
-                onChange({
-                  ...filters,
-                  assigneeId: "__unassigned__",
-                });
-                closeMenu();
-              }}
-            />
-          )}
-          {facets.assignees
-            .filter((a) => a.accountId !== currentUser?.accountId)
-            .map((a) => (
-              <FilterMenuItem
-                key={a.accountId}
-                icon={<UserAvatar user={a} sizeClass="h-4 w-4" />}
-                label={a.displayName}
-                selected={filters.assigneeId === a.accountId}
-                onClick={() => {
-                  onChange({
-                    ...filters,
-                    assigneeId: a.accountId,
-                  });
-                  closeMenu();
-                }}
-              />
-            ))}
-        </div>
-      )}
+            <div className="overflow-y-auto py-1 flex-1">
+              {!query && (
+                <FilterMenuItem
+                  icon={<Users className="h-3.5 w-3.5 text-slate-400" />}
+                  label="All Assignees"
+                  selected={!filters.assigneeId}
+                  onClick={() => {
+                    onChange({ ...filters, assigneeId: "" });
+                    closeMenu();
+                  }}
+                />
+              )}
+              {showCurrentUser && (
+                <FilterMenuItem
+                  icon={<UserAvatar user={currentUser} sizeClass="h-4 w-4" />}
+                  label={`${currentUser.displayName} (Me)`}
+                  selected={filters.assigneeId === currentUser.accountId}
+                  onClick={() => {
+                    onChange({
+                      ...filters,
+                      assigneeId: currentUser.accountId,
+                    });
+                    closeMenu();
+                  }}
+                />
+              )}
+              {showUnassigned && (
+                <FilterMenuItem
+                  icon={<UserX className="h-3.5 w-3.5 text-slate-400" />}
+                  label="Unassigned"
+                  selected={filters.assigneeId === "__unassigned__"}
+                  onClick={() => {
+                    onChange({
+                      ...filters,
+                      assigneeId: "__unassigned__",
+                    });
+                    closeMenu();
+                  }}
+                />
+              )}
+              {filteredAssignees.map((a) => (
+                <FilterMenuItem
+                  key={a.accountId}
+                  icon={<UserAvatar user={a} sizeClass="h-4 w-4" />}
+                  label={a.displayName}
+                  selected={filters.assigneeId === a.accountId}
+                  onClick={() => {
+                    onChange({
+                      ...filters,
+                      assigneeId: a.accountId,
+                    });
+                    closeMenu();
+                  }}
+                />
+              ))}
+              {!hasAnyMatch && (
+                <div className="px-3 py-2 text-xs text-slate-400 text-center">
+                  No matching assignees
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {openMenu === "type" && cfg.showType && (
         <div
@@ -517,39 +549,100 @@ export function FilterBar({
         </div>
       )}
 
-      {openMenu === "epic" && facets.epics.length > 0 && (
-        <div
-          style={{ top: menuPos.top, left: menuPos.left }}
-          className="fixed z-50 min-w-[200px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1 text-sm max-h-64 overflow-y-auto"
-        >
-          <FilterMenuItem
-            icon={<Zap className="h-3.5 w-3.5 text-slate-400" />}
-            label="All Epics"
-            selected={!filters.epicKey}
-            onClick={() => {
-              onChange({ ...filters, epicKey: "" });
-              closeMenu();
-            }}
-          />
-          {facets.epics.map((ep) => (
-            <FilterMenuItem
-              key={ep.key}
-              icon={<Zap className="h-3.5 w-3.5 text-violet-500" />}
-              label={ep.summary || ep.key}
-              selected={filters.epicKey === ep.key}
-              onClick={() => {
-                onChange({ ...filters, epicKey: ep.key });
-                closeMenu();
-              }}
+      {openMenu === "epic" && facets.epics.length > 0 && (() => {
+        const query = menuSearch.trim().toLowerCase();
+        const filteredEpics = facets.epics.filter(
+          (ep) =>
+            !query ||
+            (ep.summary || "").toLowerCase().includes(query) ||
+            ep.key.toLowerCase().includes(query),
+        );
+
+        return (
+          <div
+            style={{ top: menuPos.top, left: menuPos.left }}
+            className="fixed z-50 min-w-[230px] w-max max-w-[90vw] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg text-sm flex flex-col max-h-72"
+          >
+            <FilterMenuSearch
+              placeholder="Search epic..."
+              value={menuSearch}
+              onChange={setMenuSearch}
             />
-          ))}
-        </div>
-      )}
+            <div className="overflow-y-auto py-1 flex-1">
+              {!query && (
+                <FilterMenuItem
+                  icon={<Zap className="h-3.5 w-3.5 text-slate-400" />}
+                  label="All Epics"
+                  selected={!filters.epicKey}
+                  onClick={() => {
+                    onChange({ ...filters, epicKey: "" });
+                    closeMenu();
+                  }}
+                />
+              )}
+              {filteredEpics.map((ep) => (
+                <FilterMenuItem
+                  key={ep.key}
+                  icon={<Zap className="h-3.5 w-3.5 text-violet-500" />}
+                  label={ep.summary || ep.key}
+                  selected={filters.epicKey === ep.key}
+                  onClick={() => {
+                    onChange({ ...filters, epicKey: ep.key });
+                    closeMenu();
+                  }}
+                />
+              ))}
+              {filteredEpics.length === 0 && (
+                <div className="px-3 py-2 text-xs text-slate-400 text-center">
+                  No matching epics
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Right: Board summary + Collapse all + View toggle (pinned right) */}
       {rightControls && (
         <div className="shrink-0 flex items-center gap-2">{rightControls}</div>
       )}
+    </div>
+  );
+}
+
+function FilterMenuSearch({
+  placeholder,
+  value,
+  onChange,
+}: {
+  placeholder: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <div className="p-1.5 border-b border-slate-100 dark:border-slate-800 shrink-0">
+      <div className="relative">
+        <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          autoFocus
+          aria-label={placeholder}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full h-7 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 pl-7 pr-6 text-xs focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-colors"
+        />
+        {value && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => onChange("")}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

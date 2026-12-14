@@ -12,8 +12,6 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Rows3,
-  CircleDot,
-  Flag,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -58,7 +56,11 @@ import {
   CommandPalette,
   type CommandPaletteMode,
 } from "./CommandPalette";
-import { ListView, type ListGroupBy } from "./ListView";
+import {
+  LIST_GROUP_BY_OPTIONS,
+  ListView,
+  type ListGroupBy,
+} from "./ListView";
 import { QuickCreateModal } from "./QuickCreateModal";
 import { SettingsModal } from "./SettingsModal";
 import { ShortcutsModal } from "./ShortcutsModal";
@@ -911,29 +913,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                         value={listGroupBy}
                         onChange={(val) => setListGroupBy(val as ListGroupBy)}
                         triggerClassName="h-8 rounded-lg border-slate-200 dark:border-slate-700"
-                        options={[
-                          {
-                            value: "status",
-                            label: "Status",
-                            icon: (
-                              <CircleDot className="h-3.5 w-3.5 text-slate-400" />
-                            ),
-                          },
-                          {
-                            value: "priority",
-                            label: "Priority",
-                            icon: (
-                              <Flag className="h-3.5 w-3.5 text-slate-400" />
-                            ),
-                          },
-                          {
-                            value: "sprint",
-                            label: "Sprint",
-                            icon: (
-                              <Layers className="h-3.5 w-3.5 text-slate-400" />
-                            ),
-                          },
-                        ]}
+                        options={LIST_GROUP_BY_OPTIONS}
                       />
                     </>
                   ) : undefined
