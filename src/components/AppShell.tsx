@@ -12,6 +12,8 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Rows3,
+  CircleDot,
+  Flag,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -56,7 +58,7 @@ import {
   CommandPalette,
   type CommandPaletteMode,
 } from "./CommandPalette";
-import { ListView } from "./ListView";
+import { ListView, type ListGroupBy } from "./ListView";
 import { QuickCreateModal } from "./QuickCreateModal";
 import { SettingsModal } from "./SettingsModal";
 import { ShortcutsModal } from "./ShortcutsModal";
@@ -141,6 +143,10 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const [boardCollapsedLanes, setBoardCollapsedLanes] = usePersistedState<
     Record<string, boolean>
   >(`jiraboard:board:collapsedLanes:${config.activeProjectKey}`, {});
+  const [listGroupBy, setListGroupBy] = usePersistedState<ListGroupBy>(
+    `jiraboard:my-issues:groupBy:${config.activeProjectKey}`,
+    "status",
+  );
 
   const filters = filtersByView[activeView];
   const setFilters = useCallback(
@@ -894,6 +900,42 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                         <span>By Story</span>
                       </button>
                     </>
+                  ) : activeView === "my-issues" ? (
+                    <>
+                      <span className="text-xs text-slate-400 whitespace-nowrap">
+                        {filteredIssues.length} issue
+                        {filteredIssues.length === 1 ? "" : "s"}
+                      </span>
+                      <Select
+                        ariaLabel="Group list by"
+                        value={listGroupBy}
+                        onChange={(val) => setListGroupBy(val as ListGroupBy)}
+                        triggerClassName="h-8 rounded-lg border-slate-200 dark:border-slate-700"
+                        options={[
+                          {
+                            value: "status",
+                            label: "Status",
+                            icon: (
+                              <CircleDot className="h-3.5 w-3.5 text-slate-400" />
+                            ),
+                          },
+                          {
+                            value: "priority",
+                            label: "Priority",
+                            icon: (
+                              <Flag className="h-3.5 w-3.5 text-slate-400" />
+                            ),
+                          },
+                          {
+                            value: "sprint",
+                            label: "Sprint",
+                            icon: (
+                              <Layers className="h-3.5 w-3.5 text-slate-400" />
+                            ),
+                          },
+                        ]}
+                      />
+                    </>
                   ) : undefined
                 }
               />
@@ -920,6 +962,9 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   issues={filteredIssues}
                   selectedIssueKey={focusedIssueKey ?? activeTabKey}
                   hideAssignee
+                  groupBy={listGroupBy}
+                  onGroupByChange={setListGroupBy}
+                  hideToolbar
                   onSelectIssue={handleSelectIssue}
                 />
               )}

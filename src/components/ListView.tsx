@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { usePersistedState } from "../hooks/usePersistedState";
-import { ChevronDown, ChevronRight, CircleDot, Clock, Flag, Layers } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleDot, Clock, Flag, Inbox, Layers } from "lucide-react";
 import { formatSecondsToDuration } from "../lib/worklog";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
@@ -65,6 +65,9 @@ interface ListViewProps {
   issues: JiraIssue[];
   selectedIssueKey?: string | null;
   hideAssignee?: boolean;
+  groupBy?: ListGroupBy;
+  onGroupByChange?: (next: ListGroupBy) => void;
+  hideToolbar?: boolean;
   onSelectIssue: (issueKey: string, openInNewTab: boolean) => void;
 }
 
@@ -73,12 +76,17 @@ export function ListView({
   issues,
   selectedIssueKey,
   hideAssignee = false,
+  groupBy: controlledGroupBy,
+  onGroupByChange,
+  hideToolbar = false,
   onSelectIssue,
 }: ListViewProps) {
-  const [groupBy, setGroupBy] = usePersistedState<ListGroupBy>(
+  const [internalGroupBy, setInternalGroupBy] = usePersistedState<ListGroupBy>(
     projectKey ? `jiraboard:my-issues:groupBy:${projectKey}` : null,
     "status",
   );
+  const groupBy = controlledGroupBy ?? internalGroupBy;
+  const setGroupBy = onGroupByChange ?? setInternalGroupBy;
   const [expandedParents, setExpandedParents] = usePersistedState<
     Record<string, boolean>
   >(
@@ -140,38 +148,40 @@ export function ListView({
 
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-500 dark:text-slate-400">
-          {issues.length} issue{issues.length === 1 ? "" : "s"}
-        </span>
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-slate-500 dark:text-slate-400 font-medium">
-            Group by:
+      {!hideToolbar && (
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-slate-500 dark:text-slate-400">
+            {issues.length} issue{issues.length === 1 ? "" : "s"}
           </span>
-          <Select
-            ariaLabel="Group list by"
-            value={groupBy}
-            onChange={(val) => setGroupBy(val as ListGroupBy)}
-            options={[
-              {
-                value: "status",
-                label: "Status",
-                icon: <CircleDot className="h-3.5 w-3.5 text-slate-400" />,
-              },
-              {
-                value: "priority",
-                label: "Priority",
-                icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
-              },
-              {
-                value: "sprint",
-                label: "Sprint",
-                icon: <Layers className="h-3.5 w-3.5 text-slate-400" />,
-              },
-            ]}
-          />
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">
+              Group by:
+            </span>
+            <Select
+              ariaLabel="Group list by"
+              value={groupBy}
+              onChange={(val) => setGroupBy(val as ListGroupBy)}
+              options={[
+                {
+                  value: "status",
+                  label: "Status",
+                  icon: <CircleDot className="h-3.5 w-3.5 text-slate-400" />,
+                },
+                {
+                  value: "priority",
+                  label: "Priority",
+                  icon: <Flag className="h-3.5 w-3.5 text-slate-400" />,
+                },
+                {
+                  value: "sprint",
+                  label: "Sprint",
+                  icon: <Layers className="h-3.5 w-3.5 text-slate-400" />,
+                },
+              ]}
+            />
+          </div>
         </div>
-      </div>
+      )}
 
       {issues.length > 0 && (
         <div
@@ -215,28 +225,49 @@ export function ListView({
         </div>
       )}
 
-      {groups.map(([groupName, groupIssues]) => (
-        <section
-          key={groupName}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
-        >
-          <header className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              {groupBy === "status" && groupIssues[0] && (
-                <StatusIcon status={groupIssues[0].status} />
-              )}
-              <h3 className="text-sm font-medium tracking-wide text-slate-700 dark:text-slate-300">
-                {groupBy === "status"
-                  ? formatStatusTitleCase(groupName)
-                  : groupName}
-              </h3>
-            </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {groupIssues.length}
-            </span>
-          </header>
+      {groups.map(([groupName, groupIssues]) => {
+        const firstIssue = groupIssues[0];
+        const sprintMeta = groupBy === "sprint" ? firstIssue?.sprint : undefined;
+        return (
+          <section
+            key={groupName}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3"
+          >
+            <header className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {groupBy === "status" && firstIssue && (
+                  <StatusIcon status={firstIssue.status} className="h-4 w-4 shrink-0" />
+                )}
+                {groupBy === "priority" &&
+                  (firstIssue?.priority ? (
+                    <PriorityBadge priority={firstIssue.priority} showLabel={false} />
+                  ) : (
+                    <Flag className="h-4 w-4 text-slate-400 shrink-0" />
+                  ))}
+                {groupBy === "sprint" &&
+                  (sprintMeta ? (
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                        sprintMeta.state.toLowerCase() === "active"
+                          ? "bg-emerald-500"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                  ) : (
+                    <Inbox className="h-4 w-4 text-slate-400 shrink-0" />
+                  ))}
+                <h2 className="text-base font-semibold truncate min-w-0 text-slate-800 dark:text-slate-100">
+                  {groupBy === "status"
+                    ? formatStatusTitleCase(groupName)
+                    : groupName}
+                </h2>
+              </div>
+              <span className="text-xs text-slate-400 tabular-nums shrink-0">
+                {groupIssues.length}
+              </span>
+            </header>
 
-          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800 pt-1">
             {orderWithSubtasks(groupIssues).map(
               ({ issue, isNestedChild, subtaskCount, doneSubtaskCount }) => {
                 if (
@@ -341,7 +372,8 @@ export function ListView({
             })}
           </ul>
         </section>
-      ))}
+        );
+      })}
 
       {groups.length === 0 && (
         <div className="py-16 text-center text-sm text-slate-500">
