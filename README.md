@@ -75,6 +75,12 @@ npm run tauri build
 
 The installer output is generated under `src-tauri/target/release/bundle/nsis/`.
 
+- Build and launch the NSIS installer automatically (pass `-- --silent` for silent `/S` install):
+
+```bash
+npm run build:install
+```
+
 ## Testing & Type Checking
 
 ```bash

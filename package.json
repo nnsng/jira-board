@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "tauri": "tauri",
-    "tauri:dev": "tauri dev -c src-tauri/tauri.dev.conf.json"
+    "tauri:dev": "tauri dev -c src-tauri/tauri.dev.conf.json",
+    "build:install": "sh scripts/build-and-install.sh"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.66.0",
