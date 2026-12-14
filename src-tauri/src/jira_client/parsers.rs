@@ -170,6 +170,22 @@ pub fn parse_issues_search(
     items
         .iter()
         .filter_map(|item| {
+            parse_single_issue(
+                item,
+                sprint_field_id,
+                story_points_field_id,
+                epic_link_field_id,
+            )
+        })
+        .collect()
+}
+
+pub fn parse_single_issue(
+    item: &Value,
+    sprint_field_id: &str,
+    story_points_field_id: &str,
+    epic_link_field_id: Option<&str>,
+) -> Option<JiraIssue> {
             let id = item.get("id")?.as_str()?.to_string();
             let key = item.get("key")?.as_str()?.to_string();
             let fields = item.get("fields")?;
@@ -294,8 +310,6 @@ pub fn parse_issues_search(
                 time_tracking,
                 updated,
             })
-        })
-        .collect()
 }
 
 pub(super) fn detect_custom_fields(

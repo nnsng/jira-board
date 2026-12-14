@@ -9,6 +9,51 @@ interface RichTextViewProps {
   onOpenAttachment?: (attachment: JiraAttachment) => void;
 }
 
+interface InlineImageButtonProps {
+  attachment: JiraAttachment;
+  label: string;
+  onOpenAttachment?: (attachment: JiraAttachment) => void;
+}
+
+function InlineImageButton({
+  attachment,
+  label,
+  onOpenAttachment,
+}: InlineImageButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpenAttachment?.(attachment)}
+      className="inline-flex items-center gap-1 rounded bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline mx-0.5"
+    >
+      <ImageIcon className="h-3 w-3 shrink-0" />
+      {label}
+    </button>
+  );
+}
+
+interface ExternalLinkProps {
+  href: string;
+  children: ReactNode;
+}
+
+function ExternalLink({ href, children }: ExternalLinkProps) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => {
+        e.preventDefault();
+        void openExternalUrl(href);
+      }}
+      className="text-brand-600 dark:text-brand-400 hover:underline break-all"
+    >
+      {children}
+    </a>
+  );
+}
+
 function renderInlineTokens(
   line: string,
   attachments: JiraAttachment[],
@@ -45,15 +90,12 @@ function renderInlineTokens(
         } satisfies JiraAttachment);
 
       nodes.push(
-        <button
+        <InlineImageButton
           key={`img-${keyIdx++}`}
-          type="button"
-          onClick={() => onOpenAttachment?.(matchedAtt)}
-          className="inline-flex items-center gap-1 rounded bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline mx-0.5"
-        >
-          <ImageIcon className="h-3 w-3 shrink-0" />
-          {matchedAtt.filename}
-        </button>,
+          attachment={matchedAtt}
+          label={matchedAtt.filename}
+          onOpenAttachment={onOpenAttachment}
+        />,
       );
     } else if (g.mdImgAlt !== undefined && g.mdImgUrl !== undefined) {
       // Markdown image: ![alt](url)
@@ -70,15 +112,12 @@ function renderInlineTokens(
         } satisfies JiraAttachment);
 
       nodes.push(
-        <button
+        <InlineImageButton
           key={`mdimg-${keyIdx++}`}
-          type="button"
-          onClick={() => onOpenAttachment?.(matchedAtt)}
-          className="inline-flex items-center gap-1 rounded bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline mx-0.5"
-        >
-          <ImageIcon className="h-3 w-3 shrink-0" />
-          {alt}
-        </button>,
+          attachment={matchedAtt}
+          label={alt}
+          onOpenAttachment={onOpenAttachment}
+        />,
       );
     } else if (g.mention !== undefined) {
       // Jira mention: [~username]
@@ -92,57 +131,24 @@ function renderInlineTokens(
       );
     } else if (g.jLabel !== undefined && g.jUrl !== undefined) {
       // Jira link: [label|url]
-      const url = g.jUrl;
       nodes.push(
-        <a
-          key={`jlink-${keyIdx++}`}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => {
-            e.preventDefault();
-            void openExternalUrl(url);
-          }}
-          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
-        >
+        <ExternalLink key={`jlink-${keyIdx++}`} href={g.jUrl}>
           {g.jLabel}
-        </a>,
+        </ExternalLink>,
       );
     } else if (g.mdLabel !== undefined && g.mdUrl !== undefined) {
       // Markdown link: [label](url)
-      const url = g.mdUrl;
       nodes.push(
-        <a
-          key={`mlink-${keyIdx++}`}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => {
-            e.preventDefault();
-            void openExternalUrl(url);
-          }}
-          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
-        >
+        <ExternalLink key={`mlink-${keyIdx++}`} href={g.mdUrl}>
           {g.mdLabel}
-        </a>,
+        </ExternalLink>,
       );
     } else if (g.jBracketUrl !== undefined) {
       // Jira bracket link: [https://...]
-      const url = g.jBracketUrl;
       nodes.push(
-        <a
-          key={`burl-${keyIdx++}`}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => {
-            e.preventDefault();
-            void openExternalUrl(url);
-          }}
-          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
-        >
-          {url}
-        </a>,
+        <ExternalLink key={`burl-${keyIdx++}`} href={g.jBracketUrl}>
+          {g.jBracketUrl}
+        </ExternalLink>,
       );
     } else if (g.wikiCode !== undefined || g.mdCode !== undefined) {
       // Inline code: {{code}} or `code`
@@ -159,19 +165,9 @@ function renderInlineTokens(
       const trimmedUrl = g.bareUrl.replace(/[.,;:!?]+$/, "");
       const trailing = g.bareUrl.slice(trimmedUrl.length);
       nodes.push(
-        <a
-          key={`url-${keyIdx++}`}
-          href={trimmedUrl}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => {
-            e.preventDefault();
-            void openExternalUrl(trimmedUrl);
-          }}
-          className="text-brand-600 dark:text-brand-400 hover:underline break-all"
-        >
+        <ExternalLink key={`url-${keyIdx++}`} href={trimmedUrl}>
           {trimmedUrl}
-        </a>,
+        </ExternalLink>,
       );
       if (trailing) nodes.push(trailing);
     } else if (g.boldDouble !== undefined || g.boldSingle !== undefined) {

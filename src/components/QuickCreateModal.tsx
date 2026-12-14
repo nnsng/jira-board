@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Loader2, Plus, Minus, Inbox, Zap } from "lucide-react";
+import { AlertCircle, Loader2, Plus, Minus, Inbox, Zap } from "lucide-react";
 import { markdownToAdf } from "../lib/adf";
+import { parseAppError } from "../lib/tauri";
 import type {
   CreateIssuePayload,
   JiraEpic,
+  JiraPriority,
   JiraSprint,
   JiraUser,
 } from "../types/jira";
@@ -17,7 +19,7 @@ import { Select } from "./ui/Select";
 
 interface QuickCreateModalProps {
   projectKey: string;
-  availablePriorities: { id: string; name: string }[];
+  availablePriorities: JiraPriority[];
   availableSprints: JiraSprint[];
   availableEpics?: JiraEpic[];
   currentUser?: JiraUser | null;
@@ -46,11 +48,13 @@ export function QuickCreateModal({
   const [sprintId, setSprintId] = useState<string>("");
   const [epicKey, setEpicKey] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!summary.trim()) return;
 
+    setError(null);
     setSubmitting(true);
     try {
       await onCreate({
@@ -68,6 +72,8 @@ export function QuickCreateModal({
         parentKey: parentIssue?.key,
       });
       onClose();
+    } catch (err) {
+      setError(parseAppError(err).message);
     } finally {
       setSubmitting(false);
     }
@@ -256,6 +262,16 @@ export function QuickCreateModal({
                   })),
                 ]}
               />
+            </div>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 px-3 py-2 text-xs text-red-700 dark:text-red-300"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 

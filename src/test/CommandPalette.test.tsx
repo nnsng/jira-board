@@ -1,7 +1,18 @@
 import { describe, it, expect, vi } from "vitest";
+import type { ReactElement } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CommandPalette } from "../components/CommandPalette";
 import type { JiraIssue, JiraStatus } from "../types/jira";
+
+function renderWithQuery(ui: ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 const STATUSES: JiraStatus[] = [
   { id: "1", name: "To Do", statusCategory: "To Do" },
@@ -35,7 +46,7 @@ describe("CommandPalette", () => {
     const onSelectIssue = vi.fn();
     const onClose = vi.fn();
 
-    render(
+    renderWithQuery(
       <CommandPalette
         open
         onClose={onClose}
@@ -84,7 +95,7 @@ describe("CommandPalette", () => {
     const onSelectIssue = vi.fn();
     const onClose = vi.fn();
 
-    render(
+    renderWithQuery(
       <CommandPalette
         open
         onClose={onClose}
@@ -123,7 +134,7 @@ describe("CommandPalette", () => {
     const onUpdateIssue = vi.fn();
     const onClose = vi.fn();
 
-    render(
+    renderWithQuery(
       <CommandPalette
         open
         initialMode="priority"

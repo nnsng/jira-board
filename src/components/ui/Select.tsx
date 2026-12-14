@@ -1,7 +1,7 @@
 import {
+  useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check } from "lucide-react";
+import { useFloatingMenu } from "../../hooks/useFloatingMenu";
 
 export interface SelectOption {
   value: string;
@@ -39,13 +40,6 @@ export function Select({
 }: SelectProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [menuStyle, setMenuStyle] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    minWidth: number;
-    maxWidth: number;
-  }>({ top: 0, left: 0, minWidth: 0, maxWidth: 320 });
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -62,64 +56,33 @@ export function Select({
     setOpen(true);
   }
 
-  function closeMenu(restoreFocus = false) {
+  const closeMenu = useCallback((restoreFocus = false) => {
     setOpen(false);
     setActiveIndex(-1);
     if (restoreFocus) {
       buttonRef.current?.focus();
     }
-  }
+  }, []);
+
+  const handleCloseWithoutFocus = useCallback(() => closeMenu(false), [closeMenu]);
+  const handleEscape = useCallback(() => closeMenu(true), [closeMenu]);
+
+  const menuStyle = useFloatingMenu({
+    open,
+    onClose: handleCloseWithoutFocus,
+    onEscape: handleEscape,
+    closeOnTab: true,
+    triggerRef: buttonRef,
+    menuRef,
+    containerRef,
+    estimatedHeight: Math.min(options.length * 36 + 12, 240),
+    repositionKey: options.length,
+  });
 
   function commitOption(opt: SelectOption) {
     onChange(opt.value);
     closeMenu(true);
   }
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    function updatePosition() {
-      const btn = buttonRef.current;
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const viewportMargin = 8;
-      const maxViewportWidth = Math.max(
-        0,
-        window.innerWidth - viewportMargin * 2,
-      );
-      const maxWidth = Math.min(
-        Math.max(rect.width, 320),
-        maxViewportWidth || Math.max(rect.width, 320),
-      );
-      const menuWidth = menuRef.current?.offsetWidth || rect.width;
-      const effectiveWidth = Math.min(
-        Math.max(rect.width, menuWidth),
-        maxWidth,
-      );
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const estimatedHeight = Math.min(options.length * 36 + 12, 240);
-      const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
-      const maxLeft = Math.max(
-        viewportMargin,
-        window.innerWidth - effectiveWidth - viewportMargin,
-      );
-
-      setMenuStyle({
-        ...(openUpward
-          ? { bottom: window.innerHeight - rect.top + 4 }
-          : { top: rect.bottom + 4 }),
-        left: Math.max(viewportMargin, Math.min(rect.left, maxLeft)),
-        minWidth: rect.width,
-        maxWidth,
-      });
-    }
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [open, options.length]);
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
@@ -128,36 +91,6 @@ export function Select({
       | undefined;
     activeEl?.scrollIntoView?.({ block: "nearest" });
   }, [open, activeIndex]);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleOutside(e: MouseEvent | TouchEvent) {
-      const target = e.target as Node;
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        (!menuRef.current || !menuRef.current.contains(target))
-      ) {
-        closeMenu(false);
-      }
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        closeMenu(true);
-      } else if (e.key === "Tab") {
-        closeMenu(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("touchstart", handleOutside, { passive: true });
-    window.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("touchstart", handleOutside);
-      window.removeEventListener("keydown", handleKey);
-    };
-  }, [open]);
 
   function handleTriggerKeyDown(e: ReactKeyboardEvent<HTMLButtonElement>) {
     if (options.length === 0) return;

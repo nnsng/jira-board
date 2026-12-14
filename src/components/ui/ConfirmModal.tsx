@@ -39,15 +39,16 @@ export function ConfirmModal({
           >
             Cancel
           </Button>
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="sm"
             disabled={loading}
             onClick={onConfirm}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 h-8 text-sm font-medium text-white hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40 disabled:opacity-50 transition-colors cursor-pointer"
+            className="cursor-pointer"
           >
             {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

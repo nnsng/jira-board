@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
+import {
+  ConnectionFeedbackBanner,
+  JiraDeploymentToggle,
+} from "./JiraConnectionParts";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { WindowControls } from "./WindowControls";
@@ -24,16 +28,6 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
     null,
   );
   const [error, setError] = useState<AppError | null>(null);
-
-  function handleDomainChange(value: string) {
-    setJiraDomain(value);
-    const trimmed = value.trim().toLowerCase();
-    if (trimmed.includes(".") && !trimmed.includes("atlassian.net")) {
-      setDeploymentType("datacenter");
-    } else if (trimmed.includes("atlassian.net")) {
-      setDeploymentType("cloud");
-    }
-  }
 
   async function handleTestConnection() {
     setError(null);
@@ -115,35 +109,11 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Jira Type
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setDeploymentType("cloud")}
-                className={`h-9 rounded-lg border px-3 text-sm font-medium transition-colors ${
-                  deploymentType === "cloud"
-                    ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
-                }`}
-              >
-                Jira Cloud (API Token)
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeploymentType("datacenter")}
-                className={`h-9 rounded-lg border px-3 text-sm font-medium transition-colors ${
-                  deploymentType === "datacenter"
-                    ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
-                }`}
-              >
-                Data Center / Server (PAT)
-              </button>
-            </div>
-          </div>
+          <JiraDeploymentToggle
+            value={deploymentType}
+            onChange={setDeploymentType}
+            textSizeClass="text-sm"
+          />
 
           <div className="space-y-1.5">
             <label
@@ -162,7 +132,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
                   : "company.atlassian.net"
               }
               value={jiraDomain}
-              onChange={(e) => handleDomainChange(e.target.value)}
+              onChange={(e) => setJiraDomain(e.target.value)}
             />
           </div>
 
@@ -224,30 +194,11 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
             />
           </div>
 
-          {testResult && (
-            <div
-              role="status"
-              className="flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300"
-            >
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
-                Connected as <strong>{testResult.displayName}</strong>
-              </span>
-            </div>
-          )}
-
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-3 py-2 text-sm text-red-700 dark:text-red-300"
-            >
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-medium">{error.kind}: </span>
-                <span>{error.message}</span>
-              </div>
-            </div>
-          )}
+          <ConnectionFeedbackBanner
+            testResult={testResult}
+            error={error}
+            textSizeClass="text-sm"
+          />
 
           <div className="flex items-center justify-between pt-2 gap-3">
             <Button

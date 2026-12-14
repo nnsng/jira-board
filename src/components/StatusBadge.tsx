@@ -9,6 +9,7 @@ import {
   FlaskConical,
   XCircle,
 } from "lucide-react";
+import { isDoneStatus } from "../lib/status";
 import type { JiraStatus } from "../types/jira";
 
 export interface StatusAppearance {
@@ -89,7 +90,7 @@ export function getStatusAppearance(status: JiraStatus): StatusAppearance {
     };
   }
 
-  if (cat === "done" || cat === "complete" || name === "done" || name === "closed") {
+  if (isDoneStatus(status) || name === "done" || name === "closed") {
     return {
       badgeClass:
         "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900",

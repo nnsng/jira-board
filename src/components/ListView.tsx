@@ -1,14 +1,17 @@
 import { useMemo } from "react";
 import { usePersistedState } from "../hooks/usePersistedState";
-import { ChevronDown, ChevronRight, CircleDot, Clock, Flag, Inbox, Layers } from "lucide-react";
-import { formatSecondsToDuration } from "../lib/worklog";
+import { CircleDot, Clock, Flag, Inbox, Layers } from "lucide-react";
+import {
+  calculateTimeTrackingProgress,
+  formatSecondsToDuration,
+} from "../lib/worklog";
+import { isDoneStatus } from "../lib/status";
 import type { JiraIssue } from "../types/jira";
-import { IssueTypeIcon } from "./IssueTypeBadge";
-import { StatusBadge, StatusIcon, formatStatusTitleCase } from "./StatusBadge";
+import { IssueListRow } from "./IssueListRow";
 import { PriorityBadge } from "./PriorityBadge";
+import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { Select, type SelectOption } from "./ui/Select";
-import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
-import { WorklogPill } from "./ui/WorklogPill";
+import { TimeTrackingBar } from "./ui/TimeTrackingBar";
 
 export type ListGroupBy = "status" | "priority" | "sprint";
 
@@ -56,8 +59,7 @@ export function orderWithSubtasks(issues: JiraIssue[]): OrderedIssueItem[] {
   for (const parent of topLevel) {
     const children = childrenByParent.get(parent.key);
     const doneSubtaskCount =
-      children?.filter((c) => c.status.statusCategory.toLowerCase() === "done")
-        .length ?? 0;
+      children?.filter((c) => isDoneStatus(c.status)).length ?? 0;
     ordered.push({
       issue: parent,
       isNestedChild: false,
@@ -147,14 +149,11 @@ export function ListView({
       loggedSeconds += issue.timeTracking?.timeSpentSeconds ?? 0;
       remainingSeconds += issue.timeTracking?.remainingEstimateSeconds ?? 0;
     }
-    const denomSeconds =
-      originalSeconds > 0 ? originalSeconds : loggedSeconds + remainingSeconds;
-    const progressPct =
-      denomSeconds > 0
-        ? Math.min(100, Math.round((loggedSeconds / denomSeconds) * 100))
-        : 0;
-    const isOverEstimate =
-      originalSeconds > 0 && loggedSeconds > originalSeconds;
+    const { progressPct, isOverEstimate } = calculateTimeTrackingProgress(
+      originalSeconds,
+      loggedSeconds,
+      remainingSeconds,
+    );
     return {
       originalSeconds,
       loggedSeconds,
@@ -216,14 +215,10 @@ export function ListView({
               {timeTotals.progressPct}%
             </span>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${
-                timeTotals.isOverEstimate ? "bg-amber-500" : "bg-brand-500"
-              }`}
-              style={{ width: `${timeTotals.progressPct}%` }}
-            />
-          </div>
+          <TimeTrackingBar
+            progressPct={timeTotals.progressPct}
+            isOverEstimate={timeTotals.isOverEstimate}
+          />
         </div>
       )}
 
@@ -279,98 +274,26 @@ export function ListView({
                 ) {
                   return null;
                 }
-                const selected = selectedIssueKey === issue.key;
-                const isExpanded = Boolean(expandedParents[issue.key]);
                 return (
-                  <li
+                  <IssueListRow
                     key={issue.id}
-                    data-issue-key={issue.key}
-                    onClick={(e) => onSelectIssue(issue.key, e.ctrlKey)}
-                    className={`py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${
-                      isNestedChild
-                        ? "pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70 bg-slate-50/80 dark:bg-slate-900/60"
-                        : "pl-3.5"
-                    } ${
-                      selected
-                        ? "bg-brand-50/70 dark:bg-brand-950/30"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <div className="flex-1 flex items-center gap-2.5 min-w-0 overflow-hidden">
-                      {subtaskCount > 0 ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleParentSubtasks(issue.key);
-                          }}
-                          title={
-                            isExpanded ? "Hide subtasks" : "Show subtasks"
-                          }
-                          aria-label={`Toggle subtasks for ${issue.key}`}
-                          className="inline-flex items-center justify-center rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 transition-colors"
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="h-4 w-4" />
-                          ) : (
-                            <ChevronRight className="h-4 w-4" />
-                          )}
-                        </button>
-                      ) : !isNestedChild ? (
-                        <span className="w-6 shrink-0" />
-                      ) : null}
-                      <IssueTypeIcon issueType={issue.issueType} />
-                      <span className="w-24 shrink-0 font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                        {issue.key}
-                      </span>
-                      <span
-                        className={`truncate ${
-                          isNestedChild
-                            ? "font-normal text-slate-700 dark:text-slate-200"
-                            : "font-medium text-slate-900 dark:text-slate-100"
-                        }`}
-                      >
-                        {issue.summary}
-                      </span>
-                    </div>
-
-                  <div className="flex items-center gap-2.5 shrink-0 text-[13px] text-slate-500">
-                    <div className="w-24 flex items-center justify-end">
-                      <WorklogPill timeTracking={issue.timeTracking} />
-                    </div>
-                    <div className="w-16 flex items-center justify-end">
-                      {subtaskCount > 0 && (
-                        <SubtaskProgressPill
-                          doneCount={doneSubtaskCount}
-                          totalCount={subtaskCount}
-                          expanded={isExpanded}
-                          onClick={() => toggleParentSubtasks(issue.key)}
-                        />
-                      )}
-                    </div>
-                    <div className="w-20 flex items-center">
-                      {issue.priority && (
-                        <PriorityBadge priority={issue.priority} />
-                      )}
-                    </div>
-                    <div className="w-14 flex items-center justify-center">
-                      {issue.storyPoints !== undefined && (
-                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                          {issue.storyPoints} pts
+                    issue={issue}
+                    isNestedChild={isNestedChild}
+                    subtaskCount={subtaskCount}
+                    doneSubtaskCount={doneSubtaskCount}
+                    isParentExpanded={Boolean(expandedParents[issue.key])}
+                    onToggleSubtasks={toggleParentSubtasks}
+                    selected={selectedIssueKey === issue.key}
+                    onSelect={onSelectIssue}
+                    assigneeSlot={
+                      !hideAssignee && (
+                        <span className="w-28 truncate text-right">
+                          {issue.assignee?.displayName ?? "Unassigned"}
                         </span>
-                      )}
-                    </div>
-                    <div className="w-28 flex items-center justify-end">
-                      <StatusBadge status={issue.status} />
-                    </div>
-                    {!hideAssignee && (
-                      <span className="w-28 truncate text-right">
-                        {issue.assignee?.displayName ?? "Unassigned"}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              );
+                      )
+                    }
+                  />
+                );
             })}
           </ul>
         </section>

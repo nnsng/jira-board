@@ -49,6 +49,26 @@ pub(super) fn set_cached_board_id(cache_key: String, id: u64) {
     }
 }
 
+fn get_ttl_cached<V: Clone>(
+    select: impl FnOnce(&JiraMetadataCache) -> &HashMap<String, (Instant, V)>,
+    cache_key: &str,
+    ttl: Duration,
+) -> Option<V> {
+    let guard = metadata_cache().read().ok()?;
+    let (fetched_at, val) = select(&guard).get(cache_key)?;
+    (fetched_at.elapsed() < ttl).then(|| val.clone())
+}
+
+fn insert_ttl_cached<V>(
+    select_mut: impl FnOnce(&mut JiraMetadataCache) -> &mut HashMap<String, (Instant, V)>,
+    cache_key: String,
+    val: V,
+) {
+    if let Ok(mut guard) = metadata_cache().write() {
+        select_mut(&mut guard).insert(cache_key, (Instant::now(), val));
+    }
+}
+
 pub(super) async fn get_custom_fields(
     client: &Client,
     domain: &str,
@@ -58,23 +78,15 @@ pub(super) async fn get_custom_fields(
 ) -> CustomFieldIds {
     let api_ver = api_version(deployment_type);
     let cache_key = format!("{domain}|{api_ver}");
-    if let Ok(guard) = metadata_cache().read() {
-        if let Some((fetched_at, ids)) = guard.custom_fields.get(&cache_key) {
-            if fetched_at.elapsed() < FIELD_CACHE_TTL {
-                return ids.clone();
-            }
-        }
+    if let Some(ids) = get_ttl_cached(|c| &c.custom_fields, &cache_key, FIELD_CACHE_TTL) {
+        return ids;
     }
 
     let fields_url = format!("https://{domain}/rest/api/{api_ver}/field");
     match send_json(client.get(fields_url), deployment_type, email, api_token).await {
         Ok(fields_json) => {
             let ids = detect_custom_fields(Some(&fields_json));
-            if let Ok(mut guard) = metadata_cache().write() {
-                guard
-                    .custom_fields
-                    .insert(cache_key, (Instant::now(), ids.clone()));
-            }
+            insert_ttl_cached(|c| &mut c.custom_fields, cache_key, ids.clone());
             ids
         }
         Err(_) => detect_custom_fields(None),
@@ -90,22 +102,14 @@ pub(super) async fn get_myself_cached(
 ) -> Result<JiraUser, AppError> {
     let api_ver = api_version(deployment_type);
     let cache_key = format!("{domain}|{api_ver}|{email}");
-    if let Ok(guard) = metadata_cache().read() {
-        if let Some((fetched_at, user)) = guard.myself.get(&cache_key) {
-            if fetched_at.elapsed() < METADATA_CACHE_TTL {
-                return Ok(user.clone());
-            }
-        }
+    if let Some(user) = get_ttl_cached(|c| &c.myself, &cache_key, METADATA_CACHE_TTL) {
+        return Ok(user);
     }
 
     let myself_url = format!("https://{domain}/rest/api/{api_ver}/myself");
     let res = send_json(client.get(myself_url), deployment_type, email, api_token).await?;
     let user = parse_myself(&res)?;
-    if let Ok(mut guard) = metadata_cache().write() {
-        guard
-            .myself
-            .insert(cache_key, (Instant::now(), user.clone()));
-    }
+    insert_ttl_cached(|c| &mut c.myself, cache_key, user.clone());
     Ok(user)
 }
 
@@ -119,12 +123,8 @@ pub(super) async fn get_project_cached(
 ) -> Option<JiraProjectInfo> {
     let api_ver = api_version(deployment_type);
     let cache_key = format!("{domain}|{api_ver}|{project_key}");
-    if let Ok(guard) = metadata_cache().read() {
-        if let Some((fetched_at, info)) = guard.projects.get(&cache_key) {
-            if fetched_at.elapsed() < METADATA_CACHE_TTL {
-                return info.clone();
-            }
-        }
+    if let Some(info) = get_ttl_cached(|c| &c.projects, &cache_key, METADATA_CACHE_TTL) {
+        return info;
     }
 
     let encoded_key = urlencoding::encode(project_key);
@@ -134,11 +134,7 @@ pub(super) async fn get_project_cached(
         .ok()
         .and_then(|v| parse_project_info(&v, project_key));
     if info.is_some() {
-        if let Ok(mut guard) = metadata_cache().write() {
-            guard
-                .projects
-                .insert(cache_key, (Instant::now(), info.clone()));
-        }
+        insert_ttl_cached(|c| &mut c.projects, cache_key, info.clone());
     }
     info
 }
@@ -153,12 +149,8 @@ pub(super) async fn get_statuses_cached(
 ) -> Result<Vec<JiraStatus>, AppError> {
     let api_ver = api_version(deployment_type);
     let cache_key = format!("{domain}|{api_ver}|{project_key}");
-    if let Ok(guard) = metadata_cache().read() {
-        if let Some((fetched_at, statuses)) = guard.statuses.get(&cache_key) {
-            if fetched_at.elapsed() < METADATA_CACHE_TTL {
-                return Ok(statuses.clone());
-            }
-        }
+    if let Some(statuses) = get_ttl_cached(|c| &c.statuses, &cache_key, METADATA_CACHE_TTL) {
+        return Ok(statuses);
     }
 
     let encoded_key = urlencoding::encode(project_key);
@@ -167,11 +159,7 @@ pub(super) async fn get_statuses_cached(
     let res = send_json(client.get(statuses_url), deployment_type, email, api_token).await?;
     let statuses = parse_project_statuses(&res);
     if !statuses.is_empty() {
-        if let Ok(mut guard) = metadata_cache().write() {
-            guard
-                .statuses
-                .insert(cache_key, (Instant::now(), statuses.clone()));
-        }
+        insert_ttl_cached(|c| &mut c.statuses, cache_key, statuses.clone());
     }
     Ok(statuses)
 }

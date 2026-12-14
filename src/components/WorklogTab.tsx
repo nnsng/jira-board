@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Clock, Loader2, Pencil, Plus, Trash2, Check, X } from "lucide-react";
 import { adfToMarkdown } from "../lib/adf";
 import {
+  calculateTimeTrackingProgress,
   formatDisplayDateTime,
   formatSecondsToDuration,
   isValidJiraDuration,
   toJiraStartedTimestamp,
   toLocalDateTimeInputValue,
 } from "../lib/worklog";
+import { TimeTrackingBar } from "./ui/TimeTrackingBar";
 import type {
   JiraAttachment,
   JiraTimeTracking,
@@ -22,7 +24,6 @@ import { FormattedDateInput, Input } from "./ui/Input";
 const QUICK_DURATIONS = ["15m", "30m", "1h", "2h", "4h"] as const;
 
 interface WorklogTabProps {
-  issueKey: string;
   isLoading: boolean;
   isError: boolean;
   errorMessage?: string;
@@ -74,18 +75,12 @@ export function WorklogTab({
     timeTracking?.timeSpent ?? formatSecondsToDuration(totalLoggedSeconds);
   const originalSeconds = timeTracking?.originalEstimateSeconds ?? 0;
   const remainingSeconds = timeTracking?.remainingEstimateSeconds ?? 0;
-  const denomSeconds =
-    originalSeconds > 0
-      ? originalSeconds
-      : totalLoggedSeconds + remainingSeconds;
-  const progressPct =
-    denomSeconds > 0
-      ? Math.min(100, Math.round((totalLoggedSeconds / denomSeconds) * 100))
-      : totalLoggedSeconds > 0
-        ? 100
-        : 0;
-  const isOverEstimate =
-    originalSeconds > 0 && totalLoggedSeconds > originalSeconds;
+  const { progressPct, isOverEstimate } = calculateTimeTrackingProgress(
+    originalSeconds,
+    totalLoggedSeconds,
+    remainingSeconds,
+    true,
+  );
 
   async function handleSubmitNew() {
     if (!onAddWorklog) return;
@@ -176,14 +171,10 @@ export function WorklogTab({
             )}
           </div>
         </div>
-        <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all ${
-              isOverEstimate ? "bg-amber-500" : "bg-brand-500"
-            }`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+        <TimeTrackingBar
+          progressPct={progressPct}
+          isOverEstimate={isOverEstimate}
+        />
       </div>
 
       {/* Worklog List */}

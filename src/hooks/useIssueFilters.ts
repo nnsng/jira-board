@@ -1,8 +1,11 @@
 import { useMemo } from "react";
 import { getPriorityRank } from "../components/PriorityBadge";
+import { isSubtaskIssue } from "../lib/issue";
+import { sortStatusesByWorkflow } from "../lib/status";
 import type {
   JiraEpic,
   JiraIssue,
+  JiraPriority,
   JiraSprint,
   JiraStatus,
   JiraUser,
@@ -36,39 +39,12 @@ export interface FilterFacets {
   assignees: JiraUser[];
   sprints: JiraSprint[];
   statuses: JiraStatus[];
-  priorities: { id: string; name: string }[];
+  priorities: JiraPriority[];
   issueTypes: string[];
   epics: JiraEpic[];
 }
 
-function getStatusCategoryRank(statusCategory: string): number {
-  const cat = statusCategory.toLowerCase();
-  if (cat === "to do" || cat === "new") return 0;
-  if (cat === "done" || cat === "complete") return 2;
-  return 1;
-}
-
-export function sortStatusesForDropdown(
-  statuses: JiraStatus[],
-  boardStatuses: JiraStatus[] = [],
-): JiraStatus[] {
-  const boardOrder = new Map<string, number>();
-  boardStatuses.forEach((s, idx) => boardOrder.set(s.id, idx));
-
-  return [...statuses].sort((a, b) => {
-    const rankDiff =
-      getStatusCategoryRank(a.statusCategory) -
-      getStatusCategoryRank(b.statusCategory);
-    if (rankDiff !== 0) return rankDiff;
-
-    const idxA = boardOrder.get(a.id);
-    const idxB = boardOrder.get(b.id);
-    if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
-    if (idxA !== undefined) return -1;
-    if (idxB !== undefined) return 1;
-    return 0;
-  });
-}
+export const sortStatusesForDropdown = sortStatusesByWorkflow;
 
 export function extractFilterFacets(
   issues: JiraIssue[],
@@ -157,12 +133,7 @@ export function filterIssues(
     .filter(Boolean);
 
   return issues.filter((issue) => {
-    const isSubtask =
-      Boolean(issue.issueType?.subtask) ||
-      (issue.issueType?.name.toLowerCase().includes("sub-task") ?? false) ||
-      (issue.issueType?.name.toLowerCase().includes("subtask") ?? false);
-
-    if (filters.hideSubtasks && isSubtask) {
+    if (filters.hideSubtasks && isSubtaskIssue(issue)) {
       return false;
     }
     if (filters.issueType && issue.issueType?.name !== filters.issueType) {

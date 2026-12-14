@@ -67,17 +67,6 @@ export function toJiraStartedTimestamp(input: Date | string = new Date()): strin
   return `${year}-${month}-${day}T${hours}:${minutes}:${seconds}.${ms}${sign}${offHours}${offMins}`;
 }
 
-/**
- * Formats a Date or ISO string into local 12h `YYYY-MM-DD hh:mm AM/PM`.
- */
-export function formatLocal12hDateTime(input: Date | string = new Date()): string {
-  const d = parseJiraTimestamp(input);
-  const rawHours = d.getHours();
-  const period = rawHours >= 12 ? "PM" : "AM";
-  const hours12 = rawHours % 12 || 12;
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(hours12)}:${pad2(d.getMinutes())} ${period}`;
-}
-
 const SHORT_MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -128,22 +117,29 @@ export function formatDisplayDateTime(
   return `${datePart}, ${pad2(hours12)}:${pad2(d.getMinutes())} ${period}`;
 }
 
-export function formatRelativeDateTime(input: Date | string): string {
-  const d = parseJiraTimestamp(input);
-  const diffMs = Date.now() - d.getTime();
-  if (diffMs >= 0) {
-    if (diffMs < 60_000) return "just now";
-    if (diffMs < 3_600_000) return `${Math.floor(diffMs / 60_000)}m ago`;
-    if (diffMs < 86_400_000) return `${Math.floor(diffMs / 3_600_000)}h ago`;
-    if (diffMs < 7 * 86_400_000) return `${Math.floor(diffMs / 86_400_000)}d ago`;
-  }
-  return formatDisplayDateTime(d);
-}
-
 /**
  * Formats a Date or ISO string into `YYYY-MM-DDTHH:mm` for `<input type="datetime-local">`.
  */
 export function toLocalDateTimeInputValue(input: Date | string = new Date()): string {
   const d = parseJiraTimestamp(input);
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+export function calculateTimeTrackingProgress(
+  originalSeconds: number,
+  loggedSeconds: number,
+  remainingSeconds: number,
+  fullWhenLoggedWithoutEstimate = false,
+): { progressPct: number; isOverEstimate: boolean } {
+  const denomSeconds =
+    originalSeconds > 0 ? originalSeconds : loggedSeconds + remainingSeconds;
+  const progressPct =
+    denomSeconds > 0
+      ? Math.min(100, Math.round((loggedSeconds / denomSeconds) * 100))
+      : fullWhenLoggedWithoutEstimate && loggedSeconds > 0
+        ? 100
+        : 0;
+  const isOverEstimate =
+    originalSeconds > 0 && loggedSeconds > originalSeconds;
+  return { progressPct, isOverEstimate };
 }

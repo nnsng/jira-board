@@ -1,3 +1,7 @@
+import type { AdfDocument } from "../lib/adf";
+
+export type JiraRichText = AdfDocument | string;
+
 export type AppErrorKind =
   | "NetworkError"
   | "AuthError"
@@ -53,7 +57,7 @@ export interface JiraIssue {
   id: string;
   key: string;
   summary: string;
-  description?: unknown;
+  description?: JiraRichText;
   status: JiraStatus;
   priority?: JiraPriority;
   issueType?: JiraIssueType;
@@ -101,7 +105,7 @@ export interface JiraTransition {
 export interface JiraComment {
   id: string;
   author: JiraUser;
-  body: unknown;
+  body: JiraRichText;
   created: string;
   updated?: string;
 }
@@ -118,7 +122,7 @@ export interface JiraAttachment {
 export interface JiraWorklog {
   id: string;
   author: JiraUser;
-  comment?: unknown;
+  comment?: JiraRichText;
   started: string;
   timeSpent: string;
   timeSpentSeconds: number;
@@ -138,11 +142,11 @@ export interface JiraTimeTracking {
 export interface WorklogPayload {
   timeSpent: string;
   started: string;
-  commentAdf?: unknown;
+  commentAdf?: AdfDocument;
 }
 
 export interface IssueDetails {
-  description?: unknown;
+  description?: JiraRichText;
   comments: JiraComment[];
   attachments: JiraAttachment[];
   worklogs?: JiraWorklog[];
@@ -151,7 +155,7 @@ export interface IssueDetails {
 
 export interface PartialIssueFields {
   summary?: string;
-  description?: unknown;
+  description?: AdfDocument;
   priorityName?: string;
   assigneeId?: string | null;
   epicKey?: string | null;
@@ -163,7 +167,7 @@ export interface CreateIssuePayload {
   projectKey: string;
   issueType: string;
   summary: string;
-  description?: unknown;
+  description?: AdfDocument;
   priorityName?: string;
   assigneeId?: string;
   sprintId?: number;

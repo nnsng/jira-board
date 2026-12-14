@@ -17,6 +17,9 @@ pub enum AppError {
 
     #[error("Credential storage error: {0}")]
     KeyringError(String),
+
+    #[error("I/O error: {0}")]
+    IoError(String),
 }
 
 #[derive(Debug, Serialize)]
@@ -56,6 +59,11 @@ impl Serialize for AppError {
             },
             AppError::KeyringError(msg) => SerializedAppError {
                 kind: "KeyringError",
+                message: msg,
+                status: None,
+            },
+            AppError::IoError(msg) => SerializedAppError {
+                kind: "IoError",
                 message: msg,
                 status: None,
             },

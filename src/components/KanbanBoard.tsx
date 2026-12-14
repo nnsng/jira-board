@@ -8,6 +8,7 @@ import {
   Rows3,
 } from "lucide-react";
 import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
+import { isDoneStatus, sortStatusesByWorkflow } from "../lib/status";
 import type { JiraIssue, JiraStatus } from "../types/jira";
 import { IssueCard, isSubtaskIssue } from "./IssueCard";
 import { IssueTypeIcon } from "./IssueTypeBadge";
@@ -40,15 +41,7 @@ export function isLaneAllDone(lane: {
   return lane.items.length > 0 && lane.doneCount === lane.items.length;
 }
 
-export function sortStatusesByWorkflow(statuses: JiraStatus[]): JiraStatus[] {
-  const rank = (s: JiraStatus): number => {
-    const cat = s.statusCategory.toLowerCase();
-    if (cat === "to do" || cat === "new") return 0;
-    if (cat === "done" || cat === "complete") return 2;
-    return 1; // In Progress / Indeterminate
-  };
-  return [...statuses].sort((a, b) => rank(a) - rank(b));
-}
+export { sortStatusesByWorkflow };
 
 interface StorySwimlane {
   id: string;
@@ -89,9 +82,7 @@ export function buildStorySwimlanes(issues: JiraIssue[]): {
     const children = childrenByParent.get(issue.key);
     if (children && children.length > 0) {
       consumedParentKeys.add(issue.key);
-      const doneCount = children.filter(
-        (c) => c.status.statusCategory.toLowerCase() === "done",
-      ).length;
+      const doneCount = children.filter((c) => isDoneStatus(c.status)).length;
       swimlanes.push({
         id: issue.key,
         parent: issue,

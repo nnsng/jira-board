@@ -1,4 +1,5 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { AdfDocument } from "../lib/adf";
 import { bootstrapQueryKey } from "./useBootstrap";
 import { issueDetailsQueryKey } from "./useIssueDetails";
 import {
@@ -20,8 +21,6 @@ import type {
   IssueDetails,
   JiraComment,
   JiraIssue,
-  JiraSprint,
-  JiraUser,
   JiraWorklog,
   PartialIssueFields,
   WorklogPayload,
@@ -105,7 +104,7 @@ export function useAddComment(
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 
-  return useMutation<JiraComment, Error, unknown>({
+  return useMutation<JiraComment, Error, AdfDocument>({
     mutationFn: (bodyAdf) => addComment(issueKey, bodyAdf),
     onSuccess: (created) => {
       queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
@@ -130,7 +129,7 @@ export function useUpdateComment(
   return useMutation<
     JiraComment,
     Error,
-    { commentId: string; bodyAdf: unknown }
+    { commentId: string; bodyAdf: AdfDocument }
   >({
     mutationFn: ({ commentId, bodyAdf }) =>
       updateComment(issueKey, commentId, bodyAdf),
@@ -340,5 +339,3 @@ export function useDeleteWorklog(
     },
   });
 }
-
-export type { JiraUser, JiraSprint };

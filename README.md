@@ -4,7 +4,7 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 
 ## Features
 
-- **Jira Cloud & Data Center Support**: Automatically detects deployment type from your Jira domain and connects directly via the Jira REST API.
+- **Jira Cloud & Data Center Support**: Supports both Jira Cloud (API Token) and Data Center / Server (PAT) and connects directly via the Jira REST API.
 - **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** (via `keyring`) and are never written to `config.json` on disk.
 - **Multiple Workspace Views**:
   - **Board**: Kanban board with workflow-ordered status columns and quick status transitions.
@@ -12,18 +12,18 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
   - **My Issues**: Dedicated list view of issues assigned to you.
 - **Multi-Tab Task Panel**:
   - Open multiple issues simultaneously in tabs (`Ctrl+Click` to open in a new tab), with per-tab draft preservation.
-  - Edit descriptions and comments with **Markdown ↔ ADF (Atlassian Document Format)** conversion.
-  - Preview and download issue attachments.
-  - Update Status, Priority, Assignee (with searchable user picker and quick current-user selection), Sprint, and navigate to parent issues.
+  - Edit descriptions and comments with **Markdown ↔ ADF (Atlassian Document Format)** conversion (including `@mention` serialization), and edit or delete existing comments.
+  - Preview and download issue attachments (with an interactive image preview modal).
+  - Update Status, Priority, Assignee (with searchable user picker and quick current-user selection), Sprint, Epic, and navigate to parent issues.
   - **Subtasks**: View child subtasks with progress indicators, open them in tabs, and create subtasks directly from the Task Panel (`+ Add subtask`), right-click context menu, or Command Palette (`Ctrl+K`).
   - **Worklog & Time Tracking**: View time-tracking progress, log time with quick duration presets (`15m`, `30m`, `1h`, `2h`, `4h`), and edit or delete worklogs.
-- **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, and priority; filters persist per project and view.
+- **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, priority, and epic with searchable filter menus; filters persist per project and view.
 - **Command Palette (`Ctrl+K`)**: Search issues, switch projects or views, toggle themes, quick-create issues, or update status/priority/assignee on the selected issue.
 - **Multi-Project Support**: Switch between configured Jira projects from the sidebar or with `Ctrl+1..9`.
 - **Native Windows Desktop Experience**:
   - Custom frameless window with integrated window controls.
   - **System Tray** integration: closing the window hides it to the tray; left-click to restore or quit from the tray menu.
-  - **Single Instance**: Launching the app again focuses the existing window.
+  - **Single Instance**: Enforces a single instance per build type—re-launching focuses the existing window, while development builds (`JiraBoard [DEV]` with a `DEV` icon badge and `com.jiraboard.desktop.dev` identifier) run side-by-side with release builds.
   - **Light / Dark / System** theme support.
 
 ## Tech Stack
@@ -47,10 +47,10 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 npm install
 ```
 
-2. Run the desktop app in development mode (starts the Vite dev server at `http://localhost:1420` and launches the Tauri window):
+2. Run the desktop app in development mode (starts the Vite dev server at `http://localhost:1420` and launches the Tauri window using `src-tauri/tauri.dev.conf.json`):
 
 ```bash
-npm run tauri dev
+npm run tauri:dev
 ```
 
 Or run only the Vite frontend dev server:
@@ -128,10 +128,12 @@ jira-board/
 │   │   ├── commands.rs     # Tauri IPC commands exposed to the frontend
 │   │   ├── config.rs       # config.json persistence & Windows Credential Manager keyring
 │   │   ├── error.rs        # Structured error types
-│   │   ├── jira_client.rs  # Jira REST API client
-│   │   └── lib.rs          # Tauri app setup, system tray & single-instance plugin
+│   │   ├── jira_client/    # Modular Jira REST API client (issues, comments, worklogs, media, cache)
+│   │   ├── lib.rs          # Tauri app setup, system tray, dev badge & single-instance plugin
+│   │   └── main.rs         # Desktop entry point
 │   ├── Cargo.toml
-│   └── tauri.conf.json
+│   ├── tauri.conf.json
+│   └── tauri.dev.conf.json
 ├── index.html
 ├── package.json
 └── vite.config.ts

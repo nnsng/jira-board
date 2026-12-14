@@ -14,6 +14,8 @@ import {
   Rows3,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
+import { useToastQueue } from "../hooks/useToastQueue";
 import {
   bootstrapBacklogQueryKey,
   bootstrapQueryKey,
@@ -22,14 +24,8 @@ import {
 import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
 import { useIssueFilters, DEFAULT_FILTERS, type IssueFilters } from "../hooks/useIssueFilters";
 import {
-  useAddComment,
-  useAddWorklog,
   useCreateIssue,
-  useDeleteComment,
-  useDeleteWorklog,
-  useUpdateComment,
   useUpdateIssue,
-  useUpdateWorklog,
 } from "../hooks/useIssueMutations";
 import { useTransitionIssue } from "../hooks/useTransitionIssue";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
@@ -41,7 +37,6 @@ import type {
   JiraIssue,
   JiraStatus,
   PartialIssueFields,
-  WorklogPayload,
 } from "../types/jira";
 import { FilterBar } from "./FilterBar";
 import { isSubtaskIssue } from "./IssueCard";
@@ -49,7 +44,6 @@ import {
   KanbanBoard,
   buildStorySwimlanes,
   isLaneAllDone,
-  sortStatusesByWorkflow,
   type BoardGroupBy,
 } from "./KanbanBoard";
 import {
@@ -67,7 +61,7 @@ import { ShortcutsModal } from "./ShortcutsModal";
 import { Sidebar, type WorkspaceView } from "./Sidebar";
 import { SprintBacklogView } from "./SprintBacklogView";
 import { TaskPanel, type TabDraft } from "./TaskPanel";
-import { ToastContainer, type ToastMessage } from "./ToastContainer";
+import { ToastContainer } from "./ToastContainer";
 import { Button } from "./ui/Button";
 import { ContextMenuProvider } from "./ui/ContextMenu";
 import { WindowControls } from "./WindowControls";
@@ -137,7 +131,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     Record<string, JiraIssue>
   >({});
   const [draftsByKey, setDraftsByKey] = useState<Record<string, TabDraft>>({});
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const { toasts, pushErrorToast, dismissToast } = useToastQueue();
   const [boardGroupBy, setBoardGroupBy] = usePersistedState<BoardGroupBy>(
     `jiraboard:board:groupBy:${config.activeProjectKey}`,
     "story",
@@ -185,15 +179,19 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     config.activeProjectKey,
   );
   const projectAvatarUrl = useJiraAvatar(data?.project?.avatarUrl);
-  const projectAvatars = Object.fromEntries(
-    config.projects.map((p) => [
-      p.projectKey,
-      p.projectKey === config.activeProjectKey
-        ? data?.project?.avatarUrl
-        : queryClient.getQueryData<BootstrapData>(
-            bootstrapQueryKey(p.projectKey),
-          )?.project?.avatarUrl,
-    ]),
+  const projectAvatars = useMemo(
+    () =>
+      Object.fromEntries(
+        config.projects.map((p) => [
+          p.projectKey,
+          p.projectKey === config.activeProjectKey
+            ? data?.project?.avatarUrl
+            : queryClient.getQueryData<BootstrapData>(
+                bootstrapQueryKey(p.projectKey),
+              )?.project?.avatarUrl,
+        ]),
+      ),
+    [config.projects, config.activeProjectKey, data?.project?.avatarUrl, queryClient],
   );
 
   const handleManualSync = useCallback(() => {
@@ -208,48 +206,12 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     }
   }, [refetch, openTabKeys, queryClient, config.activeProjectKey]);
 
-  const pushErrorToast = useCallback((message: string) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    setToasts((prev) => [...prev, { id, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 6000);
-  }, []);
-
-  const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
   const transitionMutation = useTransitionIssue(
     config.activeProjectKey,
     pushErrorToast,
   );
   const updateIssueMutation = useUpdateIssue(
     config.activeProjectKey,
-    pushErrorToast,
-  );
-  const addCommentMutation = useAddComment(
-    activeTabKey ?? "",
-    pushErrorToast,
-  );
-  const updateCommentMutation = useUpdateComment(
-    activeTabKey ?? "",
-    pushErrorToast,
-  );
-  const deleteCommentMutation = useDeleteComment(
-    activeTabKey ?? "",
-    pushErrorToast,
-  );
-  const addWorklogMutation = useAddWorklog(
-    activeTabKey ?? "",
-    pushErrorToast,
-  );
-  const updateWorklogMutation = useUpdateWorklog(
-    activeTabKey ?? "",
-    pushErrorToast,
-  );
-  const deleteWorklogMutation = useDeleteWorklog(
-    activeTabKey ?? "",
     pushErrorToast,
   );
   const createIssueMutation = useCreateIssue(
@@ -395,195 +357,44 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     [transitionMutation],
   );
 
-  const openIssues = openTabKeys
-    .map(
-      (key) =>
-        allIssues.find((i) => i.key === key) ?? fetchedIssuesByKey[key],
-    )
-    .filter((i): i is NonNullable<typeof i> => Boolean(i));
+  const openIssues = useMemo(
+    () =>
+      openTabKeys
+        .map(
+          (key) =>
+            allIssues.find((i) => i.key === key) ?? fetchedIssuesByKey[key],
+        )
+        .filter((i): i is NonNullable<typeof i> => Boolean(i)),
+    [openTabKeys, allIssues, fetchedIssuesByKey],
+  );
 
-  // Global shortcuts: Ctrl+K, C/Ctrl+N, Ctrl+S, Ctrl+W, Ctrl+Tab, ↑/↓, Enter, [/], A/P/S, Ctrl+Enter, Ctrl+1..9, Escape
-  useEffect(() => {
-    function isTextInput(target: EventTarget | null): boolean {
-      const el = target as HTMLElement | null;
-      if (!el) return false;
-      const tag = el.tagName;
-      return (
-        tag === "INPUT" ||
-        tag === "TEXTAREA" ||
-        tag === "SELECT" ||
-        el.isContentEditable
-      );
-    }
-
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setCmdkMode("root");
-        setCmdkOpen((prev) => !prev);
-        return;
-      }
-
-      if (e.key === "Escape") {
-        if (cmdkOpen) {
-          setCmdkOpen(false);
-          return;
-        }
-        if (quickCreateOpen) {
-          setQuickCreateOpen(false);
-          return;
-        }
-        if (settingsOpen) {
-          setSettingsOpen(false);
-          return;
-        }
-        if (shortcutsOpen) {
-          setShortcutsOpen(false);
-          return;
-        }
-        if (focusedIssueKey) {
-          setFocusedIssueKey(null);
-          return;
-        }
-      }
-
-      if (cmdkOpen || quickCreateOpen || settingsOpen || shortcutsOpen) return;
-
-      const typing = isTextInput(e.target);
-
-      if (!e.ctrlKey && !e.altKey && !e.metaKey && !typing) {
-        if (e.key === "?") {
-          e.preventDefault();
-          setShortcutsOpen(true);
-          return;
-        }
-        const lower = e.key.toLowerCase();
-        if (lower === "c") {
-          e.preventDefault();
-          setQuickCreateParent(null);
-          setQuickCreateOpen(true);
-          return;
-        }
-        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-          if (filteredIssues.length === 0) return;
-          e.preventDefault();
-          const currentKey = focusedIssueKey ?? activeTabKey;
-          const idx = currentKey
-            ? filteredIssues.findIndex((i) => i.key === currentKey)
-            : -1;
-          const nextIdx =
-            e.key === "ArrowDown"
-              ? idx < 0
-                ? 0
-                : Math.min(idx + 1, filteredIssues.length - 1)
-              : idx < 0
-                ? filteredIssues.length - 1
-                : Math.max(idx - 1, 0);
-          setFocusedIssueKey(filteredIssues[nextIdx].key);
-          return;
-        }
-        if (e.key === "Enter" && focusedIssueKey) {
-          const el = e.target as HTMLElement | null;
-          if (el && (el.tagName === "BUTTON" || el.tagName === "A")) return;
-          e.preventDefault();
-          handleSelectIssue(focusedIssueKey, false);
-          return;
-        }
-        if ((e.key === "[" || e.key === "]") && contextIssue && data?.statuses) {
-          const ordered = sortStatusesByWorkflow(data.statuses);
-          const curIdx = ordered.findIndex(
-            (s) => s.id === contextIssue.status.id,
-          );
-          if (curIdx !== -1) {
-            const nextIdx = e.key === "]" ? curIdx + 1 : curIdx - 1;
-            const targetStatus = ordered[nextIdx];
-            if (targetStatus) {
-              e.preventDefault();
-              handleMoveIssue(contextIssue.key, targetStatus);
-            }
-          }
-          return;
-        }
-        if (contextIssue && (lower === "s" || lower === "p" || lower === "a")) {
-          e.preventDefault();
-          setCmdkMode(
-            lower === "s" ? "status" : lower === "p" ? "priority" : "assignee",
-          );
-          setCmdkOpen(true);
-          return;
-        }
-      }
-
-      if (!e.ctrlKey || e.altKey) return;
-      if (e.key === "Enter" && !e.shiftKey && !typing && contextIssue && data?.statuses) {
-        const doneStatus = data.statuses.find(
-          (s) => s.statusCategory.toLowerCase() === "done",
-        );
-        if (doneStatus && doneStatus.id !== contextIssue.status.id) {
-          e.preventDefault();
-          handleMoveIssue(contextIssue.key, doneStatus);
-        }
-        return;
-      }
-      if (e.key === "Tab" && openTabKeys.length > 1 && activeTabKey) {
-        e.preventDefault();
-        const idx = openTabKeys.indexOf(activeTabKey);
-        const delta = e.shiftKey ? -1 : 1;
-        const nextIdx = (idx + delta + openTabKeys.length) % openTabKeys.length;
-        setActiveTabKey(openTabKeys[nextIdx]);
-        return;
-      }
-      if (e.shiftKey) return;
-      if (e.key.toLowerCase() === "n") {
-        e.preventDefault();
-        setQuickCreateParent(null);
-        setQuickCreateOpen(true);
-        return;
-      }
-      if (e.key.toLowerCase() === "w" && activeTabKey) {
-        e.preventDefault();
-        handleCloseTab(activeTabKey);
-        return;
-      }
-      if (e.key.toLowerCase() === "r") {
-        e.preventDefault();
-        handleManualSync();
-        return;
-      }
-      if (e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        setSidebarCollapsed((prev) => !prev);
-        return;
-      }
-      if (/^[1-9]$/.test(e.key) && config.projects.length > 1) {
-        const idx = Number(e.key) - 1;
-        const target = config.projects[idx];
-        if (target) {
-          e.preventDefault();
-          void handleSwitchProject(target.projectKey);
-        }
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [
-    config.projects,
-    handleSwitchProject,
+  useGlobalShortcuts({
+    projects: config.projects,
+    statuses: data?.statuses,
+    filteredIssues,
     openTabKeys,
     activeTabKey,
     focusedIssueKey,
     contextIssue,
-    filteredIssues,
-    data?.statuses,
-    handleCloseTab,
-    handleSelectIssue,
-    handleMoveIssue,
-    handleManualSync,
     cmdkOpen,
     quickCreateOpen,
     settingsOpen,
     shortcutsOpen,
-  ]);
+    setCmdkMode,
+    setCmdkOpen,
+    setQuickCreateParent,
+    setQuickCreateOpen,
+    setSettingsOpen,
+    setShortcutsOpen,
+    setFocusedIssueKey,
+    setActiveTabKey,
+    setSidebarCollapsed,
+    onSelectIssue: handleSelectIssue,
+    onCloseTab: handleCloseTab,
+    onMoveIssue: handleMoveIssue,
+    onManualSync: handleManualSync,
+    onSwitchProject: handleSwitchProject,
+  });
 
   function handleUpdateDraft(issueKey: string, patch: Partial<TabDraft>) {
     setDraftsByKey((prev) => ({
@@ -592,45 +403,16 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     }));
   }
 
-  function handleUpdateIssue(
-    issueKey: string,
-    fields: PartialIssueFields,
-    optimisticPatch?: Partial<JiraIssue>,
-  ) {
-    updateIssueMutation.mutate({ issueKey, fields, optimisticPatch });
-  }
-
-  async function handleAddComment(_issueKey: string, bodyAdf: unknown) {
-    await addCommentMutation.mutateAsync(bodyAdf);
-  }
-
-  async function handleUpdateComment(
-    _issueKey: string,
-    commentId: string,
-    bodyAdf: unknown,
-  ) {
-    await updateCommentMutation.mutateAsync({ commentId, bodyAdf });
-  }
-
-  async function handleDeleteComment(_issueKey: string, commentId: string) {
-    await deleteCommentMutation.mutateAsync(commentId);
-  }
-
-  async function handleAddWorklog(_issueKey: string, payload: WorklogPayload) {
-    await addWorklogMutation.mutateAsync(payload);
-  }
-
-  async function handleUpdateWorklog(
-    _issueKey: string,
-    worklogId: string,
-    payload: WorklogPayload,
-  ) {
-    await updateWorklogMutation.mutateAsync({ worklogId, payload });
-  }
-
-  async function handleDeleteWorklog(_issueKey: string, worklogId: string) {
-    await deleteWorklogMutation.mutateAsync(worklogId);
-  }
+  const handleUpdateIssue = useCallback(
+    (
+      issueKey: string,
+      fields: PartialIssueFields,
+      optimisticPatch?: Partial<JiraIssue>,
+    ) => {
+      updateIssueMutation.mutate({ issueKey, fields, optimisticPatch });
+    },
+    [updateIssueMutation],
+  );
 
   return (
     <ContextMenuProvider
@@ -985,12 +767,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                 onOpenParent={(parentKey) => handleSelectIssue(parentKey, true)}
                 onTransitionStatus={handleMoveIssue}
                 onUpdateIssue={handleUpdateIssue}
-                onAddComment={handleAddComment}
-                onUpdateComment={handleUpdateComment}
-                onDeleteComment={handleDeleteComment}
-                onAddWorklog={handleAddWorklog}
-                onUpdateWorklog={handleUpdateWorklog}
-                onDeleteWorklog={handleDeleteWorklog}
+                onErrorToast={pushErrorToast}
                 onCreateSubtask={async (payload) => {
                   await createIssueMutation.mutateAsync(payload);
                 }}

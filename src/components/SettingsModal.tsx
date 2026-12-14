@@ -3,16 +3,16 @@ import {
   Plus,
   Trash2,
   Loader2,
-  CheckCircle2,
-  AlertCircle,
-  Cloud,
-  Server,
   Monitor,
   Sun,
   Moon,
   Settings,
   Plug,
 } from "lucide-react";
+import {
+  ConnectionFeedbackBanner,
+  JiraDeploymentToggle,
+} from "./JiraConnectionParts";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { Modal } from "./ui/Modal";
@@ -120,41 +120,11 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
         onSubmit={handleSave}
         className="max-h-[75vh] overflow-y-auto p-4 space-y-4"
       >
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Jira Type
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              {(
-                [
-                  {
-                    value: "cloud",
-                    label: "Jira Cloud (API Token)",
-                    icon: <Cloud className="h-3.5 w-3.5 text-sky-500 shrink-0" />,
-                  },
-                  {
-                    value: "datacenter",
-                    label: "Data Center / Server (PAT)",
-                    icon: <Server className="h-3.5 w-3.5 text-slate-500 shrink-0" />,
-                  },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setDeploymentType(opt.value)}
-                  className={`h-9 rounded-lg border px-3 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    deploymentType === opt.value
-                      ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
-                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
-                  }`}
-                >
-                  {opt.icon}
-                  <span className="truncate">{opt.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <JiraDeploymentToggle
+            value={deploymentType}
+            onChange={setDeploymentType}
+            showIcons
+          />
 
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
@@ -331,23 +301,7 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
             </div>
           </div>
 
-          {testResult && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
-                Connected as <strong>{testResult.displayName}</strong>
-              </span>
-            </div>
-          )}
-
-          {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              <span>
-                <strong>{error.kind}:</strong> {error.message}
-              </span>
-            </div>
-          )}
+          <ConnectionFeedbackBanner testResult={testResult} error={error} />
 
           <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
             <Button variant="secondary" size="md" onClick={onClose}>

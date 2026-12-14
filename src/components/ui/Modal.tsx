@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 interface ModalProps {
@@ -7,6 +7,7 @@ interface ModalProps {
   onClose: () => void;
   closeLabel?: string;
   maxWidthClass?: string;
+  closeOnEscape?: boolean;
   children: ReactNode;
 }
 
@@ -16,8 +17,21 @@ export function Modal({
   onClose,
   closeLabel,
   maxWidthClass = "max-w-lg",
+  closeOnEscape = true,
   children,
 }: ModalProps) {
+  useEffect(() => {
+    if (!closeOnEscape) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [closeOnEscape, onClose]);
+
   return (
     <div
       role="dialog"

@@ -7,7 +7,6 @@ use crate::jira_client::{
     JiraUser, JiraWorklog, PartialIssueFields, TestConnectionResult, WorklogPayload,
 };
 use reqwest::Client;
-use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 use tauri::{Manager, State};
@@ -156,7 +155,7 @@ pub async fn fetch_avatar(
 ) -> Result<String, AppError> {
     let cache_path = avatar_cache_path(&app, &avatar_url);
     if let Some(ref path) = cache_path {
-        if let Ok(meta) = fs::metadata(path) {
+        if let Ok(meta) = tokio::fs::metadata(path).await {
             let is_fresh = meta
                 .modified()
                 .ok()
@@ -164,7 +163,7 @@ pub async fn fetch_avatar(
                 .map(|age| age < AVATAR_CACHE_TTL)
                 .unwrap_or(false);
             if is_fresh {
-                if let Ok(cached) = fs::read_to_string(path) {
+                if let Ok(cached) = tokio::fs::read_to_string(path).await {
                     if cached.starts_with("data:") {
                         return Ok(cached);
                     }
@@ -186,9 +185,9 @@ pub async fn fetch_avatar(
 
     if let Some(ref path) = cache_path {
         if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
+            let _ = tokio::fs::create_dir_all(parent).await;
         }
-        let _ = fs::write(path, &data_url);
+        let _ = tokio::fs::write(path, &data_url).await;
     }
 
     Ok(data_url)
@@ -222,7 +221,7 @@ pub async fn save_attachment(
 
     tokio::fs::write(file.path(), &bytes)
         .await
-        .map_err(|e| AppError::NetworkError(format!("Failed to save attachment: {e}")))?;
+        .map_err(|e| AppError::IoError(format!("Failed to save attachment: {e}")))?;
 
     Ok(true)
 }
@@ -479,8 +478,12 @@ pub fn open_external_url(url: String) -> Result<(), AppError> {
         std::process::Command::new("rundll32")
             .args(["url.dll,FileProtocolHandler", trimmed])
             .spawn()
-            .map_err(|e| AppError::NetworkError(format!("Failed to open browser: {e}")))?;
+            .map_err(|e| AppError::IoError(format!("Failed to open browser: {e}")))?;
+        return Ok(());
     }
 
-    Ok(())
+    #[cfg(not(target_os = "windows"))]
+    Err(AppError::IoError(
+        "Opening external URLs is only supported on Windows.".into(),
+    ))
 }

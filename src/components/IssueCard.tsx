@@ -1,10 +1,13 @@
 import { memo, type DragEvent, type MouseEvent } from "react";
 import { CornerDownRight, Zap } from "lucide-react";
+import { isSubtaskIssue } from "../lib/issue";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
 import { UserAvatar } from "./UserAvatar";
 import { WorklogPill } from "./ui/WorklogPill";
+
+export { isSubtaskIssue };
 
 interface IssueCardProps {
   issue: JiraIssue;
@@ -13,15 +16,6 @@ interface IssueCardProps {
   onSelect: (issueKey: string, openInNewTab: boolean) => void;
   onDragStart?: (e: DragEvent<HTMLDivElement>, issue: JiraIssue) => void;
   onDragEnd?: () => void;
-}
-
-export function isSubtaskIssue(issue: JiraIssue): boolean {
-  const lower = issue.issueType?.name.toLowerCase() ?? "";
-  return (
-    Boolean(issue.issueType?.subtask) ||
-    lower.includes("sub-task") ||
-    lower.includes("subtask")
-  );
 }
 
 export const IssueCard = memo(function IssueCard({

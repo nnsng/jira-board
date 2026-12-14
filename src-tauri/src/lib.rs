@@ -101,11 +101,11 @@ pub fn run() {
         .build()
         .expect("Failed to build reqwest client");
 
-    let builder = tauri::Builder::default();
-    #[cfg(not(debug_assertions))]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-        show_main_window(app);
-    }));
+    let builder = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(
+        |app, _args, _cwd| {
+            show_main_window(app);
+        },
+    ));
 
     builder
         .manage(HttpState(client))

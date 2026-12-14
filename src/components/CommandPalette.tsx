@@ -25,12 +25,16 @@ import {
 import type { ProjectConfig } from "../types/config";
 import type {
   JiraIssue,
+  JiraPriority,
   JiraStatus,
-  JiraTransition,
   JiraUser,
   PartialIssueFields,
 } from "../types/jira";
-import { getIssueTransitions, searchAssignableUsers } from "../lib/tauri";
+import { openExternalUrl } from "../lib/tauri";
+import {
+  useAssignableUsers,
+  useIssueTransitions,
+} from "../hooks/useIssueQueries";
 import type { WorkspaceView } from "./Sidebar";
 import { isSubtaskIssue } from "./IssueCard";
 import { IssueTypeIcon } from "./IssueTypeBadge";
@@ -46,7 +50,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   issues: JiraIssue[];
   statuses: JiraStatus[];
-  availablePriorities: { id: string; name: string }[];
+  availablePriorities: JiraPriority[];
   availableAssignees: JiraUser[];
   currentUser?: JiraUser;
   projects: ProjectConfig[];
@@ -115,10 +119,6 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const [mode, setMode] = useState<CommandPaletteMode>(initialMode);
   const [query, setQuery] = useState("");
-  const [transitions, setTransitions] = useState<JiraTransition[]>([]);
-  const [remoteAssignees, setRemoteAssignees] = useState<JiraUser[] | null>(
-    null,
-  );
   const ctrlEnterRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -126,50 +126,21 @@ export function CommandPalette({
     if (!open) return;
     setMode(initialMode);
     setQuery("");
-    setRemoteAssignees(null);
     inputRef.current?.focus();
   }, [open, initialMode]);
 
-  useEffect(() => {
-    if (!open || mode !== "status" || !contextIssue) {
-      setTransitions([]);
-      return;
-    }
-    let active = true;
-    getIssueTransitions(contextIssue.key)
-      .then((res) => {
-        if (active) setTransitions(res);
-      })
-      .catch(() => {
-        if (active) setTransitions([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, mode, contextIssue]);
+  const { data: transitions = [] } = useIssueTransitions(
+    contextIssue?.key,
+    open && mode === "status",
+  );
 
-  useEffect(() => {
-    if (!open || mode !== "assignee") return;
-    const trimmed = query.trim();
-    if (!trimmed) {
-      setRemoteAssignees(null);
-      return;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      searchAssignableUsers(activeProjectKey, trimmed)
-        .then((users) => {
-          if (active) setRemoteAssignees(users);
-        })
-        .catch(() => {
-          if (active) setRemoteAssignees(null);
-        });
-    }, 150);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [open, mode, query, activeProjectKey]);
+  const { remoteUsers: remoteAssignees } = useAssignableUsers({
+    projectKey: activeProjectKey,
+    query,
+    enabled: open && mode === "assignee",
+    requireQuery: true,
+    debounceMs: 150,
+  });
 
   const tokens = useMemo(
     () => query.trim().toLowerCase().split(/\s+/).filter(Boolean),
@@ -417,10 +388,8 @@ export function CommandPalette({
                       icon={<ExternalLink className="h-3.5 w-3.5 text-slate-400" />}
                       label="Open in Jira"
                       onSelect={() => {
-                        window.open(
+                        void openExternalUrl(
                           `https://${jiraDomain}/browse/${contextIssue.key}`,
-                          "_blank",
-                          "noopener,noreferrer",
                         );
                         onClose();
                       }}

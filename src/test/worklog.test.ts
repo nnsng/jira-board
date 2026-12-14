@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   formatDisplayDate,
   formatDisplayDateTime,
-  formatLocal12hDateTime,
   formatSecondsToDuration,
   isValidJiraDuration,
   toJiraStartedTimestamp,
@@ -34,13 +33,10 @@ describe("worklog helpers", () => {
     );
   });
 
-  it("formats 12h display and datetime-local input in consistent local time", () => {
+  it("formats datetime-local input in consistent local time", () => {
     const iso = "2026-12-13T08:15:00.000+0000";
-    const displayed = formatLocal12hDateTime(iso);
     const inputVal = toLocalDateTimeInputValue(iso);
-    expect(displayed).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} (AM|PM)$/);
     expect(inputVal).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
-    expect(displayed.slice(0, 10)).toBe(inputVal.slice(0, 10));
   });
 
   it("formats display date and datetime, omitting current year and including other years", () => {

@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { AdfDocument } from "./adf";
 import type { AppConfig, DeploymentType } from "../types/config";
 import type {
   AppError,
@@ -122,7 +123,7 @@ export async function updateIssue(
 
 export async function addComment(
   issueKey: string,
-  bodyAdf: unknown,
+  bodyAdf: AdfDocument,
 ): Promise<JiraComment> {
   return invoke<JiraComment>("add_comment", { issueKey, bodyAdf });
 }
@@ -130,7 +131,7 @@ export async function addComment(
 export async function updateComment(
   issueKey: string,
   commentId: string,
-  bodyAdf: unknown,
+  bodyAdf: AdfDocument,
 ): Promise<JiraComment> {
   return invoke<JiraComment>("update_comment", {
     issueKey,

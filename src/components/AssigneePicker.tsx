@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Check, Search } from "lucide-react";
-import { searchAssignableUsers } from "../lib/tauri";
+import { useFloatingMenu } from "../hooks/useFloatingMenu";
+import { useAssignableUsers } from "../hooks/useIssueQueries";
 import type { JiraUser } from "../types/jira";
 import { UserAvatar } from "./UserAvatar";
 
@@ -24,89 +25,28 @@ export function AssigneePicker({
 }: AssigneePickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<JiraUser[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [menuStyle, setMenuStyle] = useState<{
-    top?: number;
-    bottom?: number;
-    left: number;
-    width: number;
-  }>({ top: 0, left: 0, width: 200 });
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    function updatePosition() {
-      const btn = buttonRef.current;
-      if (!btn) return;
-      const rect = btn.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const estimatedHeight = 230;
-      const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
-      setMenuStyle({
-        ...(openUpward
-          ? { bottom: window.innerHeight - rect.top + 4 }
-          : { top: rect.bottom + 4 }),
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - rect.width - 8)),
-        width: rect.width,
-      });
-    }
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [open]);
+  const closeMenu = useCallback(() => setOpen(false), []);
+  const menuStyle = useFloatingMenu({
+    open,
+    onClose: closeMenu,
+    triggerRef: buttonRef,
+    menuRef,
+    containerRef,
+    estimatedHeight: 230,
+    matchTriggerWidth: true,
+  });
 
-  useEffect(() => {
-    if (!open) return;
-    function handleOutside(e: MouseEvent) {
-      const target = e.target as Node;
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(target) &&
-        (!menuRef.current || !menuRef.current.contains(target))
-      ) {
-        setOpen(false);
-      }
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    window.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      window.removeEventListener("keydown", handleKey);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      setLoading(true);
-      searchAssignableUsers(query, projectKey)
-        .then((users) => {
-          if (active) setResults(users);
-        })
-        .catch(() => {
-          if (active) setResults([]);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }, 180);
-
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [open, query, projectKey]);
+  const { remoteUsers, loading } = useAssignableUsers({
+    projectKey,
+    query,
+    enabled: open,
+    debounceMs: 180,
+  });
+  const results = remoteUsers ?? [];
 
   const baseHeightClass =
     size === "sm"

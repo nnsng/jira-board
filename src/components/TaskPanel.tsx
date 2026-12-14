@@ -5,8 +5,6 @@ import {
   Copy,
   Check,
   MessageSquare,
-  Send,
-  Plus,
   Loader2,
   Paperclip,
   Download,
@@ -14,33 +12,34 @@ import {
   Minus,
   Inbox,
   Clock,
-  CornerDownRight,
-  Pencil,
-  Trash2,
   Zap,
 } from "lucide-react";
 import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import { useIssueDetails } from "../hooks/useIssueDetails";
-import { useJiraAvatar } from "../hooks/useJiraAvatar";
-import { adfToMarkdown, markdownToAdf } from "../lib/adf";
 import {
-  formatDisplayDateTime,
-} from "../lib/worklog";
+  useAddComment,
+  useAddWorklog,
+  useDeleteComment,
+  useDeleteWorklog,
+  useUpdateComment,
+  useUpdateWorklog,
+} from "../hooks/useIssueMutations";
+import { useIssueTransitions } from "../hooks/useIssueQueries";
+import { useJiraAvatar } from "../hooks/useJiraAvatar";
+import { adfToMarkdown, markdownToAdf, type AdfDocument } from "../lib/adf";
 import {
   fetchAvatar,
-  getIssueTransitions,
   openExternalUrl,
   saveAttachment,
-  searchAssignableUsers,
 } from "../lib/tauri";
 import type {
   CreateIssuePayload,
   JiraAttachment,
   JiraEpic,
   JiraIssue,
+  JiraPriority,
   JiraSprint,
   JiraStatus,
-  JiraTransition,
   JiraUser,
   PartialIssueFields,
   WorklogPayload,
@@ -51,13 +50,13 @@ import { IssueTypeIcon } from "./IssueTypeBadge";
 import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
+import { TaskCommentsTab } from "./TaskCommentsTab";
+import { TaskSubtasksSection } from "./TaskSubtasksSection";
+import { UserAvatar } from "./UserAvatar";
 import { Button } from "./ui/Button";
 import { Input, Textarea } from "./ui/Input";
 import { ImagePreviewModal } from "./ImagePreviewModal";
-import { ConfirmModal } from "./ui/ConfirmModal";
 import { Select } from "./ui/Select";
-import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
-import { UserAvatar } from "./UserAvatar";
 import { WorklogTab } from "./WorklogTab";
 
 export interface TabDraft {
@@ -73,7 +72,7 @@ interface TaskPanelProps {
   allIssues?: JiraIssue[];
   activeKey: string;
   boardStatuses?: JiraStatus[];
-  availablePriorities: { id: string; name: string }[];
+  availablePriorities: JiraPriority[];
   availableSprints: JiraSprint[];
   availableEpics?: JiraEpic[];
   currentUser?: JiraUser | null;
@@ -89,11 +88,11 @@ interface TaskPanelProps {
     fields: PartialIssueFields,
     optimisticPatch?: Partial<JiraIssue>,
   ) => void;
-  onAddComment: (issueKey: string, bodyAdf: unknown) => Promise<void>;
+  onAddComment?: (issueKey: string, bodyAdf: AdfDocument) => Promise<void>;
   onUpdateComment?: (
     issueKey: string,
     commentId: string,
-    bodyAdf: unknown,
+    bodyAdf: AdfDocument,
   ) => Promise<void>;
   onDeleteComment?: (issueKey: string, commentId: string) => Promise<void>;
   onAddWorklog?: (issueKey: string, payload: WorklogPayload) => Promise<void>;
@@ -105,6 +104,7 @@ interface TaskPanelProps {
   onDeleteWorklog?: (issueKey: string, worklogId: string) => Promise<void>;
   onCreateSubtask?: (payload: CreateIssuePayload) => Promise<void>;
   onOpenCreateSubtaskModal?: (parentIssue: JiraIssue) => void;
+  onErrorToast?: (message: string) => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -215,9 +215,11 @@ export function TaskPanel({
   onDeleteWorklog,
   onCreateSubtask,
   onOpenCreateSubtaskModal,
+  onErrorToast = () => {},
 }: TaskPanelProps) {
   const activeIssue =
     openIssues.find((i) => i.key === activeKey) ?? openIssues[0];
+  const activeIssueKey = activeIssue?.key ?? "";
 
   const [panelTab, setPanelTab] = useState<
     "details" | "attachments" | "comments" | "worklogs"
@@ -226,7 +228,7 @@ export function TaskPanel({
     useState<JiraAttachment | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [transitions, setTransitions] = useState<JiraTransition[]>([]);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Inline Summary editing
   const [editingSummary, setEditingSummary] = useState(false);
@@ -235,67 +237,34 @@ export function TaskPanel({
   // Description editing
   const [editingDesc, setEditingDesc] = useState(false);
   const [descMode, setDescMode] = useState<"edit" | "preview">("edit");
-  const [submittingComment, setSubmittingComment] = useState(false);
-
-  // Subtask inline creation
-  const [addingSubtask, setAddingSubtask] = useState(false);
-  const [newSubtaskSummary, setNewSubtaskSummary] = useState("");
-  const [creatingSubtask, setCreatingSubtask] = useState(false);
-
-  // Comment @mention autocomplete
-  const [commentMentions, setCommentMentions] = useState<JiraUser[]>([]);
-  const [mentionMatch, setMentionMatch] = useState<{
-    start: number;
-    end: number;
-    query: string;
-  } | null>(null);
-  const [mentionResults, setMentionResults] = useState<JiraUser[]>([]);
-  const [mentionLoading, setMentionLoading] = useState(false);
-  const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
-  const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
-
-  // Comment edit / delete
-  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
-  const [editingCommentText, setEditingCommentText] = useState("");
-  const [savingCommentId, setSavingCommentId] = useState<string | null>(null);
-  const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<
-    string | null
-  >(null);
-  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
-    null,
-  );
 
   const detailsQuery = useIssueDetails(
     activeIssue?.key,
     Boolean(activeIssue),
   );
+  const { data: transitions = [] } = useIssueTransitions(activeIssue?.key);
+
+  const addCommentMutation = useAddComment(activeIssueKey, onErrorToast);
+  const updateCommentMutation = useUpdateComment(activeIssueKey, onErrorToast);
+  const deleteCommentMutation = useDeleteComment(activeIssueKey, onErrorToast);
+  const addWorklogMutation = useAddWorklog(activeIssueKey, onErrorToast);
+  const updateWorklogMutation = useUpdateWorklog(activeIssueKey, onErrorToast);
+  const deleteWorklogMutation = useDeleteWorklog(activeIssueKey, onErrorToast);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeIssue) return;
     setEditingSummary(false);
-    setAddingSubtask(false);
-    setNewSubtaskSummary("");
-    setMentionMatch(null);
-    setEditingCommentId(null);
-    setConfirmDeleteCommentId(null);
     setSummaryInput(activeIssue.summary);
     // If there is a saved draft for description on this tab, keep edit mode open
     const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
     setEditingDesc(hasDraftDesc);
     setDescMode("edit");
-
-    let active = true;
-    setTransitions([]);
-    getIssueTransitions(activeIssue.key)
-      .then((list) => {
-        if (active) setTransitions(list);
-      })
-      .catch(() => {
-        if (active) setTransitions([]);
-      });
-    return () => {
-      active = false;
-    };
   }, [activeIssue?.key, activeIssue?.status.id]);
 
   if (!activeIssue) return null;
@@ -312,7 +281,8 @@ export function TaskPanel({
     try {
       await navigator.clipboard.writeText(activeIssue.key);
       setCopiedKey(activeIssue.key);
-      setTimeout(() => setCopiedKey(null), 1500);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 1500);
     } catch {
       // Clipboard unavailable
     }
@@ -335,140 +305,11 @@ export function TaskPanel({
     setEditingDesc(false);
   }
 
-  async function handleCreateInlineSubtask() {
-    const summary = newSubtaskSummary.trim();
-    if (!summary || !onCreateSubtask || creatingSubtask) return;
-    setCreatingSubtask(true);
-    try {
-      await onCreateSubtask({
-        projectKey,
-        issueType: "Sub-task",
-        summary,
-        parentKey: activeIssue.key,
-      });
-      setNewSubtaskSummary("");
-      setAddingSubtask(false);
-    } finally {
-      setCreatingSubtask(false);
-    }
-  }
-
   const isCurrentSubtask = activeIssue ? isSubtaskIssue(activeIssue) : false;
   const subtasks =
     activeIssue && !isCurrentSubtask
       ? allIssues.filter((i) => i.parentKey === activeIssue.key)
       : [];
-  const doneSubtaskCount = subtasks.filter((s) => {
-    const cat = s.status.statusCategory.toLowerCase();
-    return cat === "done" || cat === "complete";
-  }).length;
-
-  async function handleSubmitComment() {
-    const trimmed = commentValue.trim();
-    if (!trimmed) return;
-    setSubmittingComment(true);
-    try {
-      await onAddComment(activeIssue.key, markdownToAdf(trimmed, commentMentions));
-      onUpdateDraft(activeIssue.key, { comment: undefined });
-      setCommentMentions([]);
-      setMentionMatch(null);
-    } finally {
-      setSubmittingComment(false);
-    }
-  }
-
-  async function handleSaveEditedComment(commentId: string) {
-    const trimmed = editingCommentText.trim();
-    if (!trimmed || !onUpdateComment || savingCommentId) return;
-    setSavingCommentId(commentId);
-    try {
-      await onUpdateComment(activeIssue.key, commentId, markdownToAdf(trimmed));
-      setEditingCommentId(null);
-      setEditingCommentText("");
-    } finally {
-      setSavingCommentId(null);
-    }
-  }
-
-  async function handleDeleteCommentItem(commentId: string) {
-    if (!onDeleteComment || deletingCommentId) return;
-    setDeletingCommentId(commentId);
-    try {
-      await onDeleteComment(activeIssue.key, commentId);
-      setConfirmDeleteCommentId(null);
-    } finally {
-      setDeletingCommentId(null);
-    }
-  }
-
-  useEffect(() => {
-    if (!mentionMatch) {
-      setMentionResults([]);
-      setMentionLoading(false);
-      return;
-    }
-    let active = true;
-    const q = mentionMatch.query;
-    const timer = setTimeout(() => {
-      setMentionLoading(true);
-      searchAssignableUsers(q, projectKey)
-        .then((users) => {
-          if (!active) return;
-          const lower = q.trim().toLowerCase();
-          const includeSelf =
-            currentUser &&
-            (!lower || currentUser.displayName.toLowerCase().includes(lower));
-          const filtered = currentUser
-            ? users.filter((u) => u.accountId !== currentUser.accountId)
-            : users;
-          setMentionResults(
-            includeSelf ? [currentUser, ...filtered] : filtered,
-          );
-          setMentionActiveIdx(0);
-        })
-        .catch(() => {
-          if (active) setMentionResults([]);
-        })
-        .finally(() => {
-          if (active) setMentionLoading(false);
-        });
-    }, 150);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [mentionMatch?.query, projectKey, currentUser]);
-
-  function detectMentionAtCursor(text: string, cursorPos: number) {
-    const before = text.slice(0, cursorPos);
-    const match = /(?:^|\s)@([^\s@]*)$/.exec(before);
-    if (!match) return null;
-    const query = match[1];
-    const start = cursorPos - query.length - 1;
-    return { start, end: cursorPos, query };
-  }
-
-  function insertMention(user: JiraUser) {
-    if (!mentionMatch) return;
-    const inserted = `@${user.displayName} `;
-    const nextValue =
-      commentValue.slice(0, mentionMatch.start) +
-      inserted +
-      commentValue.slice(mentionMatch.end);
-    onUpdateDraft(activeIssue.key, { comment: nextValue });
-    setCommentMentions((prev) =>
-      prev.some((u) => u.accountId === user.accountId) ? prev : [...prev, user],
-    );
-    const nextCursor = mentionMatch.start + inserted.length;
-    setMentionMatch(null);
-    requestAnimationFrame(() => {
-      const el = commentTextareaRef.current;
-      if (el) {
-        el.focus();
-        el.setSelectionRange(nextCursor, nextCursor);
-      }
-    });
-  }
 
   async function handlePreviewImage(att: JiraAttachment) {
     setPreviewAttachment(att);
@@ -1024,131 +865,15 @@ export function TaskPanel({
           </div>
 
           {/* Subtasks */}
-          {!isCurrentSubtask &&
-            (subtasks.length > 0 ||
-              onOpenCreateSubtaskModal ||
-              onCreateSubtask) && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-slate-500">
-                    Subtasks
-                  </span>
-                  {subtasks.length > 0 && (
-                    <SubtaskProgressPill
-                      doneCount={doneSubtaskCount}
-                      totalCount={subtasks.length}
-                    />
-                  )}
-                </div>
-                {(onOpenCreateSubtaskModal || onCreateSubtask) &&
-                  !addingSubtask && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onOpenCreateSubtaskModal) {
-                        onOpenCreateSubtaskModal(activeIssue);
-                      } else {
-                        setAddingSubtask(true);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add subtask
-                  </button>
-                )}
-              </div>
-
-              {subtasks.length > 0 && (
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80 overflow-hidden">
-                  {subtasks.map((sub) => (
-                    <button
-                      key={sub.key}
-                      type="button"
-                      onClick={() => onOpenParent(sub.key)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-left bg-white dark:bg-slate-950/30 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                    >
-                      <CornerDownRight className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-                      <StatusIcon status={sub.status} />
-                      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                        {sub.key}
-                      </span>
-                      <span className="text-sm text-slate-800 dark:text-slate-200 truncate flex-1">
-                        {sub.summary}
-                      </span>
-                      <UserAvatar user={sub.assignee} sizeClass="h-5 w-5" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {addingSubtask && (
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-2.5 space-y-2">
-                  <Input
-                    type="text"
-                    size="sm"
-                    autoFocus
-                    aria-label="New subtask summary"
-                    placeholder="Subtask summary..."
-                    value={newSubtaskSummary}
-                    disabled={creatingSubtask}
-                    onChange={(e) => setNewSubtaskSummary(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void handleCreateInlineSubtask();
-                      } else if (e.key === "Escape") {
-                        setNewSubtaskSummary("");
-                        setAddingSubtask(false);
-                      }
-                    }}
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    {onOpenCreateSubtaskModal ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAddingSubtask(false);
-                          onOpenCreateSubtaskModal(activeIssue);
-                        }}
-                        className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:underline"
-                      >
-                        More options...
-                      </button>
-                    ) : (
-                      <span />
-                    )}
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={creatingSubtask}
-                        onClick={() => {
-                          setNewSubtaskSummary("");
-                          setAddingSubtask(false);
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={creatingSubtask || !newSubtaskSummary.trim()}
-                        onClick={() => void handleCreateInlineSubtask()}
-                      >
-                        {creatingSubtask ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <Plus className="h-3.5 w-3.5" />
-                        )}
-                        Add
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+          {!isCurrentSubtask && (
+            <TaskSubtasksSection
+              activeIssue={activeIssue}
+              projectKey={projectKey}
+              subtasks={subtasks}
+              onOpenIssue={onOpenParent}
+              onCreateSubtask={onCreateSubtask}
+              onOpenCreateSubtaskModal={onOpenCreateSubtaskModal}
+            />
           )}
         </div>
       ) : panelTab === "attachments" ? (
@@ -1175,264 +900,46 @@ export function TaskPanel({
           )}
         </div>
       ) : panelTab === "comments" ? (
-        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {detailsQuery.isLoading ? (
-              <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading comments...
-              </div>
-            ) : detailsQuery.isError ? (
-              <div className="text-xs text-red-600 dark:text-red-400">
-                {detailsQuery.error.message}
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {detailsQuery.data?.comments.map((c) => {
-                  const isEditing = editingCommentId === c.id;
-                  const isOwnComment = Boolean(
-                    currentUser && c.author.accountId === currentUser.accountId,
-                  );
-                  const isEdited = Boolean(
-                    c.updated && c.updated !== c.created,
-                  );
-                  return (
-                    <div
-                      key={c.id}
-                      className="group py-3.5 first:pt-0 last:pb-0 space-y-1.5"
-                    >
-                      <div className="flex items-center justify-between gap-2 text-sm">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <UserAvatar user={c.author} sizeClass="h-6 w-6" />
-                          <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                            {c.author.displayName}
-                          </span>
-                          <span className="text-xs text-slate-400 shrink-0 tabular-nums">
-                            {formatDisplayDateTime(c.created)}
-                          </span>
-                          {isEdited && (
-                            <span className="text-xs text-slate-400/80 shrink-0">
-                              (edited)
-                            </span>
-                          )}
-                        </div>
-                        {isOwnComment && !isEditing && (
-                          <div className="flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                            {onUpdateComment && (
-                              <button
-                                type="button"
-                                title="Edit comment"
-                                aria-label={`Edit comment ${c.id}`}
-                                onClick={() => {
-                                  setConfirmDeleteCommentId(null);
-                                  setEditingCommentId(c.id);
-                                  setEditingCommentText(adfToMarkdown(c.body));
-                                }}
-                                className="rounded p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                            {onDeleteComment && (
-                              <button
-                                type="button"
-                                title="Delete comment"
-                                aria-label={`Delete comment ${c.id}`}
-                                onClick={() => setConfirmDeleteCommentId(c.id)}
-                                className="rounded p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition-colors"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                      {isEditing ? (
-                        <div className="space-y-2 pt-1 pl-8">
-                          <Textarea
-                            rows={3}
-                            aria-label="Edit comment"
-                            value={editingCommentText}
-                            onChange={(e) =>
-                              setEditingCommentText(e.target.value)
-                            }
-                            onKeyDown={(e) => {
-                              if (e.ctrlKey && e.key === "Enter") {
-                                e.preventDefault();
-                                void handleSaveEditedComment(c.id);
-                              } else if (e.key === "Escape") {
-                                setEditingCommentId(null);
-                                setEditingCommentText("");
-                              }
-                            }}
-                            className="dark:bg-slate-900"
-                          />
-                          <div className="flex justify-end gap-1.5">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={savingCommentId === c.id}
-                              onClick={() => {
-                                setEditingCommentId(null);
-                                setEditingCommentText("");
-                              }}
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              disabled={
-                                savingCommentId === c.id ||
-                                !editingCommentText.trim()
-                              }
-                              onClick={() => void handleSaveEditedComment(c.id)}
-                            >
-                              {savingCommentId === c.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : null}
-                              Save
-                            </Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="pl-8 text-slate-700 dark:text-slate-300 leading-relaxed">
-                          <RichTextView
-                            text={adfToMarkdown(c.body)}
-                            attachments={detailsQuery.data?.attachments}
-                            onOpenAttachment={(att) =>
-                              void handlePreviewImage(att)
-                            }
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {detailsQuery.data?.comments.length === 0 && (
-                  <p className="text-sm text-slate-400">No comments yet.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Add Comment Box */}
-          <div className="relative p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
-            {mentionMatch && (
-              <div
-                role="listbox"
-                aria-label="Mention user"
-                className="absolute bottom-full left-3 right-3 mb-1 z-30 max-h-48 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg p-1 space-y-0.5"
-              >
-                {mentionLoading && mentionResults.length === 0 ? (
-                  <div className="px-2.5 py-1.5 text-xs text-slate-400">
-                    Searching users...
-                  </div>
-                ) : mentionResults.length === 0 ? (
-                  <div className="px-2.5 py-1.5 text-xs text-slate-400">
-                    No matching users
-                  </div>
-                ) : (
-                  mentionResults.map((u, idx) => {
-                    const isActive = idx === mentionActiveIdx;
-                    return (
-                      <button
-                        key={u.accountId}
-                        type="button"
-                        role="option"
-                        aria-selected={isActive}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          insertMention(u);
-                        }}
-                        className={`w-full flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors ${
-                          isActive
-                            ? "bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 font-medium"
-                            : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        }`}
-                      >
-                        <UserAvatar user={u} sizeClass="h-4 w-4" />
-                        <span className="truncate">{u.displayName}</span>
-                        {currentUser?.accountId === u.accountId && (
-                          <span className="text-xs text-slate-400 shrink-0">
-                            (Me)
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            )}
-
-            <Textarea
-              ref={commentTextareaRef}
-              rows={2}
-              aria-label="Add a comment"
-              placeholder="Write a comment (Markdown, @ to mention)..."
-              value={commentValue}
-              onChange={(e) => {
-                const next = e.target.value;
-                onUpdateDraft(activeIssue.key, { comment: next });
-                const pos = e.target.selectionStart ?? next.length;
-                setMentionMatch(detectMentionAtCursor(next, pos));
-              }}
-              onKeyDown={(e) => {
-                if (mentionMatch && mentionResults.length > 0 && !e.ctrlKey) {
-                  if (e.key === "ArrowDown") {
-                    e.preventDefault();
-                    setMentionActiveIdx(
-                      (prev) => (prev + 1) % mentionResults.length,
-                    );
-                    return;
-                  }
-                  if (e.key === "ArrowUp") {
-                    e.preventDefault();
-                    setMentionActiveIdx(
-                      (prev) =>
-                        (prev - 1 + mentionResults.length) %
-                        mentionResults.length,
-                    );
-                    return;
-                  }
-                  if (e.key === "Enter" || e.key === "Tab") {
-                    e.preventDefault();
-                    const selected = mentionResults[mentionActiveIdx];
-                    if (selected) insertMention(selected);
-                    return;
-                  }
-                  if (e.key === "Escape") {
-                    e.preventDefault();
-                    setMentionMatch(null);
-                    return;
-                  }
-                }
-                if (e.ctrlKey && e.key === "Enter") {
-                  e.preventDefault();
-                  void handleSubmitComment();
-                }
-              }}
-              className="dark:bg-slate-900"
-            />
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-400">
-                Ctrl+Enter to send · @ to mention
-              </span>
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={submittingComment || !commentValue.trim()}
-                onClick={() => void handleSubmitComment()}
-              >
-                <Send className="h-3 w-3" />
-                Comment
-              </Button>
-            </div>
-          </div>
-        </div>
+        <TaskCommentsTab
+          issueKey={activeIssue.key}
+          projectKey={projectKey}
+          isLoading={detailsQuery.isLoading}
+          isError={detailsQuery.isError}
+          errorMessage={detailsQuery.error?.message}
+          comments={detailsQuery.data?.comments ?? []}
+          attachments={detailsQuery.data?.attachments}
+          currentUser={currentUser}
+          draftComment={commentValue}
+          onUpdateDraft={(next) =>
+            onUpdateDraft(activeIssue.key, {
+              comment: next || undefined,
+            })
+          }
+          onPreviewAttachment={(att) => void handlePreviewImage(att)}
+          onAddComment={async (bodyAdf) => {
+            if (onAddComment) {
+              await onAddComment(activeIssue.key, bodyAdf);
+            } else {
+              await addCommentMutation.mutateAsync(bodyAdf);
+            }
+          }}
+          onUpdateComment={async (commentId, bodyAdf) => {
+            if (onUpdateComment) {
+              await onUpdateComment(activeIssue.key, commentId, bodyAdf);
+            } else {
+              await updateCommentMutation.mutateAsync({ commentId, bodyAdf });
+            }
+          }}
+          onDeleteComment={async (commentId) => {
+            if (onDeleteComment) {
+              await onDeleteComment(activeIssue.key, commentId);
+            } else {
+              await deleteCommentMutation.mutateAsync(commentId);
+            }
+          }}
+        />
       ) : (
         <WorklogTab
-          issueKey={activeIssue.key}
           isLoading={detailsQuery.isLoading}
           isError={detailsQuery.isError}
           errorMessage={detailsQuery.error?.message}
@@ -1442,34 +949,27 @@ export function TaskPanel({
           draftTime={currentDraft.worklogTime ?? ""}
           onUpdateDraft={(patch) => onUpdateDraft(activeIssue.key, patch)}
           onPreviewAttachment={(att) => void handlePreviewImage(att)}
-          onAddWorklog={
-            onAddWorklog
-              ? (payload) => onAddWorklog(activeIssue.key, payload)
-              : undefined
-          }
-          onUpdateWorklog={
-            onUpdateWorklog
-              ? (worklogId, payload) =>
-                  onUpdateWorklog(activeIssue.key, worklogId, payload)
-              : undefined
-          }
-          onDeleteWorklog={
-            onDeleteWorklog
-              ? (worklogId) => onDeleteWorklog(activeIssue.key, worklogId)
-              : undefined
-          }
-        />
-      )}
-
-      {confirmDeleteCommentId && (
-        <ConfirmModal
-          title="Delete Comment"
-          message="Are you sure you want to delete this comment? This action cannot be undone."
-          loading={deletingCommentId === confirmDeleteCommentId}
-          onConfirm={() =>
-            void handleDeleteCommentItem(confirmDeleteCommentId)
-          }
-          onCancel={() => setConfirmDeleteCommentId(null)}
+          onAddWorklog={async (payload) => {
+            if (onAddWorklog) {
+              await onAddWorklog(activeIssue.key, payload);
+            } else {
+              await addWorklogMutation.mutateAsync(payload);
+            }
+          }}
+          onUpdateWorklog={async (worklogId, payload) => {
+            if (onUpdateWorklog) {
+              await onUpdateWorklog(activeIssue.key, worklogId, payload);
+            } else {
+              await updateWorklogMutation.mutateAsync({ worklogId, payload });
+            }
+          }}
+          onDeleteWorklog={async (worklogId) => {
+            if (onDeleteWorklog) {
+              await onDeleteWorklog(activeIssue.key, worklogId);
+            } else {
+              await deleteWorklogMutation.mutateAsync(worklogId);
+            }
+          }}
         />
       )}
 

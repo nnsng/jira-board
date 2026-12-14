@@ -3,12 +3,37 @@ use super::http::{api_version, assignee_json, body_for_deployment, send_empty, s
 use super::models::{
     CreateIssuePayload, IssueDetails, JiraIssue, JiraTransition, PartialIssueFields,
 };
-use super::parsers::{parse_issue_details, parse_issues_search, parse_transitions, parse_worklog};
+use super::parsers::{parse_issue_details, parse_single_issue, parse_transitions, parse_worklog};
 use crate::config::{normalize_domain, DeploymentType};
 use crate::error::AppError;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::Client;
 use serde_json::{json, Value};
+
+fn apply_epic_field(
+    map: &mut serde_json::Map<String, Value>,
+    deployment_type: DeploymentType,
+    epic_key: Option<&str>,
+    epic_link_field_id: Option<&str>,
+) {
+    let clean = epic_key.map(str::trim).filter(|s| !s.is_empty());
+    match deployment_type {
+        DeploymentType::Cloud => {
+            map.insert(
+                "parent".into(),
+                clean.map(|ek| json!({ "key": ek })).unwrap_or(Value::Null),
+            );
+        }
+        DeploymentType::DataCenter => {
+            if let Some(ef) = epic_link_field_id {
+                map.insert(
+                    ef.to_string(),
+                    clean.map(|ek| Value::String(ek.to_string())).unwrap_or(Value::Null),
+                );
+            }
+        }
+    }
+}
 
 pub async fn get_issue(
     client: &Client,
@@ -28,15 +53,12 @@ pub async fn get_issue(
         urlencoding::encode(issue_key)
     );
     let full_issue = send_json(client.get(url), deployment_type, email, api_token).await?;
-    let wrapped = json!({ "issues": [full_issue] });
-    parse_issues_search(
-        &wrapped,
+    parse_single_issue(
+        &full_issue,
         &sprint_field_id,
         &story_points_field_id,
         epic_link_field_id.as_deref(),
     )
-    .into_iter()
-    .next()
     .ok_or_else(|| AppError::NetworkError(format!("Failed to parse issue {issue_key}")))
 }
 
@@ -159,28 +181,12 @@ pub async fn update_issue(
             get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
         if let Some(epic_opt) = fields.epic_key {
-            match deployment_type {
-                DeploymentType::Cloud => match epic_opt {
-                    Some(ek) if !ek.is_empty() => {
-                        map.insert("parent".into(), json!({ "key": ek }));
-                    }
-                    _ => {
-                        map.insert("parent".into(), Value::Null);
-                    }
-                },
-                DeploymentType::DataCenter => {
-                    if let Some(ef) = epic_link_field_id {
-                        match epic_opt {
-                            Some(ek) if !ek.is_empty() => {
-                                map.insert(ef, Value::String(ek));
-                            }
-                            _ => {
-                                map.insert(ef, Value::Null);
-                            }
-                        }
-                    }
-                }
-            }
+            apply_epic_field(
+                &mut map,
+                deployment_type,
+                epic_opt.as_deref(),
+                epic_link_field_id.as_deref(),
+            );
         }
 
         if let Some(sp_opt) = fields.story_points {
@@ -315,18 +321,13 @@ pub async fn create_issue(
             map.insert(sprint_field_id.clone(), json!(sprint_id));
         }
         if let Some(epic_key) = payload.epic_key {
-            let trimmed = epic_key.trim();
-            if !trimmed.is_empty() {
-                match deployment_type {
-                    DeploymentType::Cloud => {
-                        map.insert("parent".into(), json!({ "key": trimmed }));
-                    }
-                    DeploymentType::DataCenter => {
-                        if let Some(ref ef) = epic_link_field_id {
-                            map.insert(ef.clone(), Value::String(trimmed.to_string()));
-                        }
-                    }
-                }
+            if !epic_key.trim().is_empty() {
+                apply_epic_field(
+                    &mut map,
+                    deployment_type,
+                    Some(&epic_key),
+                    epic_link_field_id.as_deref(),
+                );
             }
         }
     }
@@ -353,15 +354,12 @@ pub async fn create_issue(
         urlencoding::encode(new_key)
     );
     let full_issue = send_json(client.get(get_url), deployment_type, email, api_token).await?;
-    let wrapped = json!({ "issues": [full_issue] });
-    parse_issues_search(
-        &wrapped,
+    parse_single_issue(
+        &full_issue,
         &sprint_field_id,
         &story_points_field_id,
         epic_link_field_id.as_deref(),
     )
-    .into_iter()
-    .next()
     .ok_or_else(|| AppError::NetworkError("Failed to parse created issue".into()))
 }
 

@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -52,8 +51,6 @@ interface ContextMenuProviderProps {
   onOpenSettings?: () => void;
   children: ReactNode;
 }
-
-const ContextMenuContext = createContext<null>(null);
 
 function normalizeBrowseUrl(jiraDomain: string, issueKey: string): string {
   const host = jiraDomain
@@ -423,7 +420,7 @@ export function ContextMenuProvider({
   }, [activeIndex, closeMenu, menu]);
 
   return (
-    <ContextMenuContext.Provider value={null}>
+    <>
       {children}
       {menu &&
         createPortal(
@@ -485,6 +482,6 @@ export function ContextMenuProvider({
           </div>,
           document.body,
         )}
-    </ContextMenuContext.Provider>
+    </>
   );
 }
