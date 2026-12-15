@@ -5,17 +5,17 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 ## Features
 
 - **Jira Cloud & Data Center Support**: Supports both Jira Cloud (API Token) and Data Center / Server (PAT) and connects directly via the Jira REST API.
-- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** (via `keyring`) and are never written to `config.json` on disk.
+- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** (via `keyring`), preserved across email updates in Settings, and never written to `config.json` on disk.
 - **Multiple Workspace Views**:
-  - **Board**: Kanban board with workflow-ordered status columns and quick status transitions.
-  - **Sprint & Backlog**: Manage active sprints and project backlog.
-  - **My Issues**: Dedicated list view of issues assigned to you.
+  - **Board**: Kanban board with workflow-ordered status columns, Story swimlanes preserving Jira subtask order, and quick status transitions.
+  - **Sprint & Backlog**: Manage active/future sprints and project backlog, dynamically reloading issues when switching sprints in Jira rank order.
+  - **My Issues**: Dedicated list view of issues assigned to you with nested subtask indentation.
 - **Multi-Tab Task Panel**:
   - Open multiple issues simultaneously in tabs (`Ctrl+Click` to open in a new tab), with per-tab draft preservation.
   - Edit descriptions with a **WYSIWYG rich-text editor** (formatting toolbar, auto-linked URLs, and **ADF / Jira Wiki Markup** conversion for Cloud & Data Center), and edit comments with **Markdown ↔ ADF** conversion (including `@mention` serialization).
-  - Preview and download issue attachments (with an interactive image preview modal).
+  - Preview (up to 2 MB) and download issue attachments (with an interactive image preview modal).
   - Update Status, Priority, Assignee (with searchable user picker and quick current-user selection), Sprint, Epic, and navigate to parent issues.
-  - **Subtasks**: View child subtasks with progress indicators, open them in tabs, and create subtasks directly from the Task Panel (`+ Add subtask`), right-click context menu, or Command Palette (`Ctrl+K`).
+  - **Subtasks**: View child subtasks in Jira order with progress indicators, open them in tabs, and create subtasks with optional original estimates directly from the Task Panel (`+ Add subtask`), right-click context menu, or Command Palette (`Ctrl+K`).
   - **Worklog & Time Tracking**: View time-tracking progress, log time with quick duration presets (`15m`, `30m`, `1h`, `2h`, `4h`), and edit or delete worklogs.
 - **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, priority, and epic with searchable filter menus; filters persist per project and view.
 - **Command Palette (`Ctrl+K`)**: Search issues, switch projects or views, toggle themes, quick-create issues, or update status/priority/assignee on the selected issue.
