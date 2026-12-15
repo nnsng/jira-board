@@ -61,4 +61,79 @@ describe("RichTextView", () => {
     });
     expect(bareLink).toHaveAttribute("href", "https://example.com/foo_bar");
   });
+
+  it("renders ADF documents directly with italic, strikethrough, hardBreak, and horizontal rules", () => {
+    render(
+      <RichTextView
+        adf={{
+          version: 1,
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: [
+                { type: "text", text: "Bold", marks: [{ type: "strong" }] },
+                { type: "text", text: " " },
+                { type: "text", text: "Italic", marks: [{ type: "em" }] },
+                { type: "text", text: " " },
+                { type: "text", text: "Strike", marks: [{ type: "strike" }] },
+                { type: "hardBreak" },
+                { type: "text", text: "Second line" },
+              ],
+            },
+            { type: "rule" },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Bold").tagName).toBe("STRONG");
+    expect(screen.getByText("Italic").tagName).toBe("EM");
+    expect(screen.getByText("Strike").tagName).toBe("DEL");
+    expect(screen.getByText(/Second line/)).toBeInTheDocument();
+    expect(document.querySelector("hr")).toBeInTheDocument();
+  });
+
+  it("linkifies bare URLs and [https://...] inside ADF text nodes", () => {
+    render(
+      <RichTextView
+        adf={{
+          version: 1,
+          type: "doc",
+          content: [
+            {
+              type: "bulletList",
+              content: [
+                {
+                  type: "listItem",
+                  content: [
+                    {
+                      type: "paragraph",
+                      content: [{ type: "text", text: "[https://github.dxc.com]" }],
+                    },
+                  ],
+                },
+                {
+                  type: "listItem",
+                  content: [
+                    {
+                      type: "paragraph",
+                      content: [{ type: "text", text: "https://github.dxc.com/repo" }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "https://github.dxc.com" }),
+    ).toHaveAttribute("href", "https://github.dxc.com");
+    expect(
+      screen.getByRole("link", { name: "https://github.dxc.com/repo" }),
+    ).toHaveAttribute("href", "https://github.dxc.com/repo");
+  });
 });

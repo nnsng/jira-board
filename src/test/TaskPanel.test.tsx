@@ -467,4 +467,96 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
       expect(onDeleteComment).toHaveBeenCalledWith("PROJ-1", "c1");
     });
   });
+
+  it("edits description without resetting cursor/IME composition, preserves draft across preview and tabs, and saves ADF", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onUpdateIssue = vi.fn();
+    const issuesWithDesc: JiraIssue[] = [
+      { ...ISSUES[0], description: "Initial PROJ-1 desc" },
+      { ...ISSUES[1], description: "Initial PROJ-2 desc" },
+    ];
+
+    function Wrapper() {
+      const [activeKey, setActiveKey] = useState("PROJ-1");
+      const [drafts, setDrafts] = useState<Record<string, TabDraft>>({});
+      return (
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={issuesWithDesc}
+          activeKey={activeKey}
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={drafts}
+          onUpdateDraft={(key, patch) =>
+            setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))
+          }
+          onSelectTab={setActiveKey}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={onUpdateIssue}
+        />
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Wrapper />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByRole("textbox", {
+      name: "Description editor",
+    });
+    expect(editor).toHaveTextContent("Initial PROJ-1 desc");
+    expect(screen.getByRole("button", { name: "Bold (Ctrl+B)" })).toBeInTheDocument();
+
+    // Simulate Vietnamese IME composition sequence without losing value
+    fireEvent.compositionStart(editor);
+    editor.innerHTML = "<p><strong>Mô tả</strong> mới</p>";
+    fireEvent.input(editor);
+    fireEvent.compositionEnd(editor);
+    expect(editor).toHaveTextContent("Mô tả mới");
+
+    // Switch to Preview and verify latest text renders
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByText("Mô tả").tagName).toBe("STRONG");
+
+    // Switch back to Write and verify value is still intact
+    fireEvent.click(screen.getByRole("button", { name: "Write" }));
+    expect(
+      screen.getByRole("textbox", { name: "Description editor" }),
+    ).toHaveTextContent("Mô tả mới");
+
+    // Switch to PROJ-2 tab, verify PROJ-2 description, then switch back to PROJ-1
+    fireEvent.click(screen.getByRole("tab", { name: /PROJ-2/i }));
+    expect(screen.getByText("Initial PROJ-2 desc")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /PROJ-1/i }));
+    expect(
+      screen.getByRole("textbox", { name: "Description editor" }),
+    ).toHaveTextContent("Mô tả mới");
+
+    // Save description
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onUpdateIssue).toHaveBeenCalledWith("PROJ-1", {
+      description: expect.objectContaining({
+        type: "doc",
+        content: [
+          expect.objectContaining({
+            type: "paragraph",
+            content: [
+              { type: "text", text: "Mô tả", marks: [{ type: "strong" }] },
+              { type: "text", text: " mới" },
+            ],
+          }),
+        ],
+      }),
+    });
+  });
 });

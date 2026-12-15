@@ -1,4 +1,4 @@
-use super::parsers::adf_to_plain_text;
+use super::parsers::adf_to_wiki_markup;
 use crate::config::{normalize_domain, DeploymentType};
 use crate::error::AppError;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -23,7 +23,7 @@ pub(super) fn search_path(deployment_type: DeploymentType) -> &'static str {
 pub(super) fn body_for_deployment(deployment_type: DeploymentType, adf: Value) -> Value {
     match deployment_type {
         DeploymentType::Cloud => adf,
-        DeploymentType::DataCenter => Value::String(adf_to_plain_text(&adf)),
+        DeploymentType::DataCenter => Value::String(adf_to_wiki_markup(&adf)),
     }
 }
 

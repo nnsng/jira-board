@@ -26,7 +26,13 @@ import {
 } from "../hooks/useIssueMutations";
 import { useIssueTransitions } from "../hooks/useIssueQueries";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
-import { adfToMarkdown, markdownToAdf, type AdfDocument } from "../lib/adf";
+import {
+  adfToHtml,
+  adfToMarkdown,
+  htmlToAdf,
+  isAdfDocument,
+  type AdfDocument,
+} from "../lib/adf";
 import {
   fetchAvatar,
   openExternalUrl,
@@ -47,6 +53,7 @@ import type {
 import { AssigneePicker } from "./AssigneePicker";
 import { isSubtaskIssue } from "./IssueCard";
 import { IssueTypeIcon } from "./IssueTypeBadge";
+import { RichTextEditor, type RichTextEditorHandle } from "./RichTextEditor";
 import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { PriorityBadge } from "./PriorityBadge";
@@ -54,7 +61,7 @@ import { TaskCommentsTab } from "./TaskCommentsTab";
 import { TaskSubtasksSection } from "./TaskSubtasksSection";
 import { UserAvatar } from "./UserAvatar";
 import { Button } from "./ui/Button";
-import { Input, Textarea } from "./ui/Input";
+import { Input } from "./ui/Input";
 import { ImagePreviewModal } from "./ImagePreviewModal";
 import { Select } from "./ui/Select";
 import { WorklogTab } from "./WorklogTab";
@@ -237,6 +244,11 @@ export function TaskPanel({
   // Description editing
   const [editingDesc, setEditingDesc] = useState(false);
   const [descMode, setDescMode] = useState<"edit" | "preview">("edit");
+  const descEditorRef = useRef<RichTextEditorHandle | null>(null);
+  const descSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDescDraftRef = useRef<{ key: string; value: string } | null>(
+    null,
+  );
 
   const detailsQuery = useIssueDetails(
     activeIssue?.key,
@@ -254,8 +266,34 @@ export function TaskPanel({
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (descSyncTimerRef.current) clearTimeout(descSyncTimerRef.current);
     };
   }, []);
+
+  function flushPendingDescDraft() {
+    if (descSyncTimerRef.current) {
+      clearTimeout(descSyncTimerRef.current);
+      descSyncTimerRef.current = null;
+    }
+    const pending = pendingDescDraftRef.current;
+    if (pending) {
+      pendingDescDraftRef.current = null;
+      onUpdateDraft(pending.key, { description: pending.value });
+    }
+  }
+
+  function scheduleDescDraftSync(issueKey: string, value: string) {
+    pendingDescDraftRef.current = { key: issueKey, value };
+    if (descSyncTimerRef.current) clearTimeout(descSyncTimerRef.current);
+    descSyncTimerRef.current = setTimeout(() => {
+      descSyncTimerRef.current = null;
+      const pending = pendingDescDraftRef.current;
+      if (pending && pending.key === issueKey) {
+        pendingDescDraftRef.current = null;
+        onUpdateDraft(issueKey, { description: pending.value });
+      }
+    }, 250);
+  }
 
   useEffect(() => {
     if (!activeIssue) return;
@@ -265,15 +303,20 @@ export function TaskPanel({
     const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
     setEditingDesc(hasDraftDesc);
     setDescMode("edit");
-  }, [activeIssue?.key, activeIssue?.status.id]);
+    return () => {
+      flushPendingDescDraft();
+    };
+  }, [activeIssue?.key]);
 
   if (!activeIssue) return null;
 
   const effectiveDescription =
     detailsQuery.data?.description ?? activeIssue.description;
   const baseDescriptionMd = adfToMarkdown(effectiveDescription);
+  const baseDescriptionHtml = adfToHtml(effectiveDescription);
   const currentDraft = draftsByKey[activeIssue.key] ?? {};
-  const descriptionValue = currentDraft.description ?? baseDescriptionMd;
+  const descriptionHtml = currentDraft.description ?? baseDescriptionHtml;
+  const hasDescriptionContent = Boolean(baseDescriptionMd.trim());
   const commentValue = currentDraft.comment ?? "";
   const jiraBrowseUrl = `https://${jiraDomain}/browse/${activeIssue.key}`;
 
@@ -299,7 +342,13 @@ export function TaskPanel({
   }
 
   function saveDescription() {
-    const adf = markdownToAdf(descriptionValue);
+    if (descSyncTimerRef.current) {
+      clearTimeout(descSyncTimerRef.current);
+      descSyncTimerRef.current = null;
+    }
+    pendingDescDraftRef.current = null;
+    const latestHtml = descEditorRef.current?.getHtml() ?? descriptionHtml;
+    const adf = htmlToAdf(latestHtml);
     onUpdateIssue(activeIssue.key, { description: adf });
     onUpdateDraft(activeIssue.key, { description: undefined });
     setEditingDesc(false);
@@ -760,15 +809,29 @@ export function TaskPanel({
                 <div className="flex items-center gap-2 text-xs font-medium">
                   <button
                     type="button"
-                    onClick={() =>
-                      setDescMode((m) => (m === "edit" ? "preview" : "edit"))
-                    }
+                    onClick={() => {
+                      if (descMode === "edit") {
+                        flushPendingDescDraft();
+                        if (descEditorRef.current) {
+                          onUpdateDraft(activeIssue.key, {
+                            description: descEditorRef.current.getHtml(),
+                          });
+                        }
+                        setDescMode("preview");
+                      } else {
+                        setDescMode("edit");
+                      }
+                    }}
                     className="text-brand-700 dark:text-brand-400 hover:underline"
                   >
                     {descMode === "edit" ? "Preview" : "Write"}
                   </button>
                 </div>
-              ) : (
+              ) : !(
+                  !hasDescriptionContent &&
+                  detailsQuery.isLoading &&
+                  activeIssue.description === undefined
+                ) ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -779,28 +842,43 @@ export function TaskPanel({
                 >
                   Edit
                 </button>
-              )}
+              ) : null}
             </div>
 
             {editingDesc ? (
               <div className="space-y-2">
                 {descMode === "edit" ? (
-                  <Textarea
-                    rows={6}
-                    aria-label="Description editor"
-                    value={descriptionValue}
-                    onChange={(e) =>
-                      onUpdateDraft(activeIssue.key, {
-                        description: e.target.value,
-                      })
+                  <RichTextEditor
+                    ref={descEditorRef}
+                    editorKey={`${activeIssue.key}-${descMode}`}
+                    initialHtml={descriptionHtml}
+                    ariaLabel="Description editor"
+                    onChange={(html) =>
+                      scheduleDescDraftSync(activeIssue.key, html)
                     }
-                    className="font-mono"
+                    onBlur={(html) => {
+                      if (
+                        pendingDescDraftRef.current?.key === activeIssue.key ||
+                        html !== baseDescriptionHtml
+                      ) {
+                        if (descSyncTimerRef.current) {
+                          clearTimeout(descSyncTimerRef.current);
+                          descSyncTimerRef.current = null;
+                        }
+                        pendingDescDraftRef.current = null;
+                        if (html !== descriptionHtml) {
+                          onUpdateDraft(activeIssue.key, {
+                            description: html,
+                          });
+                        }
+                      }
+                    }}
                   />
                 ) : (
                   <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3">
-                    {descriptionValue ? (
+                    {descriptionHtml && descriptionHtml !== "<p><br></p>" ? (
                       <RichTextView
-                        text={descriptionValue}
+                        adf={htmlToAdf(descriptionHtml)}
                         attachments={detailsQuery.data?.attachments}
                         onOpenAttachment={(att) => void handlePreviewImage(att)}
                       />
@@ -817,6 +895,11 @@ export function TaskPanel({
                     variant="secondary"
                     size="sm"
                     onClick={() => {
+                      if (descSyncTimerRef.current) {
+                        clearTimeout(descSyncTimerRef.current);
+                        descSyncTimerRef.current = null;
+                      }
+                      pendingDescDraftRef.current = null;
                       onUpdateDraft(activeIssue.key, {
                         description: undefined,
                       });
@@ -835,15 +918,23 @@ export function TaskPanel({
                   </Button>
                 </div>
               </div>
-            ) : descriptionValue ? (
+            ) : hasDescriptionContent ? (
               <div className="rounded-lg border border-transparent bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300">
-                <RichTextView
-                  text={descriptionValue}
-                  attachments={detailsQuery.data?.attachments}
-                  onOpenAttachment={(att) => void handlePreviewImage(att)}
-                />
+                {isAdfDocument(effectiveDescription) ? (
+                  <RichTextView
+                    adf={effectiveDescription}
+                    attachments={detailsQuery.data?.attachments}
+                    onOpenAttachment={(att) => void handlePreviewImage(att)}
+                  />
+                ) : (
+                  <RichTextView
+                    text={baseDescriptionMd}
+                    attachments={detailsQuery.data?.attachments}
+                    onOpenAttachment={(att) => void handlePreviewImage(att)}
+                  />
+                )}
               </div>
-            ) : !descriptionValue &&
+            ) : !hasDescriptionContent &&
               detailsQuery.isLoading &&
               activeIssue.description === undefined ? (
               <div className="flex items-center gap-2 text-sm text-slate-400 py-2">

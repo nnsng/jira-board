@@ -403,6 +403,206 @@ pub fn parse_transitions(value: &Value) -> Vec<JiraTransition> {
         .collect()
 }
 
+fn apply_wiki_marks(text: &str, marks: Option<&Vec<Value>>) -> String {
+    let Some(marks) = marks else {
+        return text.to_string();
+    };
+    let mut out = text.to_string();
+    for mark in marks {
+        let mark_type = mark.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        match mark_type {
+            "code" => out = format!("{{{{{out}}}}}"),
+            "strong" => out = format!("*{out}*"),
+            "em" => out = format!("_{out}_"),
+            "strike" => out = format!("-{out}-"),
+            "link" => {
+                if let Some(href) = mark
+                    .get("attrs")
+                    .and_then(|a| a.get("href"))
+                    .and_then(|v| v.as_str())
+                {
+                    if out == href {
+                        out = href.to_string();
+                    } else {
+                        out = format!("[{out}|{href}]");
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn adf_inline_to_wiki(value: &Value) -> String {
+    if let Some(s) = value.as_str() {
+        return s.to_string();
+    }
+    let node_type = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    match node_type {
+        "hardBreak" => "\n".to_string(),
+        "mention" => {
+            if let Some(id) = value
+                .get("attrs")
+                .and_then(|a| a.get("id"))
+                .and_then(|v| v.as_str())
+            {
+                if !id.is_empty() {
+                    return format!("[~{id}]");
+                }
+            }
+            value
+                .get("attrs")
+                .and_then(|a| a.get("text"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("@user")
+                .to_string()
+        }
+        "text" => {
+            let text = value.get("text").and_then(|v| v.as_str()).unwrap_or("");
+            let marks = value.get("marks").and_then(|m| m.as_array());
+            apply_wiki_marks(text, marks)
+        }
+        _ => value
+            .get("content")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().map(adf_inline_to_wiki).collect::<String>())
+            .unwrap_or_default(),
+    }
+}
+
+fn adf_list_to_wiki(value: &Value, marker: &str, depth: usize) -> String {
+    let prefix = marker.repeat(depth.max(1));
+    let Some(items) = value.get("content").and_then(|v| v.as_array()) else {
+        return String::new();
+    };
+    let mut lines = Vec::new();
+    for item in items {
+        let Some(children) = item.get("content").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        let mut inline_parts = Vec::new();
+        for child in children {
+            let child_type = child.get("type").and_then(|v| v.as_str()).unwrap_or("");
+            match child_type {
+                "bulletList" => {
+                    if !inline_parts.is_empty() {
+                        lines.push(format!("{prefix} {}", inline_parts.join(" ")));
+                        inline_parts.clear();
+                    }
+                    lines.push(adf_list_to_wiki(child, "*", depth + 1));
+                }
+                "orderedList" => {
+                    if !inline_parts.is_empty() {
+                        lines.push(format!("{prefix} {}", inline_parts.join(" ")));
+                        inline_parts.clear();
+                    }
+                    lines.push(adf_list_to_wiki(child, "#", depth + 1));
+                }
+                _ => {
+                    let rendered = adf_inline_to_wiki(child);
+                    if !rendered.is_empty() {
+                        inline_parts.push(rendered);
+                    }
+                }
+            }
+        }
+        if !inline_parts.is_empty() {
+            lines.push(format!("{prefix} {}", inline_parts.join(" ")));
+        }
+    }
+    lines.join("\n")
+}
+
+pub fn adf_to_wiki_markup(value: &Value) -> String {
+    if let Some(s) = value.as_str() {
+        return s.to_string();
+    }
+    let node_type = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+    match node_type {
+        "doc" => {
+            let Some(arr) = value.get("content").and_then(|v| v.as_array()) else {
+                return String::new();
+            };
+            let mut rendered: Vec<String> = Vec::new();
+            for node in arr {
+                let nt = node.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                let s = adf_to_wiki_markup(node);
+                if s.is_empty() {
+                    if nt == "paragraph" && !rendered.is_empty() {
+                        rendered.push("\\\\".to_string());
+                    }
+                } else {
+                    rendered.push(s);
+                }
+            }
+            rendered.join("\n\n")
+        }
+        "paragraph" => value
+            .get("content")
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().map(adf_inline_to_wiki).collect::<String>())
+            .unwrap_or_default(),
+        "heading" => {
+            let level = value
+                .get("attrs")
+                .and_then(|a| a.get("level"))
+                .and_then(|v| v.as_u64())
+                .unwrap_or(1)
+                .clamp(1, 6);
+            let inner = value
+                .get("content")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().map(adf_inline_to_wiki).collect::<String>())
+                .unwrap_or_default();
+            format!("h{level}. {inner}")
+        }
+        "bulletList" => adf_list_to_wiki(value, "*", 1),
+        "orderedList" => adf_list_to_wiki(value, "#", 1),
+        "blockquote" => {
+            let inner = value
+                .get("content")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .map(adf_to_wiki_markup)
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+                .unwrap_or_default();
+            if inner.contains('\n') {
+                format!("{{quote}}\n{inner}\n{{quote}}")
+            } else {
+                format!("bq. {inner}")
+            }
+        }
+        "codeBlock" => {
+            let lang = value
+                .get("attrs")
+                .and_then(|a| a.get("language"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let code = value
+                .get("content")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|c| c.get("text").and_then(|t| t.as_str()))
+                        .collect::<String>()
+                })
+                .unwrap_or_default();
+            if lang.is_empty() {
+                format!("{{code}}\n{code}\n{{code}}")
+            } else {
+                format!("{{code:{lang}}}\n{code}\n{{code}}")
+            }
+        }
+        "rule" => "----".to_string(),
+        _ => adf_inline_to_wiki(value),
+    }
+}
+
 pub fn adf_to_plain_text(value: &Value) -> String {
     if let Some(s) = value.as_str() {
         return s.to_string();

@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Image as ImageIcon } from "lucide-react";
+import { isAdfDocument, type AdfNode } from "../lib/adf";
 import { openExternalUrl } from "../lib/tauri";
 import type { JiraAttachment } from "../types/jira";
 
 interface RichTextViewProps {
-  text: string;
+  text?: string;
+  adf?: unknown;
   attachments?: JiraAttachment[];
   onOpenAttachment?: (attachment: JiraAttachment) => void;
 }
@@ -60,9 +62,9 @@ function renderInlineTokens(
   onOpenAttachment?: (attachment: JiraAttachment) => void,
 ): ReactNode[] {
   const cleanedLine = line.replace(/\{color(?::[^}]*)?\}/g, "");
-  // Match: !file.png|opts!, ![alt](url), [~user], [label|url], [label](url), [url], {{code}}, `code`, bare url, **bold**, *bold*, _italic_
+  // Match: !file.png|opts!, ![alt](url), [~user], [label|url], [label](url), [url], {{code}}, `code`, bare url, **bold**, *bold*, ~~strike~~, _italic_
   const tokenRegex =
-    /!(?<wikiImg>[^!\n]+?)!|!\[(?<mdImgAlt>[^\]]*)\]\((?<mdImgUrl>[^)]+)\)|\[~(?<mention>[^\]]+)\]|\[(?<jLabel>[^\]|]+)\|(?<jUrl>[^\]]+)\]|\[(?<mdLabel>[^\]]+)\]\((?<mdUrl>https?:\/\/[^)]+)\)|\[(?<jBracketUrl>https?:\/\/[^\]\s|]+)\]|\{\{(?<wikiCode>[^}]+)\}\}|`(?<mdCode>[^`]+)`|(?<bareUrl>https?:\/\/[^\s<>()\]]+)|\*\*(?<boldDouble>[^*\n]+)\*\*|\*(?<boldSingle>[^*\n]+)\*|_(?<italic>[^_\n]+)_/g;
+    /!(?<wikiImg>[^!\n]+?)!|!\[(?<mdImgAlt>[^\]]*)\]\((?<mdImgUrl>[^)]+)\)|\[~(?<mention>[^\]]+)\]|\[(?<jLabel>[^\]|]+)\|(?<jUrl>[^\]]+)\]|\[(?<mdLabel>[^\]]+)\]\((?<mdUrl>https?:\/\/[^)]+)\)|\[(?<jBracketUrl>https?:\/\/[^\]\s|]+)\]|\{\{(?<wikiCode>[^}]+)\}\}|`(?<mdCode>[^`]+)`|(?<bareUrl>https?:\/\/[^\s<>()\]]+)|\*\*(?<boldDouble>[^*\n]+)\*\*|\*(?<boldSingle>[^*\n]+)\*|~~(?<strike>[^~\n]+)~~|_(?<italic>[^_\n]+)_/g;
 
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
@@ -178,6 +180,13 @@ function renderInlineTokens(
           {renderInlineTokens(inner, attachments, onOpenAttachment)}
         </strong>,
       );
+    } else if (g.strike !== undefined) {
+      // Strikethrough: ~~strike~~
+      nodes.push(
+        <del key={`s-${keyIdx++}`} className="line-through">
+          {renderInlineTokens(g.strike, attachments, onOpenAttachment)}
+        </del>,
+      );
     } else if (g.italic !== undefined) {
       // Italic: _italic_
       nodes.push(
@@ -197,11 +206,237 @@ function renderInlineTokens(
   return nodes;
 }
 
+function renderAdfLinks(text: string): ReactNode {
+  const linkRegex =
+    /\[(?<jLabel>[^\]|]+)\|(?<jUrl>https?:\/\/[^\]\s]+)\]|\[(?<mdLabel>[^\]]+)\]\((?<mdUrl>https?:\/\/[^)]+)\)|\[(?<jBracketUrl>https?:\/\/[^\]\s|]+)\]|(?<bareUrl>https?:\/\/[^\s<>()\]]+)/g;
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let keyIdx = 0;
+
+  while ((match = linkRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const g = match.groups ?? {};
+    if (g.jLabel !== undefined && g.jUrl !== undefined) {
+      nodes.push(
+        <ExternalLink key={`jl-${keyIdx++}`} href={g.jUrl}>
+          {g.jLabel}
+        </ExternalLink>,
+      );
+    } else if (g.mdLabel !== undefined && g.mdUrl !== undefined) {
+      nodes.push(
+        <ExternalLink key={`ml-${keyIdx++}`} href={g.mdUrl}>
+          {g.mdLabel}
+        </ExternalLink>,
+      );
+    } else if (g.jBracketUrl !== undefined) {
+      nodes.push(
+        <ExternalLink key={`bl-${keyIdx++}`} href={g.jBracketUrl}>
+          {g.jBracketUrl}
+        </ExternalLink>,
+      );
+    } else if (g.bareUrl !== undefined) {
+      const trimmedUrl = g.bareUrl.replace(/[.,;:!?]+$/, "");
+      const trailing = g.bareUrl.slice(trimmedUrl.length);
+      nodes.push(
+        <ExternalLink key={`ul-${keyIdx++}`} href={trimmedUrl}>
+          {trimmedUrl}
+        </ExternalLink>,
+      );
+      if (trailing) nodes.push(trailing);
+    }
+    lastIndex = linkRegex.lastIndex;
+  }
+
+  if (lastIndex === 0) return text;
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+  return nodes;
+}
+
+function renderAdfInlineNodes(nodes?: AdfNode[]): ReactNode[] {
+  if (!nodes) return [];
+  return nodes.map((node, idx) => {
+    if (node.type === "hardBreak") {
+      return <br key={`br-${idx}`} />;
+    }
+    if (node.type === "mention") {
+      const label =
+        typeof node.attrs?.text === "string" ? node.attrs.text : "@user";
+      return (
+        <span
+          key={`m-${idx}`}
+          className="inline-block rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.2 text-xs font-medium text-blue-700 dark:text-blue-300"
+        >
+          {label}
+        </span>
+      );
+    }
+    if (node.type === "inlineCard" && typeof node.attrs?.url === "string") {
+      return (
+        <ExternalLink key={`card-${idx}`} href={node.attrs.url}>
+          {node.attrs.url}
+        </ExternalLink>
+      );
+    }
+    if (node.type === "emoji" && typeof node.attrs?.text === "string") {
+      return <Fragment key={`e-${idx}`}>{node.attrs.text}</Fragment>;
+    }
+    if (node.type === "text") {
+      const marks = node.marks ?? [];
+      const hasLinkOrCode = marks.some(
+        (m) => m.type === "link" || m.type === "code",
+      );
+      let content: ReactNode = hasLinkOrCode
+        ? (node.text ?? "")
+        : renderAdfLinks(node.text ?? "");
+      for (const mark of marks) {
+        if (mark.type === "code") {
+          content = (
+            <code className="rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-xs">
+              {content}
+            </code>
+          );
+        } else if (mark.type === "strong") {
+          content = <strong className="font-semibold">{content}</strong>;
+        } else if (mark.type === "em") {
+          content = <em className="italic">{content}</em>;
+        } else if (mark.type === "strike") {
+          content = <del className="line-through">{content}</del>;
+        } else if (mark.type === "link" && typeof mark.attrs?.href === "string") {
+          content = <ExternalLink href={mark.attrs.href}>{content}</ExternalLink>;
+        }
+      }
+      return <Fragment key={`t-${idx}`}>{content}</Fragment>;
+    }
+    if (node.content) {
+      return <Fragment key={`n-${idx}`}>{renderAdfInlineNodes(node.content)}</Fragment>;
+    }
+    return null;
+  });
+}
+
+function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
+  switch (node.type) {
+    case "paragraph": {
+      const children = renderAdfInlineNodes(node.content);
+      return (
+        <p
+          key={`p-${key}`}
+          className="text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+        >
+          {children.length > 0 ? children : <br />}
+        </p>
+      );
+    }
+    case "heading": {
+      const level = Math.min(Math.max(Number(node.attrs?.level ?? 1), 1), 6);
+      const sizeClass =
+        level === 1
+          ? "text-base font-semibold"
+          : level === 2
+            ? "text-sm font-semibold"
+            : "text-xs font-semibold uppercase tracking-wide";
+      return (
+        <div key={`h-${key}`} className={`${sizeClass} pt-1`}>
+          {renderAdfInlineNodes(node.content)}
+        </div>
+      );
+    }
+    case "bulletList":
+      return (
+        <ul key={`ul-${key}`} className="list-disc pl-5 space-y-1">
+          {(node.content ?? []).map((item, idx) =>
+            renderAdfBlockNode(item, idx),
+          )}
+        </ul>
+      );
+    case "orderedList":
+      return (
+        <ol
+          key={`ol-${key}`}
+          className="list-decimal pl-5 space-y-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+        >
+          {(node.content ?? []).map((item, idx) =>
+            renderAdfBlockNode(item, idx),
+          )}
+        </ol>
+      );
+    case "listItem":
+      return (
+        <li
+          key={`li-${key}`}
+          className="text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+        >
+          {(node.content ?? []).map((child, idx) =>
+            child.type === "paragraph" ? (
+              <Fragment key={`lip-${idx}`}>
+                {renderAdfInlineNodes(child.content)}
+              </Fragment>
+            ) : (
+              renderAdfBlockNode(child, idx)
+            ),
+          )}
+        </li>
+      );
+    case "blockquote":
+      return (
+        <blockquote
+          key={`q-${key}`}
+          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-sm leading-relaxed italic text-slate-600 dark:text-slate-400 space-y-1"
+        >
+          {(node.content ?? []).map((child, idx) =>
+            renderAdfBlockNode(child, idx),
+          )}
+        </blockquote>
+      );
+    case "codeBlock": {
+      const code = (node.content ?? []).map((c) => c.text ?? "").join("");
+      return (
+        <pre
+          key={`pre-${key}`}
+          className="rounded-md bg-slate-900 text-slate-100 p-2.5 text-xs font-mono overflow-x-auto"
+        >
+          <code>{code}</code>
+        </pre>
+      );
+    }
+    case "rule":
+      return (
+        <hr
+          key={`hr-${key}`}
+          className="border-slate-200 dark:border-slate-800 my-2"
+        />
+      );
+    default:
+      if (node.content) {
+        return (
+          <Fragment key={`blk-${key}`}>
+            {node.content.map((c, idx) => renderAdfBlockNode(c, idx))}
+          </Fragment>
+        );
+      }
+      return null;
+  }
+}
+
 export function RichTextView({
-  text,
+  text = "",
+  adf,
   attachments = [],
   onOpenAttachment,
 }: RichTextViewProps) {
+  if (isAdfDocument(adf)) {
+    return (
+      <div className="space-y-2">
+        {adf.content.map((node, idx) => renderAdfBlockNode(node, idx))}
+      </div>
+    );
+  }
+
   if (!text.trim()) return null;
 
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -213,13 +448,36 @@ export function RichTextView({
     const rawLine = lines[i];
     const line = rawLine.trimStart();
 
-    if (!line.trim()) {
-      i++;
+    if (!line.trim() || line.trim() === "\\\\") {
+      let blankCount = 0;
+      while (
+        i < lines.length &&
+        (!lines[i].trim() || lines[i].trim() === "\\\\")
+      ) {
+        if (lines[i].trim() === "\\\\") {
+          blankCount += 2;
+        } else {
+          blankCount += 1;
+        }
+        i++;
+      }
+      // First blank line is normal paragraph separation; extra blank lines render as spacers
+      const extraBlanks = Math.max(0, blankCount - 1);
+      for (let b = 0; b < extraBlanks; b++) {
+        blocks.push(
+          <p
+            key={`sp-${blockKey++}`}
+            className="text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+          >
+            <br />
+          </p>,
+        );
+      }
       continue;
     }
 
     // Horizontal rule
-    if (/^-{4,}$/.test(line.trim())) {
+    if (/^-{3,}$/.test(line.trim())) {
       blocks.push(
         <hr
           key={`hr-${blockKey++}`}
