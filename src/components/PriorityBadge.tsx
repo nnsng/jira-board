@@ -62,9 +62,11 @@ export function getPriorityAppearance(priorityName: string): PriorityAppearance 
 export function PriorityBadge({
   priority,
   showLabel = true,
+  labelClassName = "",
 }: {
   priority: JiraPriority;
   showLabel?: boolean;
+  labelClassName?: string;
 }) {
   const { textClass, Icon } = getPriorityAppearance(priority.name);
   return (
@@ -73,7 +75,7 @@ export function PriorityBadge({
       className={`inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap ${textClass}`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
-      {showLabel && <span>{priority.name}</span>}
+      {showLabel && <span className={labelClassName}>{priority.name}</span>}
     </span>
   );
 }

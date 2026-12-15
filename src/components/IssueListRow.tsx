@@ -16,6 +16,9 @@ interface IssueListRowProps {
   onToggleSubtasks: (parentKey: string) => void;
   selected: boolean;
   onSelect: (issueKey: string, openInNewTab: boolean) => void;
+  hideWorklog?: boolean;
+  hidePriority?: boolean;
+  hideStatus?: boolean;
   assigneeSlot?: ReactNode;
   className?: string;
 }
@@ -29,6 +32,9 @@ export function IssueListRow({
   onToggleSubtasks,
   selected,
   onSelect,
+  hideWorklog = false,
+  hidePriority = false,
+  hideStatus = false,
   assigneeSlot,
   className = "",
 }: IssueListRowProps) {
@@ -36,9 +42,9 @@ export function IssueListRow({
     <li
       data-issue-key={issue.key}
       onClick={(e) => onSelect(issue.key, e.ctrlKey)}
-      className={`py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${className} ${
+      className={`@container py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${className} ${
         isNestedChild
-          ? "pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70"
+          ? "pl-8 @2xl:pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70"
           : "pl-3.5"
       } ${
         selected
@@ -84,10 +90,12 @@ export function IssueListRow({
         </span>
       </div>
 
-      <div className="flex items-center gap-2.5 shrink-0 text-xs text-slate-500 dark:text-slate-400">
-        <div className="w-24 flex items-center justify-end">
-          <WorklogPill timeTracking={issue.timeTracking} />
-        </div>
+      <div className="hidden @2xl:flex items-center gap-2.5 shrink-0 text-xs text-slate-500 dark:text-slate-400">
+        {!hideWorklog && (
+          <div className="w-24 flex items-center justify-end">
+            <WorklogPill timeTracking={issue.timeTracking} />
+          </div>
+        )}
         <div className="w-16 flex items-center justify-end">
           {subtaskCount > 0 && (
             <SubtaskProgressPill
@@ -98,19 +106,31 @@ export function IssueListRow({
             />
           )}
         </div>
-        <div className="w-20 flex items-center">
-          {issue.priority && <PriorityBadge priority={issue.priority} />}
-        </div>
-        <div className="w-14 flex items-center justify-center">
+        {!hidePriority && (
+          <div className="w-6 @4xl:w-20 flex items-center justify-center @4xl:justify-start">
+            {issue.priority && (
+              <PriorityBadge
+                priority={issue.priority}
+                labelClassName="hidden @4xl:inline"
+              />
+            )}
+          </div>
+        )}
+        <div className="w-7 flex items-center justify-center">
           {issue.storyPoints !== undefined && (
-            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 tabular-nums whitespace-nowrap">
-              {issue.storyPoints} pts
+            <span
+              title={`${issue.storyPoints} story points`}
+              className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 tabular-nums"
+            >
+              {issue.storyPoints}
             </span>
           )}
         </div>
-        <div className="w-28 flex items-center justify-end">
-          <StatusBadge status={issue.status} />
-        </div>
+        {!hideStatus && (
+          <div className="w-28 flex items-center justify-end">
+            <StatusBadge status={issue.status} />
+          </div>
+        )}
         {assigneeSlot}
       </div>
     </li>

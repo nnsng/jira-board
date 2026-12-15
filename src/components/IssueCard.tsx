@@ -5,7 +5,6 @@ import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
 import { UserAvatar } from "./UserAvatar";
-import { WorklogPill } from "./ui/WorklogPill";
 
 export { isSubtaskIssue };
 
@@ -78,11 +77,13 @@ export const IssueCard = memo(function IssueCard({
       <div className="flex items-center justify-between gap-2 pt-0.5">
         <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
           {issue.storyPoints !== undefined && (
-            <span className="shrink-0 inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              {issue.storyPoints} pts
+            <span
+              title={`${issue.storyPoints} story points`}
+              className="shrink-0 inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-1.5 text-xs font-medium tabular-nums text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            >
+              {issue.storyPoints}
             </span>
           )}
-          <WorklogPill timeTracking={issue.timeTracking} />
           {showParentTag && subtask && issue.parentKey && (
             <span
               title={

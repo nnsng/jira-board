@@ -59,4 +59,49 @@ describe("ListView time tracking summary", () => {
     );
     expect(screen.getByText("30m / 2h")).toBeInTheDocument();
   });
+
+  it("sorts status groups by workflow order with Done at the bottom", () => {
+    const mixedIssues: JiraIssue[] = [
+      {
+        id: "1",
+        key: "PROJ-1",
+        summary: "Done task",
+        status: { id: "3", name: "Done", statusCategory: "Done" },
+        updated: "",
+      },
+      {
+        id: "2",
+        key: "PROJ-2",
+        summary: "In progress task",
+        status: { id: "2", name: "In Progress", statusCategory: "In Progress" },
+        updated: "",
+      },
+      {
+        id: "3",
+        key: "PROJ-3",
+        summary: "To do task",
+        status: { id: "1", name: "To Do", statusCategory: "To Do" },
+        updated: "",
+      },
+    ];
+
+    const { container } = render(
+      <ListView
+        projectKey="PROJ"
+        issues={mixedIssues}
+        hideAssignee
+        onSelectIssue={vi.fn()}
+      />,
+    );
+
+    const groupTitles = Array.from(
+      container.querySelectorAll("section header h2"),
+    ).map((el) => el.textContent);
+    expect(groupTitles).toEqual(["To Do", "In Progress", "Done"]);
+    // Status badge is hidden on rows when grouped by status
+    const rowTexts = Array.from(container.querySelectorAll("li")).map(
+      (li) => li.textContent ?? "",
+    );
+    expect(rowTexts.some((t) => t.includes("In Progress"))).toBe(false);
+  });
 });

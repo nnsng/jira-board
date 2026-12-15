@@ -5,8 +5,8 @@ import {
   calculateTimeTrackingProgress,
   formatSecondsToDuration,
 } from "../lib/worklog";
-import { isDoneStatus } from "../lib/status";
-import type { JiraIssue } from "../types/jira";
+import { isDoneStatus, sortStatusesByWorkflow } from "../lib/status";
+import type { JiraIssue, JiraStatus } from "../types/jira";
 import { IssueListRow } from "./IssueListRow";
 import { PriorityBadge } from "./PriorityBadge";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
@@ -83,6 +83,7 @@ export function orderWithSubtasks(issues: JiraIssue[]): OrderedIssueItem[] {
 interface ListViewProps {
   projectKey?: string;
   issues: JiraIssue[];
+  boardStatuses?: JiraStatus[];
   selectedIssueKey?: string | null;
   hideAssignee?: boolean;
   groupBy?: ListGroupBy;
@@ -94,6 +95,7 @@ interface ListViewProps {
 export function ListView({
   projectKey,
   issues,
+  boardStatuses = [],
   selectedIssueKey,
   hideAssignee = false,
   groupBy: controlledGroupBy,
@@ -137,8 +139,26 @@ export function ListView({
         map.set(key, [issue]);
       }
     }
-    return Array.from(map.entries());
-  }, [issues, groupBy]);
+    const entries = Array.from(map.entries());
+    if (groupBy === "status") {
+      const statusByName = new Map<string, JiraStatus>();
+      for (const [, groupIssues] of entries) {
+        const st = groupIssues[0]?.status;
+        if (st) statusByName.set(st.name, st);
+      }
+      const sortedStatuses = sortStatusesByWorkflow(
+        Array.from(statusByName.values()),
+        boardStatuses,
+      );
+      const orderIndex = new Map<string, number>();
+      sortedStatuses.forEach((s, idx) => orderIndex.set(s.name, idx));
+      entries.sort(
+        ([nameA], [nameB]) =>
+          (orderIndex.get(nameA) ?? 0) - (orderIndex.get(nameB) ?? 0),
+      );
+    }
+    return entries;
+  }, [issues, groupBy, boardStatuses]);
 
   const timeTotals = useMemo(() => {
     let originalSeconds = 0;
@@ -259,7 +279,7 @@ export function ListView({
                     : groupName}
                 </h2>
               </div>
-              <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
+              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
                 {groupIssues.length}
               </span>
             </header>
@@ -285,6 +305,8 @@ export function ListView({
                     onToggleSubtasks={toggleParentSubtasks}
                     selected={selectedIssueKey === issue.key}
                     onSelect={onSelectIssue}
+                    hidePriority={groupBy === "priority"}
+                    hideStatus={groupBy === "status"}
                     className="rounded-md"
                     assigneeSlot={
                       !hideAssignee && (

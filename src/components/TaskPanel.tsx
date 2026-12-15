@@ -374,7 +374,7 @@ export function TaskPanel({
   return (
     <aside
       data-testid="task-panel"
-      className="w-[440px] xl:w-[520px] shrink-0 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col min-h-0 overflow-hidden"
+      className="absolute inset-y-0 right-0 z-20 w-full max-w-[440px] xl:max-w-[520px] border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl flex flex-col min-h-0 overflow-hidden"
     >
       {/* Tab Bar */}
       <div className="h-12 shrink-0 flex items-center border-b border-slate-200/60 dark:border-slate-800/60 bg-slate-50 dark:bg-slate-950 overflow-x-auto">

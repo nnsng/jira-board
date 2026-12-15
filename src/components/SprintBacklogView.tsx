@@ -65,6 +65,7 @@ function SprintIssueRow({
       onToggleSubtasks={onToggleSubtasks}
       selected={selected}
       onSelect={onSelect}
+      hideWorklog
       className="rounded-md"
       assigneeSlot={
         <div className="w-8 flex items-center justify-center">
