@@ -236,4 +236,5 @@ pub struct CreateIssuePayload {
     pub sprint_id: Option<u64>,
     pub epic_key: Option<String>,
     pub parent_key: Option<String>,
+    pub original_estimate: Option<String>,
 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, Plus, Minus, Inbox, Zap } from "lucide-react";
 import { markdownToAdf } from "../lib/adf";
 import { parseAppError } from "../lib/tauri";
+import { isValidJiraDuration } from "../lib/worklog";
 import type {
   CreateIssuePayload,
   JiraEpic,
@@ -52,12 +53,19 @@ export function QuickCreateModal({
   const [assignee, setAssignee] = useState<JiraUser | null>(null);
   const [sprintId, setSprintId] = useState<string>("");
   const [epicKey, setEpicKey] = useState<string>("");
+  const [originalEstimate, setOriginalEstimate] = useState<string>("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!summary.trim()) return;
+
+    const trimmedEstimate = originalEstimate.trim();
+    if (parentIssue && trimmedEstimate && !isValidJiraDuration(trimmedEstimate)) {
+      setError("Invalid estimate format. Use e.g. 2h, 1h 30m, 45m, 1d.");
+      return;
+    }
 
     setError(null);
     setSubmitting(true);
@@ -75,6 +83,8 @@ export function QuickCreateModal({
           !parentIssue && sprintId ? Number(sprintId) : undefined,
         epicKey: !parentIssue && epicKey ? epicKey : undefined,
         parentKey: parentIssue?.key,
+        originalEstimate:
+          parentIssue && trimmedEstimate ? trimmedEstimate : undefined,
       });
       onClose();
     } catch (err) {
@@ -196,7 +206,7 @@ export function QuickCreateModal({
             />
           </div>
 
-          <div className={parentIssue ? "space-y-1" : "grid grid-cols-2 gap-3"}>
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                 Assignee
@@ -210,7 +220,20 @@ export function QuickCreateModal({
               />
             </div>
 
-            {!parentIssue && (
+            {parentIssue ? (
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Original Estimate
+                </label>
+                <Input
+                  type="text"
+                  aria-label="Original Estimate"
+                  placeholder="e.g. 2h 30m"
+                  value={originalEstimate}
+                  onChange={(e) => setOriginalEstimate(e.target.value)}
+                />
+              </div>
+            ) : (
               <div className="space-y-1">
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
                   Sprint

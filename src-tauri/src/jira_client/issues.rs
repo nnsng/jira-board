@@ -316,6 +316,15 @@ pub async fn create_issue(
             );
         }
     }
+    if let Some(ref estimate) = payload.original_estimate {
+        let trimmed = estimate.trim();
+        if !trimmed.is_empty() {
+            map.insert(
+                "timetracking".into(),
+                json!({ "originalEstimate": trimmed }),
+            );
+        }
+    }
     if parent_key.is_none() {
         if let Some(sprint_id) = payload.sprint_id {
             map.insert(sprint_field_id.clone(), json!(sprint_id));

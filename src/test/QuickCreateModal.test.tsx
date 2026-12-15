@@ -40,6 +40,9 @@ describe("QuickCreateModal", () => {
     fireEvent.change(screen.getByPlaceholderText("Short summary"), {
       target: { value: "Implement subtask API" },
     });
+    fireEvent.change(screen.getByLabelText("Original Estimate"), {
+      target: { value: "2h 30m" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Create Subtask" }));
 
     await waitFor(() => {
@@ -53,6 +56,7 @@ describe("QuickCreateModal", () => {
         sprintId: undefined,
         epicKey: undefined,
         parentKey: "PROJ-42",
+        originalEstimate: "2h 30m",
       });
     });
     expect(onClose).toHaveBeenCalledTimes(1);

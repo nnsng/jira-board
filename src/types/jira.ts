@@ -173,4 +173,5 @@ export interface CreateIssuePayload {
   sprintId?: number;
   epicKey?: string;
   parentKey?: string;
+  originalEstimate?: string;
 }

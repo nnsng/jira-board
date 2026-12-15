@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CornerDownRight, Loader2, Plus } from "lucide-react";
 import { isDoneStatus } from "../lib/status";
+import { isValidJiraDuration } from "../lib/worklog";
 import type { CreateIssuePayload, JiraIssue } from "../types/jira";
 import { StatusIcon } from "./StatusBadge";
 import { UserAvatar } from "./UserAvatar";
@@ -27,11 +28,15 @@ export function TaskSubtasksSection({
 }: TaskSubtasksSectionProps) {
   const [addingSubtask, setAddingSubtask] = useState(false);
   const [newSubtaskSummary, setNewSubtaskSummary] = useState("");
+  const [newSubtaskEstimate, setNewSubtaskEstimate] = useState("");
+  const [estimateError, setEstimateError] = useState<string | null>(null);
   const [creatingSubtask, setCreatingSubtask] = useState(false);
 
   useEffect(() => {
     setAddingSubtask(false);
     setNewSubtaskSummary("");
+    setNewSubtaskEstimate("");
+    setEstimateError(null);
   }, [activeIssue.key]);
 
   if (
@@ -48,6 +53,12 @@ export function TaskSubtasksSection({
     if (!onCreateSubtask) return;
     const trimmed = newSubtaskSummary.trim();
     if (!trimmed) return;
+    const trimmedEst = newSubtaskEstimate.trim();
+    if (trimmedEst && !isValidJiraDuration(trimmedEst)) {
+      setEstimateError("Invalid format (e.g. 2h, 30m, 1d)");
+      return;
+    }
+    setEstimateError(null);
     setCreatingSubtask(true);
     try {
       await onCreateSubtask({
@@ -55,8 +66,10 @@ export function TaskSubtasksSection({
         issueType: "Sub-task",
         summary: trimmed,
         parentKey: activeIssue.key,
+        ...(trimmedEst ? { originalEstimate: trimmedEst } : {}),
       });
       setNewSubtaskSummary("");
+      setNewSubtaskEstimate("");
       setAddingSubtask(false);
     } finally {
       setCreatingSubtask(false);
@@ -133,10 +146,40 @@ export function TaskSubtasksSection({
                 void handleCreateInlineSubtask();
               } else if (e.key === "Escape") {
                 setNewSubtaskSummary("");
+                setNewSubtaskEstimate("");
+                setEstimateError(null);
                 setAddingSubtask(false);
               }
             }}
           />
+          <Input
+            type="text"
+            size="sm"
+            aria-label="New subtask estimate"
+            placeholder="Estimate (optional, e.g. 2h 30m)"
+            value={newSubtaskEstimate}
+            disabled={creatingSubtask}
+            onChange={(e) => {
+              setNewSubtaskEstimate(e.target.value);
+              if (estimateError) setEstimateError(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void handleCreateInlineSubtask();
+              } else if (e.key === "Escape") {
+                setNewSubtaskSummary("");
+                setNewSubtaskEstimate("");
+                setEstimateError(null);
+                setAddingSubtask(false);
+              }
+            }}
+          />
+          {estimateError && (
+            <p className="text-xs text-red-600 dark:text-red-400">
+              {estimateError}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2">
             {onOpenCreateSubtaskModal ? (
               <button
