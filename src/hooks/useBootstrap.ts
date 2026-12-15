@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchProjectBacklog,
   fetchProjectBootstrap,
+  fetchSprintIssues,
   parseAppError,
 } from "../lib/tauri";
 import type { AppError, BootstrapData, JiraIssue } from "../types/jira";
@@ -19,7 +20,11 @@ export function bootstrapBacklogQueryKey(projectKey: string) {
   return ["bootstrap-backlog", projectKey] as const;
 }
 
-export function useBootstrap(projectKey: string | undefined, enabled = true) {
+export function useBootstrap(
+  projectKey: string | undefined,
+  enabled = true,
+  selectedSprintId?: string,
+) {
   const queryClient = useQueryClient();
 
   const query = useQuery<BootstrapData, AppError>({
@@ -73,9 +78,44 @@ export function useBootstrap(projectKey: string | undefined, enabled = true) {
     retry: 0,
   });
 
+  const sprintIdNum =
+    selectedSprintId && selectedSprintId !== "__backlog__"
+      ? Number(selectedSprintId)
+      : null;
+  const hasValidSprintId =
+    sprintIdNum !== null && Number.isFinite(sprintIdNum) && sprintIdNum > 0;
+
+  const sprintQuery = useQuery<JiraIssue[], AppError>({
+    queryKey: ["sprint-issues", projectKey ?? "", sprintIdNum ?? 0] as const,
+    queryFn: async () => {
+      const sprintIssues = await fetchSprintIssues(projectKey!, sprintIdNum!);
+      if (projectKey) {
+        queryClient.setQueryData<BootstrapData>(
+          bootstrapQueryKey(projectKey),
+          (prev) => {
+            if (!prev) return prev;
+            const fetchedKeys = new Set(sprintIssues.map((i) => i.key));
+            const remaining = prev.issues.filter(
+              (i) => i.sprint?.id !== sprintIdNum && !fetchedKeys.has(i.key),
+            );
+            return {
+              ...prev,
+              issues: [...sprintIssues, ...remaining],
+            };
+          },
+        );
+      }
+      return sprintIssues;
+    },
+    enabled: Boolean(projectKey) && enabled && query.isSuccess && hasValidSprintId,
+    staleTime: 0,
+    refetchOnWindowFocus: false,
+    retry: 1,
+  });
+
   const connectionState: ConnectionState = query.isError
     ? "disconnected"
-    : query.isFetching
+    : query.isFetching || sprintQuery.isFetching
       ? "syncing"
       : query.isSuccess
         ? "connected"

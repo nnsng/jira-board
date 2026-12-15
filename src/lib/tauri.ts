@@ -79,6 +79,13 @@ export async function fetchProjectBacklog(
   return invoke<JiraIssue[]>("fetch_project_backlog", { projectKey });
 }
 
+export async function fetchSprintIssues(
+  projectKey: string,
+  sprintId: number,
+): Promise<JiraIssue[]> {
+  return invoke<JiraIssue[]>("fetch_sprint_issues", { projectKey, sprintId });
+}
+
 export async function getIssueTransitions(
   issueKey: string,
 ): Promise<JiraTransition[]> {

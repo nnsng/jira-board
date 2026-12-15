@@ -36,6 +36,7 @@ import {
 import {
   fetchAvatar,
   openExternalUrl,
+  parseAppError,
   saveAttachment,
 } from "../lib/tauri";
 import type {
@@ -52,6 +53,7 @@ import type {
 } from "../types/jira";
 import { AssigneePicker } from "./AssigneePicker";
 import { isSubtaskIssue } from "./IssueCard";
+import { sortSubtasksByParentOrder } from "../lib/issue";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { RichTextEditor, type RichTextEditorHandle } from "./RichTextEditor";
 import { RichTextView } from "./RichTextView";
@@ -123,13 +125,15 @@ function formatBytes(bytes: number): string {
 function AttachmentCard({
   attachment,
   onPreviewImage,
+  onErrorToast,
 }: {
   attachment: JiraAttachment;
   onPreviewImage: (att: JiraAttachment) => void;
+  onErrorToast?: (message: string) => void;
 }) {
   const isImage = attachment.mimeType.startsWith("image/");
   const thumbDataUrl = useJiraAvatar(
-    isImage ? (attachment.thumbnail ?? attachment.content) : undefined,
+    isImage ? attachment.thumbnail : undefined,
   );
   const [downloading, setDownloading] = useState(false);
 
@@ -137,6 +141,8 @@ function AttachmentCard({
     setDownloading(true);
     try {
       await saveAttachment(attachment.content, attachment.filename);
+    } catch (err) {
+      onErrorToast?.(parseAppError(err).message);
     } finally {
       setDownloading(false);
     }
@@ -357,7 +363,10 @@ export function TaskPanel({
   const isCurrentSubtask = activeIssue ? isSubtaskIssue(activeIssue) : false;
   const subtasks =
     activeIssue && !isCurrentSubtask
-      ? allIssues.filter((i) => i.parentKey === activeIssue.key)
+      ? sortSubtasksByParentOrder(
+          allIssues.filter((i) => i.parentKey === activeIssue.key),
+          activeIssue.subtaskKeys,
+        )
       : [];
 
   async function handlePreviewImage(att: JiraAttachment) {
@@ -366,8 +375,9 @@ export function TaskPanel({
     try {
       const url = await fetchAvatar(att.content);
       setPreviewDataUrl(url);
-    } catch {
+    } catch (err) {
       setPreviewDataUrl(null);
+      onErrorToast?.(parseAppError(err).message);
     }
   }
 
@@ -984,6 +994,7 @@ export function TaskPanel({
                 key={att.id}
                 attachment={att}
                 onPreviewImage={(a) => void handlePreviewImage(a)}
+                onErrorToast={onErrorToast}
               />
             ))
           ) : (

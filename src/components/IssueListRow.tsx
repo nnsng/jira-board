@@ -43,15 +43,11 @@ export function IssueListRow({
       data-issue-key={issue.key}
       onClick={(e) => onSelect(issue.key, e.ctrlKey)}
       className={`@container py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${className} ${
-        isNestedChild
-          ? "pl-8 @2xl:pl-20 border-l-2 border-l-brand-400/70 dark:border-l-brand-600/70"
-          : "pl-3.5"
+        isNestedChild ? "ml-[58px] pl-3.5" : "pl-3.5"
       } ${
         selected
           ? "bg-brand-50/70 dark:bg-brand-950/30"
-          : isNestedChild
-            ? "bg-slate-50/80 dark:bg-slate-900/60 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
-            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+          : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
       }`}
     >
       <div className="flex-1 flex items-center gap-2.5 min-w-0 overflow-hidden">

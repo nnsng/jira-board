@@ -172,6 +172,7 @@ pub fn run() {
             commands::test_connection,
             commands::fetch_project_bootstrap,
             commands::fetch_project_backlog,
+            commands::fetch_sprint_issues,
             commands::get_issue_transitions,
             commands::transition_issue,
             commands::fetch_avatar,

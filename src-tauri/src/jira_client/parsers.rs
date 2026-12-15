@@ -236,6 +236,15 @@ pub fn parse_single_issue(
                 .and_then(|p| p.get("fields"))
                 .and_then(|f| f.get("issuetype"))
                 .and_then(parse_issue_type_obj);
+            let subtask_keys = fields
+                .get("subtasks")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|s| s.get("key").and_then(|k| k.as_str()).map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
 
             let assignee = fields
                 .get("assignee")
@@ -301,6 +310,7 @@ pub fn parse_single_issue(
                 parent_summary,
                 parent_status,
                 parent_issue_type,
+                subtask_keys,
                 assignee,
                 reporter,
                 epic_key,
@@ -601,50 +611,6 @@ pub fn adf_to_wiki_markup(value: &Value) -> String {
         "rule" => "----".to_string(),
         _ => adf_inline_to_wiki(value),
     }
-}
-
-pub fn adf_to_plain_text(value: &Value) -> String {
-    if let Some(s) = value.as_str() {
-        return s.to_string();
-    }
-    let node_type = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
-    if node_type == "hardBreak" {
-        return "\n".to_string();
-    }
-    if node_type == "mention" {
-        if let Some(id) = value
-            .get("attrs")
-            .and_then(|a| a.get("id"))
-            .and_then(|v| v.as_str())
-        {
-            if !id.is_empty() {
-                return format!("[~{id}]");
-            }
-        }
-        if let Some(text) = value
-            .get("attrs")
-            .and_then(|a| a.get("text"))
-            .and_then(|v| v.as_str())
-        {
-            return text.to_string();
-        }
-    }
-    if let Some(t) = value.get("text").and_then(|v| v.as_str()) {
-        return t.to_string();
-    }
-    if let Some(arr) = value.get("content").and_then(|v| v.as_array()) {
-        let is_inline_container = matches!(node_type, "paragraph" | "heading");
-        if is_inline_container {
-            return arr.iter().map(adf_to_plain_text).collect::<String>();
-        }
-        let parts: Vec<String> = arr
-            .iter()
-            .map(adf_to_plain_text)
-            .filter(|s| !s.is_empty())
-            .collect();
-        return parts.join("\n");
-    }
-    String::new()
 }
 
 fn unknown_user() -> JiraUser {

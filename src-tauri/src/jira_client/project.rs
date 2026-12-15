@@ -42,6 +42,10 @@ pub async fn test_connection(
     })
 }
 
+fn escape_jql_string(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 async fn fetch_board_sprints(
     client: &Client,
     domain: &str,
@@ -50,7 +54,7 @@ async fn fetch_board_sprints(
     api_token: &str,
     project_key: &str,
     board_id: Option<u64>,
-) -> Vec<JiraSprint> {
+) -> (Option<u64>, Vec<JiraSprint>) {
     let resolved_board_id = match board_id {
         Some(id) => Some(id),
         None => {
@@ -65,7 +69,7 @@ async fn fetch_board_sprints(
                 let boards =
                     match send_json(client.get(url), deployment_type, email, api_token).await {
                         Ok(b) => b,
-                        Err(_) => return Vec::new(),
+                        Err(_) => return (None, Vec::new()),
                     };
                 let found = boards
                     .get("values")
@@ -82,16 +86,16 @@ async fn fetch_board_sprints(
     };
 
     let Some(bid) = resolved_board_id else {
-        return Vec::new();
+        return (None, Vec::new());
     };
 
     let sprint_url =
         format!("https://{domain}/rest/agile/1.0/board/{bid}/sprint?state=active,future");
     let Ok(sprints) = send_json(client.get(sprint_url), deployment_type, email, api_token).await
     else {
-        return Vec::new();
+        return (Some(bid), Vec::new());
     };
-    sprints
+    let parsed = sprints
         .get("values")
         .and_then(|v| v.as_array())
         .map(|arr| {
@@ -100,7 +104,8 @@ async fn fetch_board_sprints(
                 .filter(|s| !s.state.eq_ignore_ascii_case("closed"))
                 .collect()
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    (Some(bid), parsed)
 }
 
 fn build_slim_fields_list(
@@ -139,6 +144,7 @@ async fn search_jql_ranked_with_fallback(
     sprint_field_id: &str,
     story_points_field_id: &str,
     epic_link_field_id: Option<&str>,
+    max_pages: usize,
 ) -> Result<Vec<JiraIssue>, AppError> {
     let ranked_jql = format!("{jql_filter} ORDER BY Rank ASC");
     match search_jql_with_subtasks(
@@ -151,6 +157,7 @@ async fn search_jql_ranked_with_fallback(
         sprint_field_id,
         story_points_field_id,
         epic_link_field_id,
+        max_pages,
     )
     .await
     {
@@ -166,6 +173,7 @@ async fn search_jql_ranked_with_fallback(
                 sprint_field_id,
                 story_points_field_id,
                 epic_link_field_id,
+                max_pages,
             )
             .await
         }
@@ -173,6 +181,7 @@ async fn search_jql_ranked_with_fallback(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn search_jql_with_subtasks(
     client: &Client,
     domain: &str,
@@ -183,6 +192,7 @@ async fn search_jql_with_subtasks(
     sprint_field_id: &str,
     story_points_field_id: &str,
     epic_link_field_id: Option<&str>,
+    max_pages: usize,
 ) -> Result<Vec<JiraIssue>, AppError> {
     let search_url = format!("https://{domain}/{}", search_path(deployment_type));
     let fields_list =
@@ -195,7 +205,7 @@ async fn search_jql_with_subtasks(
     let mut start_at: u64 = 0;
     let mut next_page_token: Option<String> = None;
 
-    for _page in 0..5 {
+    for _page in 0..max_pages {
         let mut search_body = json!({
             "jql": jql,
             "maxResults": 100,
@@ -333,6 +343,56 @@ async fn search_jql_with_subtasks(
     Ok(issues)
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn fetch_agile_sprint_issues(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    board_id: u64,
+    sprint_id: u64,
+    sprint_field_id: &str,
+    story_points_field_id: &str,
+    epic_link_field_id: Option<&str>,
+) -> Option<Vec<JiraIssue>> {
+    let fields_list =
+        build_slim_fields_list(sprint_field_id, story_points_field_id, epic_link_field_id);
+    let fields_joined = fields_list.join(",");
+    let fields_param = urlencoding::encode(&fields_joined);
+    let mut issues: Vec<JiraIssue> = Vec::new();
+    let mut seen_keys: HashSet<String> = HashSet::new();
+    let mut start_at: u64 = 0;
+
+    for _page in 0..5 {
+        let url = format!(
+            "https://{domain}/rest/agile/1.0/board/{board_id}/sprint/{sprint_id}/issue?maxResults=100&startAt={start_at}&fields={fields_param}"
+        );
+        let page_json = send_json(client.get(url), deployment_type, email, api_token)
+            .await
+            .ok()?;
+        let page_issues = parse_issues_search(
+            &page_json,
+            sprint_field_id,
+            story_points_field_id,
+            epic_link_field_id,
+        );
+        let page_count = page_issues.len() as u64;
+        for issue in page_issues {
+            if seen_keys.insert(issue.key.clone()) {
+                issues.push(issue);
+            }
+        }
+        let total = page_json.get("total").and_then(|v| v.as_u64()).unwrap_or(0);
+        start_at += page_count;
+        if page_count < 100 || start_at >= total {
+            break;
+        }
+    }
+
+    Some(issues)
+}
+
 async fn fetch_project_epics(
     client: &Client,
     domain: &str,
@@ -342,8 +402,9 @@ async fn fetch_project_epics(
     project_key: &str,
 ) -> Vec<JiraEpic> {
     let search_url = format!("https://{domain}/{}", search_path(deployment_type));
+    let escaped_key = escape_jql_string(project_key);
     let body = json!({
-        "jql": format!("project = {project_key} AND issuetype = Epic ORDER BY updated DESC"),
+        "jql": format!("project = \"{escaped_key}\" AND issuetype = Epic ORDER BY updated DESC"),
         "maxResults": 100,
         "fields": ["summary"]
     });
@@ -374,7 +435,7 @@ pub async fn fetch_project_bootstrap(
 ) -> Result<BootstrapData, AppError> {
     let domain = normalize_domain(jira_domain);
 
-    let (myself_res, project, statuses_res, custom_fields, sprints, epics) = tokio::join!(
+    let (myself_res, project, statuses_res, custom_fields, (resolved_board_id, sprints), epics) = tokio::join!(
         get_myself_cached(client, &domain, deployment_type, email, api_token),
         get_project_cached(client, &domain, deployment_type, email, api_token, project_key),
         get_statuses_cached(client, &domain, deployment_type, email, api_token, project_key),
@@ -392,21 +453,62 @@ pub async fn fetch_project_bootstrap(
     );
 
     let (sprint_field_id, story_points_field_id, epic_link_field_id) = custom_fields;
+    let active_sprint = sprints
+        .iter()
+        .find(|s| s.state.eq_ignore_ascii_case("active"))
+        .cloned();
 
-    // Phase 1 (Immediate UI): fetch open-sprint issues first for fast initial Board render
-    let jql_filter = format!("project = {project_key} AND sprint in openSprints()");
-    let mut issues = search_jql_ranked_with_fallback(
-        client,
-        &domain,
-        deployment_type,
-        email,
-        api_token,
-        &jql_filter,
-        &sprint_field_id,
-        &story_points_field_id,
-        epic_link_field_id.as_deref(),
-    )
-    .await?;
+    // Phase 1 (Immediate UI): prefer Agile board sprint endpoint for exact Jira rank order; fall back to JQL.
+    let mut issues = if let (Some(bid), Some(ref act)) = (resolved_board_id, &active_sprint) {
+        if let Some(agile_issues) = fetch_agile_sprint_issues(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            bid,
+            act.id,
+            &sprint_field_id,
+            &story_points_field_id,
+            epic_link_field_id.as_deref(),
+        )
+        .await
+        {
+            agile_issues
+        } else {
+            let escaped_key = escape_jql_string(project_key);
+            let jql_filter = format!("project = \"{escaped_key}\" AND sprint in openSprints()");
+            search_jql_ranked_with_fallback(
+                client,
+                &domain,
+                deployment_type,
+                email,
+                api_token,
+                &jql_filter,
+                &sprint_field_id,
+                &story_points_field_id,
+                epic_link_field_id.as_deref(),
+                5,
+            )
+            .await?
+        }
+    } else {
+        let escaped_key = escape_jql_string(project_key);
+        let jql_filter = format!("project = \"{escaped_key}\" AND sprint in openSprints()");
+        search_jql_ranked_with_fallback(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            &jql_filter,
+            &sprint_field_id,
+            &story_points_field_id,
+            epic_link_field_id.as_deref(),
+            5,
+        )
+        .await?
+    };
 
     let epic_summary_map: HashMap<&str, &str> = epics
         .iter()
@@ -424,10 +526,6 @@ pub async fn fetch_project_bootstrap(
 
     let current_user = myself_res?;
     let statuses = statuses_res?;
-    let active_sprint = sprints
-        .iter()
-        .find(|s| s.state.eq_ignore_ascii_case("active"))
-        .cloned();
 
     Ok(BootstrapData {
         statuses,
@@ -452,8 +550,9 @@ pub async fn fetch_project_backlog(
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
         get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
+    let escaped_key = escape_jql_string(project_key);
     let jql_filter = format!(
-        "project = {project_key} AND (sprint is EMPTY OR sprint not in openSprints()) AND statusCategory != Done"
+        "project = \"{escaped_key}\" AND ((sprint is EMPTY AND statusCategory != Done) OR sprint in futureSprints())"
     );
     search_jql_ranked_with_fallback(
         client,
@@ -465,6 +564,58 @@ pub async fn fetch_project_backlog(
         &sprint_field_id,
         &story_points_field_id,
         epic_link_field_id.as_deref(),
+        20,
+    )
+    .await
+}
+
+pub async fn fetch_sprint_issues(
+    client: &Client,
+    jira_domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+    board_id: Option<u64>,
+    sprint_id: u64,
+) -> Result<Vec<JiraIssue>, AppError> {
+    let domain = normalize_domain(jira_domain);
+    let (sprint_field_id, story_points_field_id, epic_link_field_id) =
+        get_custom_fields(client, &domain, deployment_type, email, api_token).await;
+
+    let resolved_board_id = board_id.or_else(|| get_cached_board_id(&format!("{domain}|{project_key}")));
+    if let Some(bid) = resolved_board_id {
+        if let Some(agile_issues) = fetch_agile_sprint_issues(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            bid,
+            sprint_id,
+            &sprint_field_id,
+            &story_points_field_id,
+            epic_link_field_id.as_deref(),
+        )
+        .await
+        {
+            return Ok(agile_issues);
+        }
+    }
+
+    let escaped_key = escape_jql_string(project_key);
+    let jql_filter = format!("project = \"{escaped_key}\" AND sprint = {sprint_id}");
+    search_jql_ranked_with_fallback(
+        client,
+        &domain,
+        deployment_type,
+        email,
+        api_token,
+        &jql_filter,
+        &sprint_field_id,
+        &story_points_field_id,
+        epic_link_field_id.as_deref(),
+        5,
     )
     .await
 }

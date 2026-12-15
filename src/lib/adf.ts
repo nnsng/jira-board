@@ -464,7 +464,9 @@ function wikiInlineToHtml(line: string): string {
     if (g.mention !== undefined) {
       out += `<span data-mention-id="${escapeHtml(g.mention)}" data-mention-text="@${escapeHtml(g.mention)}">@${escapeHtml(g.mention)}</span>`;
     } else if (g.jLabel !== undefined && g.jUrl !== undefined) {
-      out += `<a href="${escapeHtml(g.jUrl)}">${escapeHtml(g.jLabel)}</a>`;
+      out += /^https?:\/\//i.test(g.jUrl)
+        ? `<a href="${escapeHtml(g.jUrl)}">${escapeHtml(g.jLabel)}</a>`
+        : escapeHtml(g.jLabel);
     } else if (g.mdLabel !== undefined && g.mdUrl !== undefined) {
       out += `<a href="${escapeHtml(g.mdUrl)}">${escapeHtml(g.mdLabel)}</a>`;
     } else if (g.jBracketUrl !== undefined) {

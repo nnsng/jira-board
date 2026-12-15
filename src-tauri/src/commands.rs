@@ -56,10 +56,19 @@ pub fn save_config(
     config: AppConfig,
     api_token: Option<String>,
 ) -> Result<(), AppError> {
-    if let Some(token) = api_token {
-        let trimmed = token.trim();
-        if !trimmed.is_empty() {
-            save_api_token(&config.email, trimmed)?;
+    let trimmed_token = api_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    if let Some(token) = trimmed_token {
+        save_api_token(&config.email, token)?;
+    } else if let Ok(Some(old_cfg)) = load_config(&app) {
+        // Preserve existing token in Credential Manager when user updates email without re-entering token.
+        if old_cfg.email != config.email && load_api_token(&config.email)?.is_none() {
+            if let Some(old_token) = load_api_token(&old_cfg.email)? {
+                save_api_token(&config.email, &old_token)?;
+            }
         }
     }
     jira_client::clear_metadata_cache();
@@ -459,6 +468,33 @@ pub async fn fetch_project_backlog(
         &cfg.email,
         &api_token,
         &project_key,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn fetch_sprint_issues(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    project_key: String,
+    sprint_id: u64,
+) -> Result<Vec<JiraIssue>, AppError> {
+    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let board_id = cfg
+        .projects
+        .iter()
+        .find(|p| p.project_key.eq_ignore_ascii_case(&project_key))
+        .and_then(|p| p.board_id);
+
+    jira_client::fetch_sprint_issues(
+        &http.0,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &project_key,
+        board_id,
+        sprint_id,
     )
     .await
 }

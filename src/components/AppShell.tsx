@@ -178,6 +178,8 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const queryClient = useQueryClient();
   const { data, error, connectionState, refetch, isFetching } = useBootstrap(
     config.activeProjectKey,
+    true,
+    filters.sprintId,
   );
   const projectAvatarUrl = useJiraAvatar(data?.project?.avatarUrl);
   const projectAvatars = useMemo(
@@ -199,6 +201,9 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     void refetch();
     void queryClient.invalidateQueries({
       queryKey: bootstrapBacklogQueryKey(config.activeProjectKey),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["sprint-issues", config.activeProjectKey],
     });
     for (const key of openTabKeys) {
       void queryClient.invalidateQueries({
@@ -485,9 +490,16 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               <Select
                 ariaLabel="Select Sprint"
                 value={filters.sprintId}
-                onChange={(val) =>
-                  setFilters((prev) => ({ ...prev, sprintId: val }))
-                }
+                onChange={(val) => {
+                  setFilters((prev) => ({ ...prev, sprintId: val }));
+                  if (val === "__backlog__") {
+                    void queryClient.invalidateQueries({
+                      queryKey: bootstrapBacklogQueryKey(config.activeProjectKey),
+                    });
+                  } else if (val === "") {
+                    void refetch();
+                  }
+                }}
                 className="max-w-[240px]"
                 options={[
                   {

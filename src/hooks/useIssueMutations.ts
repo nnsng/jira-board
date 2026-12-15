@@ -39,12 +39,22 @@ export function useUpdateIssue(
   const queryClient = useQueryClient();
   const queryKey = bootstrapQueryKey(projectKey);
 
-  return useMutation<void, Error, UpdateIssueVars, { previous?: BootstrapData }>(
+  return useMutation<
+    void,
+    Error,
+    UpdateIssueVars,
+    { previous?: BootstrapData; previousDetails?: IssueDetails }
+  >(
     {
       mutationFn: ({ issueKey, fields }) => updateIssue(issueKey, fields),
       onMutate: async ({ issueKey, fields, optimisticPatch }) => {
         await queryClient.cancelQueries({ queryKey });
         const previous = queryClient.getQueryData<BootstrapData>(queryKey);
+        const detailsKey = issueDetailsQueryKey(issueKey);
+        const previousDetails =
+          fields.description !== undefined
+            ? queryClient.getQueryData<IssueDetails>(detailsKey)
+            : undefined;
         if (previous) {
           queryClient.setQueryData<BootstrapData>(queryKey, {
             ...previous,
@@ -75,17 +85,21 @@ export function useUpdateIssue(
           });
         }
         if (fields.description !== undefined) {
-          queryClient.setQueryData<IssueDetails>(
-            issueDetailsQueryKey(issueKey),
-            (prev) =>
-              prev ? { ...prev, description: fields.description } : prev,
+          queryClient.setQueryData<IssueDetails>(detailsKey, (prev) =>
+            prev ? { ...prev, description: fields.description } : prev,
           );
         }
-        return { previous };
+        return { previous, previousDetails };
       },
-      onError: (err, _vars, context) => {
+      onError: (err, vars, context) => {
         if (context?.previous) {
           queryClient.setQueryData(queryKey, context.previous);
+        }
+        if (context?.previousDetails !== undefined) {
+          queryClient.setQueryData(
+            issueDetailsQueryKey(vars.issueKey),
+            context.previousDetails,
+          );
         }
         onErrorToast(parseAppError(err).message);
       },
@@ -191,7 +205,14 @@ export function useCreateIssue(
       queryClient.setQueryData<BootstrapData>(queryKey, (prev) => {
         if (!prev) return prev;
         if (prev.issues.some((i) => i.key === created.key)) return prev;
-        return { ...prev, issues: [created, ...prev.issues] };
+        const nextIssues = created.parentKey
+          ? prev.issues.map((item) =>
+              item.key === created.parentKey
+                ? { ...item, subtaskKeys: [...(item.subtaskKeys ?? []), created.key] }
+                : item,
+            )
+          : prev.issues;
+        return { ...prev, issues: [created, ...nextIssues] };
       });
     },
     onError: (err) => {

@@ -20,6 +20,7 @@ pub use models::{
     JiraUser, JiraWorklog, PartialIssueFields, TestConnectionResult, WorklogPayload,
 };
 pub use project::{
-    fetch_project_backlog, fetch_project_bootstrap, search_assignable_users, test_connection,
+    fetch_project_backlog, fetch_project_bootstrap, fetch_sprint_issues, search_assignable_users,
+    test_connection,
 };
 pub use worklogs::{add_worklog, delete_worklog, update_worklog};

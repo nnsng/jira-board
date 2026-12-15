@@ -8,3 +8,14 @@ export function isSubtaskIssue(issue: JiraIssue): boolean {
     lower.includes("subtask")
   );
 }
+
+export function sortSubtasksByParentOrder(
+  subtasks: JiraIssue[],
+  subtaskKeys?: string[],
+): JiraIssue[] {
+  if (!subtaskKeys?.length || subtasks.length <= 1) return subtasks;
+  const order = new Map(subtaskKeys.map((k, idx) => [k, idx]));
+  return [...subtasks].sort(
+    (a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity),
+  );
+}

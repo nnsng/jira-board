@@ -24,6 +24,8 @@ pub async fn fetch_attachment_bytes(
     Ok(bytes)
 }
 
+const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
+
 pub async fn fetch_avatar_data_url(
     client: &Client,
     jira_domain: &str,
@@ -41,6 +43,12 @@ pub async fn fetch_avatar_data_url(
         avatar_url,
     )
     .await?;
+    if bytes.len() > MAX_AVATAR_BYTES {
+        return Err(AppError::JiraValidationError {
+            status: 413,
+            message: "Image is too large to preview (max 2 MB).".into(),
+        });
+    }
     let b64 = BASE64.encode(&bytes);
     Ok(format!("data:{content_type};base64,{b64}"))
 }

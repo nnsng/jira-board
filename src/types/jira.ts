@@ -65,6 +65,7 @@ export interface JiraIssue {
   parentSummary?: string;
   parentStatus?: JiraStatus;
   parentIssueType?: JiraIssueType;
+  subtaskKeys?: string[];
   assignee?: JiraUser;
   reporter?: JiraUser;
   epicKey?: string;

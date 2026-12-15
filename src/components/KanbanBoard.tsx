@@ -8,6 +8,7 @@ import {
   Rows3,
 } from "lucide-react";
 import { SubtaskProgressPill } from "./ui/SubtaskProgressPill";
+import { sortSubtasksByParentOrder } from "../lib/issue";
 import { isDoneStatus, sortStatusesByWorkflow } from "../lib/status";
 import type { JiraIssue, JiraStatus } from "../types/jira";
 import { IssueCard, isSubtaskIssue } from "./IssueCard";
@@ -89,7 +90,7 @@ export function buildStorySwimlanes(issues: JiraIssue[]): {
         parentStatus: issue.status,
         parentIssueType: issue.issueType,
         title: issue.summary,
-        items: children,
+        items: sortSubtasksByParentOrder(children, issue.subtaskKeys),
         doneCount,
       });
     } else {

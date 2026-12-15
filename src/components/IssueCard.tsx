@@ -52,7 +52,7 @@ export const IssueCard = memo(function IssueCard({
           ? "border-brand-500 ring-1 ring-brand-500"
           : `${
               subtask
-                ? "border-l-2 border-l-brand-400 dark:border-l-brand-500 "
+                ? "border-l-2 border-l-brand-400 hover:border-l-brand-400 dark:border-l-brand-500 dark:hover:border-l-brand-500 "
                 : ""
             }border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700`
       }`}

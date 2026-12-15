@@ -78,6 +78,8 @@ pub struct JiraIssue {
     pub parent_status: Option<JiraStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_issue_type: Option<JiraIssueType>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtask_keys: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub assignee: Option<JiraUser>,
     #[serde(skip_serializing_if = "Option::is_none")]

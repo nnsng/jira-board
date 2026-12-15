@@ -5,6 +5,7 @@ import {
   calculateTimeTrackingProgress,
   formatSecondsToDuration,
 } from "../lib/worklog";
+import { sortSubtasksByParentOrder } from "../lib/issue";
 import { isDoneStatus, sortStatusesByWorkflow } from "../lib/status";
 import type { JiraIssue, JiraStatus } from "../types/jira";
 import { IssueListRow } from "./IssueListRow";
@@ -57,7 +58,10 @@ export function orderWithSubtasks(issues: JiraIssue[]): OrderedIssueItem[] {
 
   const ordered: OrderedIssueItem[] = [];
   for (const parent of topLevel) {
-    const children = childrenByParent.get(parent.key);
+    const rawChildren = childrenByParent.get(parent.key);
+    const children = rawChildren
+      ? sortSubtasksByParentOrder(rawChildren, parent.subtaskKeys)
+      : undefined;
     const doneSubtaskCount =
       children?.filter((c) => isDoneStatus(c.status)).length ?? 0;
     ordered.push({
