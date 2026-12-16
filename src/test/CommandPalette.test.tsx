@@ -60,7 +60,7 @@ describe("CommandPalette", () => {
           { accountId: "u1", displayName: "Alice" },
           { accountId: "u2", displayName: "Bob" },
         ]}
-        projects={[{ projectKey: "PROJ", boardId: 1 }]}
+        projects={[{ projectKey: "PROJ" }]}
         activeProjectKey="PROJ"
         jiraDomain="example.atlassian.net"
         onSelectIssue={onSelectIssue}
@@ -103,7 +103,7 @@ describe("CommandPalette", () => {
         statuses={STATUSES}
         availablePriorities={[]}
         availableAssignees={[]}
-        projects={[{ projectKey: "PROJ", boardId: 1 }]}
+        projects={[{ projectKey: "PROJ" }]}
         activeProjectKey="PROJ"
         jiraDomain="example.atlassian.net"
         onSelectIssue={onSelectIssue}
@@ -146,7 +146,7 @@ describe("CommandPalette", () => {
           { id: "p2", name: "Medium" },
         ]}
         availableAssignees={[]}
-        projects={[{ projectKey: "PROJ", boardId: 1 }]}
+        projects={[{ projectKey: "PROJ" }]}
         activeProjectKey="PROJ"
         jiraDomain="example.atlassian.net"
         contextIssue={ISSUES[0]}

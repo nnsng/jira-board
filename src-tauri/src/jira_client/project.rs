@@ -1,6 +1,5 @@
 use super::cache::{
-    get_cached_board_id, get_custom_fields, get_myself_cached, get_project_cached,
-    get_statuses_cached, set_cached_board_id,
+    get_custom_fields, get_myself_cached, get_project_cached, get_statuses_cached,
 };
 use super::http::{api_version, search_path, send_json};
 use super::models::{
@@ -53,59 +52,66 @@ async fn fetch_board_sprints(
     email: &str,
     api_token: &str,
     project_key: &str,
-    board_id: Option<u64>,
-) -> (Option<u64>, Vec<JiraSprint>) {
-    let resolved_board_id = match board_id {
-        Some(id) => Some(id),
-        None => {
-            let cache_key = format!("{domain}|{project_key}");
-            if let Some(cached_id) = get_cached_board_id(&cache_key) {
-                Some(cached_id)
-            } else {
-                let url = format!(
-                    "https://{domain}/rest/agile/1.0/board?projectKeyOrId={}",
-                    urlencoding::encode(project_key)
-                );
-                let boards =
-                    match send_json(client.get(url), deployment_type, email, api_token).await {
-                        Ok(b) => b,
-                        Err(_) => return (None, Vec::new()),
-                    };
-                let found = boards
-                    .get("values")
-                    .and_then(|v| v.as_array())
-                    .and_then(|arr| arr.first())
-                    .and_then(|b| b.get("id"))
-                    .and_then(|id| id.as_u64());
-                if let Some(id) = found {
-                    set_cached_board_id(cache_key, id);
-                }
-                found
-            }
-        }
+) -> Vec<JiraSprint> {
+    let url = format!(
+        "https://{domain}/rest/agile/1.0/board?projectKeyOrId={}",
+        urlencoding::encode(project_key)
+    );
+    let Ok(boards) = send_json(client.get(url), deployment_type, email, api_token).await else {
+        return Vec::new();
     };
-
-    let Some(bid) = resolved_board_id else {
-        return (None, Vec::new());
-    };
-
-    let sprint_url =
-        format!("https://{domain}/rest/agile/1.0/board/{bid}/sprint?state=active,future");
-    let Ok(sprints) = send_json(client.get(sprint_url), deployment_type, email, api_token).await
-    else {
-        return (Some(bid), Vec::new());
-    };
-    let parsed = sprints
+    let board_ids: Vec<u64> = boards
         .get("values")
         .and_then(|v| v.as_array())
         .map(|arr| {
             arr.iter()
-                .filter_map(parse_sprint_value)
-                .filter(|s| !s.state.eq_ignore_ascii_case("closed"))
+                .filter(|b| {
+                    !b.get("type")
+                        .and_then(|t| t.as_str())
+                        .is_some_and(|t| t.eq_ignore_ascii_case("kanban"))
+                })
+                .filter_map(|b| b.get("id").and_then(|id| id.as_u64()))
                 .collect()
         })
         .unwrap_or_default();
-    (Some(bid), parsed)
+
+    if board_ids.is_empty() {
+        return Vec::new();
+    }
+
+    let mut join_set = tokio::task::JoinSet::new();
+    for bid in board_ids {
+        let client = client.clone();
+        let sprint_url =
+            format!("https://{domain}/rest/agile/1.0/board/{bid}/sprint?state=active,future");
+        let email = email.to_string();
+        let api_token = api_token.to_string();
+        join_set.spawn(async move {
+            send_json(client.get(sprint_url), deployment_type, &email, &api_token)
+                .await
+                .ok()
+        });
+    }
+
+    let mut seen_ids = HashSet::new();
+    let mut all_sprints = Vec::new();
+    while let Some(joined) = join_set.join_next().await {
+        if let Ok(Some(sprints_json)) = joined {
+            if let Some(arr) = sprints_json.get("values").and_then(|v| v.as_array()) {
+                for s in arr
+                    .iter()
+                    .filter_map(parse_sprint_value)
+                    .filter(|s| !s.state.eq_ignore_ascii_case("closed"))
+                {
+                    if seen_ids.insert(s.id) {
+                        all_sprints.push(s);
+                    }
+                }
+            }
+        }
+    }
+    all_sprints.sort_by_key(|s| s.id);
+    all_sprints
 }
 
 fn build_slim_fields_list(
@@ -350,7 +356,7 @@ async fn fetch_agile_sprint_issues(
     deployment_type: DeploymentType,
     email: &str,
     api_token: &str,
-    board_id: u64,
+    project_key: &str,
     sprint_id: u64,
     sprint_field_id: &str,
     story_points_field_id: &str,
@@ -360,13 +366,15 @@ async fn fetch_agile_sprint_issues(
         build_slim_fields_list(sprint_field_id, story_points_field_id, epic_link_field_id);
     let fields_joined = fields_list.join(",");
     let fields_param = urlencoding::encode(&fields_joined);
+    let jql_raw = format!("project = \"{}\"", escape_jql_string(project_key));
+    let jql_param = urlencoding::encode(&jql_raw);
     let mut issues: Vec<JiraIssue> = Vec::new();
     let mut seen_keys: HashSet<String> = HashSet::new();
     let mut start_at: u64 = 0;
 
     for _page in 0..5 {
         let url = format!(
-            "https://{domain}/rest/agile/1.0/board/{board_id}/sprint/{sprint_id}/issue?maxResults=100&startAt={start_at}&fields={fields_param}"
+            "https://{domain}/rest/agile/1.0/sprint/{sprint_id}/issue?maxResults=100&startAt={start_at}&jql={jql_param}&fields={fields_param}"
         );
         let page_json = send_json(client.get(url), deployment_type, email, api_token)
             .await
@@ -431,11 +439,10 @@ pub async fn fetch_project_bootstrap(
     email: &str,
     api_token: &str,
     project_key: &str,
-    board_id: Option<u64>,
 ) -> Result<BootstrapData, AppError> {
     let domain = normalize_domain(jira_domain);
 
-    let (myself_res, project, statuses_res, custom_fields, (resolved_board_id, sprints), epics) = tokio::join!(
+    let (myself_res, project, statuses_res, custom_fields, sprints, epics) = tokio::join!(
         get_myself_cached(client, &domain, deployment_type, email, api_token),
         get_project_cached(client, &domain, deployment_type, email, api_token, project_key),
         get_statuses_cached(client, &domain, deployment_type, email, api_token, project_key),
@@ -447,51 +454,78 @@ pub async fn fetch_project_bootstrap(
             email,
             api_token,
             project_key,
-            board_id
         ),
         fetch_project_epics(client, &domain, deployment_type, email, api_token, project_key)
     );
 
     let (sprint_field_id, story_points_field_id, epic_link_field_id) = custom_fields;
-    let active_sprint = sprints
+    let active_sprints: Vec<JiraSprint> = sprints
         .iter()
-        .find(|s| s.state.eq_ignore_ascii_case("active"))
-        .cloned();
+        .filter(|s| s.state.eq_ignore_ascii_case("active"))
+        .cloned()
+        .collect();
+    let active_sprint = active_sprints.first().cloned();
 
-    // Phase 1 (Immediate UI): prefer Agile board sprint endpoint for exact Jira rank order; fall back to JQL.
-    let mut issues = if let (Some(bid), Some(ref act)) = (resolved_board_id, &active_sprint) {
-        if let Some(agile_issues) = fetch_agile_sprint_issues(
-            client,
-            &domain,
-            deployment_type,
-            email,
-            api_token,
-            bid,
-            act.id,
-            &sprint_field_id,
-            &story_points_field_id,
-            epic_link_field_id.as_deref(),
-        )
-        .await
-        {
-            agile_issues
-        } else {
-            let escaped_key = escape_jql_string(project_key);
-            let jql_filter = format!("project = \"{escaped_key}\" AND sprint in openSprints()");
-            search_jql_ranked_with_fallback(
-                client,
-                &domain,
-                deployment_type,
-                email,
-                api_token,
-                &jql_filter,
-                &sprint_field_id,
-                &story_points_field_id,
-                epic_link_field_id.as_deref(),
-                5,
-            )
-            .await?
+    // Phase 1 (Immediate UI): prefer Agile sprint endpoint for all active sprints to preserve exact Jira rank order; fall back to JQL.
+    let agile_results: Option<Vec<JiraIssue>> = if !active_sprints.is_empty() {
+        let mut join_set = tokio::task::JoinSet::new();
+        for (idx, act) in active_sprints.iter().enumerate() {
+            let client = client.clone();
+            let domain = domain.clone();
+            let email = email.to_string();
+            let api_token = api_token.to_string();
+            let sprint_field_id = sprint_field_id.clone();
+            let story_points_field_id = story_points_field_id.clone();
+            let epic_link_field_id = epic_link_field_id.clone();
+            let project_key = project_key.to_string();
+            let sprint_id = act.id;
+            join_set.spawn(async move {
+                let res = fetch_agile_sprint_issues(
+                    &client,
+                    &domain,
+                    deployment_type,
+                    &email,
+                    &api_token,
+                    &project_key,
+                    sprint_id,
+                    &sprint_field_id,
+                    &story_points_field_id,
+                    epic_link_field_id.as_deref(),
+                )
+                .await;
+                (idx, res)
+            });
         }
+        let mut ordered: Vec<Option<Vec<JiraIssue>>> = vec![None; active_sprints.len()];
+        let mut all_ok = true;
+        while let Some(joined) = join_set.join_next().await {
+            match joined {
+                Ok((idx, Some(list))) => ordered[idx] = Some(list),
+                _ => {
+                    all_ok = false;
+                }
+            }
+        }
+        if all_ok {
+            let mut combined = Vec::new();
+            let mut seen_keys = HashSet::new();
+            for list in ordered.into_iter().flatten() {
+                for issue in list {
+                    if seen_keys.insert(issue.key.clone()) {
+                        combined.push(issue);
+                    }
+                }
+            }
+            Some(combined)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    let mut issues = if let Some(combined) = agile_results {
+        combined
     } else {
         let escaped_key = escape_jql_string(project_key);
         let jql_filter = format!("project = \"{escaped_key}\" AND sprint in openSprints()");
@@ -552,7 +586,7 @@ pub async fn fetch_project_backlog(
 
     let escaped_key = escape_jql_string(project_key);
     let jql_filter = format!(
-        "project = \"{escaped_key}\" AND ((sprint is EMPTY AND statusCategory != Done) OR sprint in futureSprints())"
+        "project = \"{escaped_key}\" AND ((sprint is EMPTY AND statusCategory != Done) OR sprint in futureSprints() OR sprint in openSprints())"
     );
     search_jql_ranked_with_fallback(
         client,
@@ -576,31 +610,27 @@ pub async fn fetch_sprint_issues(
     email: &str,
     api_token: &str,
     project_key: &str,
-    board_id: Option<u64>,
     sprint_id: u64,
 ) -> Result<Vec<JiraIssue>, AppError> {
     let domain = normalize_domain(jira_domain);
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
         get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
-    let resolved_board_id = board_id.or_else(|| get_cached_board_id(&format!("{domain}|{project_key}")));
-    if let Some(bid) = resolved_board_id {
-        if let Some(agile_issues) = fetch_agile_sprint_issues(
-            client,
-            &domain,
-            deployment_type,
-            email,
-            api_token,
-            bid,
-            sprint_id,
-            &sprint_field_id,
-            &story_points_field_id,
-            epic_link_field_id.as_deref(),
-        )
-        .await
-        {
-            return Ok(agile_issues);
-        }
+    if let Some(agile_issues) = fetch_agile_sprint_issues(
+        client,
+        &domain,
+        deployment_type,
+        email,
+        api_token,
+        project_key,
+        sprint_id,
+        &sprint_field_id,
+        &story_points_field_id,
+        epic_link_field_id.as_deref(),
+    )
+    .await
+    {
+        return Ok(agile_issues);
     }
 
     let escaped_key = escape_jql_string(project_key);

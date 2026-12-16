@@ -498,6 +498,9 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                     });
                   } else if (val === "") {
                     void refetch();
+                    void queryClient.invalidateQueries({
+                      queryKey: bootstrapBacklogQueryKey(config.activeProjectKey),
+                    });
                   }
                 }}
                 className="max-w-[240px]"

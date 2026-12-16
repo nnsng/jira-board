@@ -12,8 +12,6 @@ const CONFIG_FILENAME: &str = "config.json";
 pub struct ProjectConfig {
     pub project_key: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub board_id: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
 }
 
@@ -158,7 +156,6 @@ mod tests {
             email: "dev@acme.com".into(),
             projects: vec![ProjectConfig {
                 project_key: "ACME".into(),
-                board_id: Some(42),
                 label: Some("Acme Core".into()),
             }],
             active_project_key: "ACME".into(),

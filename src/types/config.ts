@@ -1,6 +1,5 @@
 export interface ProjectConfig {
   projectKey: string;
-  boardId?: number;
   label?: string;
 }
 

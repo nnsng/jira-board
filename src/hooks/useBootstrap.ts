@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchProjectBacklog,
@@ -20,18 +21,80 @@ export function bootstrapBacklogQueryKey(projectKey: string) {
   return ["bootstrap-backlog", projectKey] as const;
 }
 
+function mergeUniqueIssues(
+  primary: JiraIssue[],
+  secondary: JiraIssue[],
+): JiraIssue[] {
+  const existingKeys = new Set(primary.map((i) => i.key));
+  const additions = secondary.filter((i) => !existingKeys.has(i.key));
+  return additions.length > 0 ? [...primary, ...additions] : primary;
+}
+
+function reconcileBacklogIssues(
+  prevIssues: JiraIssue[],
+  backlogIssues: JiraIssue[],
+  phase1Keys: Set<string>,
+  prevBacklogKeys: Set<string>,
+): JiraIssue[] {
+  const freshByKey = new Map(backlogIssues.map((i) => [i.key, i]));
+  const seenKeys = new Set<string>();
+  const next: JiraIssue[] = [];
+
+  for (const issue of prevIssues) {
+    if (phase1Keys.has(issue.key)) {
+      seenKeys.add(issue.key);
+      next.push(issue);
+    } else if (freshByKey.has(issue.key)) {
+      seenKeys.add(issue.key);
+      next.push(freshByKey.get(issue.key)!);
+    } else if (!prevBacklogKeys.has(issue.key)) {
+      seenKeys.add(issue.key);
+      next.push(issue);
+    }
+  }
+
+  for (const issue of backlogIssues) {
+    if (!seenKeys.has(issue.key) && !phase1Keys.has(issue.key)) {
+      seenKeys.add(issue.key);
+      next.push(issue);
+    }
+  }
+
+  return next;
+}
+
 export function useBootstrap(
   projectKey: string | undefined,
   enabled = true,
   selectedSprintId?: string,
 ) {
   const queryClient = useQueryClient();
+  const phase1KeysByProject = useRef<Map<string, Set<string>>>(new Map());
+  const prevBacklogKeysByProject = useRef<Map<string, Set<string>>>(new Map());
 
   const query = useQuery<BootstrapData, AppError>({
     queryKey: bootstrapQueryKey(projectKey ?? ""),
     queryFn: async () => {
       try {
-        return await fetchProjectBootstrap(projectKey!);
+        const bootstrap = await fetchProjectBootstrap(projectKey!);
+        const prevPhase1Keys = phase1KeysByProject.current.get(projectKey!);
+        phase1KeysByProject.current.set(
+          projectKey!,
+          new Set(bootstrap.issues.map((i) => i.key)),
+        );
+        const cachedBacklog = queryClient.getQueryData<JiraIssue[]>(
+          bootstrapBacklogQueryKey(projectKey!),
+        );
+        if (cachedBacklog && cachedBacklog.length > 0) {
+          const preservedBacklog = prevPhase1Keys
+            ? cachedBacklog.filter((i) => !prevPhase1Keys.has(i.key))
+            : cachedBacklog;
+          return {
+            ...bootstrap,
+            issues: mergeUniqueIssues(bootstrap.issues, preservedBacklog),
+          };
+        }
+        return bootstrap;
       } catch (err) {
         throw parseAppError(err);
       }
@@ -45,26 +108,34 @@ export function useBootstrap(
   });
 
   // Phase 2 (Background): fetch Backlog & non-open-sprint issues after Phase 1 renders the Board
-  useQuery<JiraIssue[], AppError>({
+  const backlogQuery = useQuery<JiraIssue[], AppError>({
     queryKey: bootstrapBacklogQueryKey(projectKey ?? ""),
     queryFn: async () => {
       try {
         const backlogIssues = await fetchProjectBacklog(projectKey!);
-        if (backlogIssues.length > 0 && projectKey) {
+        if (projectKey) {
+          const phase1Keys =
+            phase1KeysByProject.current.get(projectKey) ?? new Set<string>();
+          const prevBacklogKeys =
+            prevBacklogKeysByProject.current.get(projectKey) ?? new Set<string>();
           queryClient.setQueryData<BootstrapData>(
             bootstrapQueryKey(projectKey),
             (prev) => {
               if (!prev) return prev;
-              const existingKeys = new Set(prev.issues.map((i) => i.key));
-              const additions = backlogIssues.filter(
-                (i) => !existingKeys.has(i.key),
-              );
-              if (additions.length === 0) return prev;
               return {
                 ...prev,
-                issues: [...prev.issues, ...additions],
+                issues: reconcileBacklogIssues(
+                  prev.issues,
+                  backlogIssues,
+                  phase1Keys,
+                  prevBacklogKeys,
+                ),
               };
             },
+          );
+          prevBacklogKeysByProject.current.set(
+            projectKey,
+            new Set(backlogIssues.map((i) => i.key)),
           );
         }
         return backlogIssues;
@@ -115,7 +186,7 @@ export function useBootstrap(
 
   const connectionState: ConnectionState = query.isError
     ? "disconnected"
-    : query.isFetching || sprintQuery.isFetching
+    : query.isFetching || backlogQuery.isFetching || sprintQuery.isFetching
       ? "syncing"
       : query.isSuccess
         ? "connected"

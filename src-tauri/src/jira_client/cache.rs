@@ -18,7 +18,6 @@ pub(super) type CustomFieldIds = (String, String, Option<String>);
 #[derive(Default)]
 struct JiraMetadataCache {
     custom_fields: HashMap<String, (Instant, CustomFieldIds)>,
-    board_ids: HashMap<String, u64>,
     myself: HashMap<String, (Instant, JiraUser)>,
     projects: HashMap<String, (Instant, Option<JiraProjectInfo>)>,
     statuses: HashMap<String, (Instant, Vec<JiraStatus>)>,
@@ -33,19 +32,6 @@ fn metadata_cache() -> &'static RwLock<JiraMetadataCache> {
 pub fn clear_metadata_cache() {
     if let Ok(mut guard) = metadata_cache().write() {
         *guard = JiraMetadataCache::default();
-    }
-}
-
-pub(super) fn get_cached_board_id(cache_key: &str) -> Option<u64> {
-    metadata_cache()
-        .read()
-        .ok()
-        .and_then(|g| g.board_ids.get(cache_key).copied())
-}
-
-pub(super) fn set_cached_board_id(cache_key: String, id: u64) {
-    if let Ok(mut guard) = metadata_cache().write() {
-        guard.board_ids.insert(cache_key, id);
     }
 }
 

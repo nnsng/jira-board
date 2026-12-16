@@ -100,11 +100,6 @@ pub async fn fetch_project_bootstrap(
     project_key: String,
 ) -> Result<BootstrapData, AppError> {
     let (cfg, api_token) = load_jira_credentials(&app)?;
-    let board_id = cfg
-        .projects
-        .iter()
-        .find(|p| p.project_key.eq_ignore_ascii_case(&project_key))
-        .and_then(|p| p.board_id);
 
     jira_client::fetch_project_bootstrap(
         &http.0,
@@ -113,7 +108,6 @@ pub async fn fetch_project_bootstrap(
         &cfg.email,
         &api_token,
         &project_key,
-        board_id,
     )
     .await
 }
@@ -480,11 +474,6 @@ pub async fn fetch_sprint_issues(
     sprint_id: u64,
 ) -> Result<Vec<JiraIssue>, AppError> {
     let (cfg, api_token) = load_jira_credentials(&app)?;
-    let board_id = cfg
-        .projects
-        .iter()
-        .find(|p| p.project_key.eq_ignore_ascii_case(&project_key))
-        .and_then(|p| p.board_id);
 
     jira_client::fetch_sprint_issues(
         &http.0,
@@ -493,7 +482,6 @@ pub async fn fetch_sprint_issues(
         &cfg.email,
         &api_token,
         &project_key,
-        board_id,
         sprint_id,
     )
     .await
