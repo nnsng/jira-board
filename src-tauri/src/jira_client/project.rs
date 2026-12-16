@@ -401,19 +401,19 @@ async fn fetch_agile_sprint_issues(
     Some(issues)
 }
 
-async fn fetch_project_epics(
+async fn fetch_epics_jql(
     client: &Client,
     domain: &str,
     deployment_type: DeploymentType,
     email: &str,
     api_token: &str,
-    project_key: &str,
+    jql: String,
+    max_results: usize,
 ) -> Vec<JiraEpic> {
     let search_url = format!("https://{domain}/{}", search_path(deployment_type));
-    let escaped_key = escape_jql_string(project_key);
     let body = json!({
-        "jql": format!("project = \"{escaped_key}\" AND issuetype = Epic ORDER BY updated DESC"),
-        "maxResults": 100,
+        "jql": jql,
+        "maxResults": max_results,
         "fields": ["summary"]
     });
     let Ok(resp) = send_json(
@@ -430,6 +430,84 @@ async fn fetch_project_epics(
         return Vec::new();
     };
     parse_epics(&resp)
+}
+
+async fn fetch_project_epics(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    project_key: &str,
+) -> Vec<JiraEpic> {
+    let escaped_key = escape_jql_string(project_key);
+    let jql = format!("project = \"{escaped_key}\" AND issuetype = Epic ORDER BY updated DESC");
+    fetch_epics_jql(client, domain, deployment_type, email, api_token, jql, 100).await
+}
+
+async fn populate_missing_epic_summaries(
+    client: &Client,
+    domain: &str,
+    deployment_type: DeploymentType,
+    email: &str,
+    api_token: &str,
+    issues: &mut [JiraIssue],
+    known_epics: &[JiraEpic],
+) {
+    let mut summary_map: HashMap<String, String> = known_epics
+        .iter()
+        .map(|e| (e.key.clone(), e.summary.clone()))
+        .collect();
+    let mut missing_seen: HashSet<String> = HashSet::new();
+    let mut missing_keys: Vec<String> = Vec::new();
+
+    for issue in issues.iter_mut() {
+        if issue.epic_summary.is_none() {
+            if let Some(ref ek) = issue.epic_key {
+                if let Some(sum) = summary_map.get(ek) {
+                    issue.epic_summary = Some(sum.clone());
+                } else if missing_seen.insert(ek.clone()) {
+                    missing_keys.push(ek.clone());
+                }
+            }
+        }
+    }
+
+    if missing_keys.is_empty() {
+        return;
+    }
+
+    for chunk in missing_keys.chunks(100) {
+        let keys_jql = chunk
+            .iter()
+            .map(|k| format!("\"{}\"", escape_jql_string(k)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let jql = format!("key in ({keys_jql})");
+        for epic in fetch_epics_jql(
+            client,
+            domain,
+            deployment_type,
+            email,
+            api_token,
+            jql,
+            chunk.len(),
+        )
+        .await
+        {
+            summary_map.insert(epic.key, epic.summary);
+        }
+    }
+
+    for issue in issues.iter_mut() {
+        if issue.epic_summary.is_none() {
+            if let Some(ref ek) = issue.epic_key {
+                if let Some(sum) = summary_map.get(ek) {
+                    issue.epic_summary = Some(sum.clone());
+                }
+            }
+        }
+    }
 }
 
 pub async fn fetch_project_bootstrap(
@@ -544,19 +622,16 @@ pub async fn fetch_project_bootstrap(
         .await?
     };
 
-    let epic_summary_map: HashMap<&str, &str> = epics
-        .iter()
-        .map(|e| (e.key.as_str(), e.summary.as_str()))
-        .collect();
-    for issue in &mut issues {
-        if issue.epic_summary.is_none() {
-            if let Some(ref ek) = issue.epic_key {
-                if let Some(&sum) = epic_summary_map.get(ek.as_str()) {
-                    issue.epic_summary = Some(sum.to_string());
-                }
-            }
-        }
-    }
+    populate_missing_epic_summaries(
+        client,
+        &domain,
+        deployment_type,
+        email,
+        api_token,
+        &mut issues,
+        &epics,
+    )
+    .await;
 
     let current_user = myself_res?;
     let statuses = statuses_res?;
@@ -588,7 +663,7 @@ pub async fn fetch_project_backlog(
     let jql_filter = format!(
         "project = \"{escaped_key}\" AND ((sprint is EMPTY AND statusCategory != Done) OR sprint in futureSprints() OR sprint in openSprints())"
     );
-    search_jql_ranked_with_fallback(
+    let mut issues = search_jql_ranked_with_fallback(
         client,
         &domain,
         deployment_type,
@@ -600,7 +675,18 @@ pub async fn fetch_project_backlog(
         epic_link_field_id.as_deref(),
         20,
     )
-    .await
+    .await?;
+    populate_missing_epic_summaries(
+        client,
+        &domain,
+        deployment_type,
+        email,
+        api_token,
+        &mut issues,
+        &[],
+    )
+    .await;
+    Ok(issues)
 }
 
 pub async fn fetch_sprint_issues(
@@ -616,7 +702,7 @@ pub async fn fetch_sprint_issues(
     let (sprint_field_id, story_points_field_id, epic_link_field_id) =
         get_custom_fields(client, &domain, deployment_type, email, api_token).await;
 
-    if let Some(agile_issues) = fetch_agile_sprint_issues(
+    let mut issues = if let Some(agile_issues) = fetch_agile_sprint_issues(
         client,
         &domain,
         deployment_type,
@@ -630,24 +716,36 @@ pub async fn fetch_sprint_issues(
     )
     .await
     {
-        return Ok(agile_issues);
-    }
+        agile_issues
+    } else {
+        let escaped_key = escape_jql_string(project_key);
+        let jql_filter = format!("project = \"{escaped_key}\" AND sprint = {sprint_id}");
+        search_jql_ranked_with_fallback(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            &jql_filter,
+            &sprint_field_id,
+            &story_points_field_id,
+            epic_link_field_id.as_deref(),
+            5,
+        )
+        .await?
+    };
 
-    let escaped_key = escape_jql_string(project_key);
-    let jql_filter = format!("project = \"{escaped_key}\" AND sprint = {sprint_id}");
-    search_jql_ranked_with_fallback(
+    populate_missing_epic_summaries(
         client,
         &domain,
         deployment_type,
         email,
         api_token,
-        &jql_filter,
-        &sprint_field_id,
-        &story_points_field_id,
-        epic_link_field_id.as_deref(),
-        5,
+        &mut issues,
+        &[],
     )
-    .await
+    .await;
+    Ok(issues)
 }
 
 pub async fn search_assignable_users(
