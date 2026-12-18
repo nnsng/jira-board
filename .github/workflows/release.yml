@@ -21,9 +21,12 @@ jobs:
       contents: write
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -65,6 +68,46 @@ jobs:
           git tag "v${VERSION}"
           git push origin HEAD:main "v${VERSION}"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        id: notes
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)
+          COMMITS=$(git log "${PREV_TAG:+${PREV_TAG}..}${TAG}^" --pretty=format:'- %s (`%h`)' --invert-grep --grep='^chore(release): v')
+          SUMMARY=""
+          if [ -n "$COMMITS" ] && [ -n "$GEMINI_API_KEY" ]; then
+            SYS_PROMPT="Summarize git commits into concise, user-facing release notes. Output ONLY plain markdown bullets formatted as '- <concise summary>' (no bold topics, labels, or prefixes). Start EVERY bullet with an imperative verb (e.g. Add, Support, Improve, Update, Remove, Fix). List only distinct major features or improvements, one separate bullet each—never combine unrelated features into one bullet. If there are any bug fixes, group ALL of them into a single generic bullet at the end: '- Fix bugs and improve stability.' (do not list individual bugs). Decide yourself which commits are internal or non-user-facing and skip them; if nothing user-facing remains, output one brief generic bullet starting with an imperative verb. Do not add headings, intro, or outro. Stick strictly to facts in the commits."
+            USR_PROMPT="Version: ${TAG}"$'\n'"Commits:"$'\n'"${COMMITS}"
+            PAYLOAD=$(jq -n \
+              --arg sys "$SYS_PROMPT" \
+              --arg usr "$USR_PROMPT" \
+              '{systemInstruction:{parts:[{text:$sys}]},contents:[{parts:[{text:$usr}]}],generationConfig:{temperature:0.2}}')
+            if RESP=$(curl -fsSL -X POST "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent" \
+              -H "x-goog-api-key: ${GEMINI_API_KEY}" \
+              -H "Content-Type: application/json" \
+              -d "$PAYLOAD"); then
+              SUMMARY=$(printf '%s' "$RESP" | jq -r '[.candidates[0]?.content?.parts[]? | select(.thought | not) | .text // empty] | join("") | gsub("^\\s+|\\s+$"; "")')
+            else
+              echo "::warning::Gemini API request failed; falling back to commit list."
+            fi
+          fi
+
+          if [ -n "$SUMMARY" ]; then
+            NOTES="## What's New"$'\n'"${SUMMARY}"
+          elif [ -n "$COMMITS" ]; then
+            NOTES="## What's Changed"$'\n'"${COMMITS}"
+          else
+            NOTES="See the assets to download and install JiraBoard."
+          fi
+
+          {
+            echo "notes<<EOF_NOTES"
+            echo "$NOTES"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
 
   publish-tauri:
     name: Build (${{ matrix.name }})
@@ -119,8 +162,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ needs.prepare.outputs.tag }}
-          releaseName: "JiraBoard ${{ needs.prepare.outputs.tag }}"
-          releaseBody: "See the assets to download and install JiraBoard."
+          releaseName: "${{ needs.prepare.outputs.tag }}"
+          releaseBody: ${{ needs.prepare.outputs.notes }}
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
