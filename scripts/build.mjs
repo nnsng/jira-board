@@ -20,13 +20,6 @@ const TARGETS = [
     bundles: "app",
   },
   {
-    id: "mac-universal",
-    label: "macOS Universal (arm64 + x64)",
-    hostOs: "darwin",
-    rustTarget: "universal-apple-darwin",
-    bundles: "app",
-  },
-  {
     id: "win-x64",
     label: "Windows x64 (NSIS installer)",
     hostOs: "win32",
@@ -58,9 +51,6 @@ function run(cmd, args) {
 
 function ensureRustTarget(rustTarget) {
   if (!rustTarget) return true;
-  if (rustTarget === "universal-apple-darwin") {
-    return ensureRustTarget("aarch64-apple-darwin") && ensureRustTarget("x86_64-apple-darwin");
-  }
 
   const check = spawnSync("rustup", ["target", "list", "--installed"], {
     encoding: "utf8",
