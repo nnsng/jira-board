@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+
 import { getIssueTransitions, searchAssignableUsers } from "../lib/tauri";
 import type { JiraTransition, JiraUser } from "../types/jira";
 
@@ -30,50 +31,39 @@ export function useAssignableUsers({
   debounceMs = 150,
   requireQuery = false,
 }: UseAssignableUsersOptions) {
-  const [remoteUsers, setRemoteUsers] = useState<JiraUser[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const trimmed = query.trim();
+  const [debouncedQuery, setDebouncedQuery] = useState(trimmed);
 
   useEffect(() => {
-    if (!enabled) {
-      setRemoteUsers(null);
-      setLoading(false);
-      return;
+    if (!enabled) return;
+    if (!trimmed) {
+      const timer = setTimeout(() => setDebouncedQuery(""), 0);
+      return () => clearTimeout(timer);
     }
+    const timer = setTimeout(() => setDebouncedQuery(trimmed), debounceMs);
+    return () => clearTimeout(timer);
+  }, [enabled, trimmed, debounceMs]);
 
-    const trimmed = query.trim();
-    if (requireQuery && !trimmed) {
-      setRemoteUsers(null);
-      setLoading(false);
-      return;
-    }
+  const effectiveQuery = !trimmed ? "" : debouncedQuery;
+  const shouldFetch = enabled && (!requireQuery || Boolean(effectiveQuery));
 
-    let active = true;
-    const timer = setTimeout(() => {
-      setLoading(true);
-      searchAssignableUsers(trimmed, projectKey)
-        .then((users) => {
-          if (active) setRemoteUsers(users);
-        })
-        .catch(() => {
-          if (active) setRemoteUsers(null);
-        })
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }, debounceMs);
+  const { data, isFetching } = useQuery<JiraUser[]>({
+    queryKey: ["assignable-users", projectKey ?? "", effectiveQuery],
+    queryFn: () => searchAssignableUsers(effectiveQuery, projectKey),
+    enabled: shouldFetch,
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
+    retry: 1,
+  });
 
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [enabled, query, projectKey, debounceMs, requireQuery]);
+  const remoteUsers = shouldFetch ? (data ?? null) : null;
+  const loading = shouldFetch && isFetching && !data;
 
   const users = useMemo(() => {
     const base = remoteUsers ?? [];
     if (!currentUser) return base;
     const q = query.trim().toLowerCase();
-    const matchesCurrent =
-      !q || currentUser.displayName.toLowerCase().includes(q);
+    const matchesCurrent = !q || currentUser.displayName.toLowerCase().includes(q);
     if (!matchesCurrent) return base;
     const rest = base.filter((u) => u.accountId !== currentUser.accountId);
     return [currentUser, ...rest];

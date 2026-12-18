@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+
 import {
   formatDisplayDate,
   formatDisplayDateTime,
@@ -28,9 +29,7 @@ describe("worklog helpers", () => {
 
   it("formats started timestamp with Jira timezone offset", () => {
     const formatted = toJiraStartedTimestamp("2026-12-13T09:30");
-    expect(formatted).toMatch(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}$/,
-    );
+    expect(formatted).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{4}$/);
   });
 
   it("formats datetime-local input in consistent local time", () => {
@@ -48,8 +47,6 @@ describe("worklog helpers", () => {
     expect(formatDisplayDate(`${currentYear}-12-02`)).toBe("Dec 2");
     expect(formatDisplayDate(`${otherYear}-12-02`)).toBe(`Dec 2, ${otherYear}`);
     expect(formatDisplayDateTime(sameYearDate)).toBe("Dec 2, 12:03 PM");
-    expect(formatDisplayDateTime(otherYearDate)).toBe(
-      `Dec 2, ${otherYear}, 12:03 PM`,
-    );
+    expect(formatDisplayDateTime(otherYearDate)).toBe(`Dec 2, ${otherYear}, 12:03 PM`);
   });
 });

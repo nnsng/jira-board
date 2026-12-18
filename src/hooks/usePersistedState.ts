@@ -13,11 +13,13 @@ function readStorage<T>(key: string | null, defaultValue: T): T {
 
 /** Persist React state in localStorage when a storage key is provided. */
 export function usePersistedState<T>(key: string | null, defaultValue: T) {
+  const [prevKey, setPrevKey] = useState(key);
   const [state, setState] = useState<T>(() => readStorage(key, defaultValue));
 
-  useEffect(() => {
+  if (key !== prevKey) {
+    setPrevKey(key);
     setState(readStorage(key, defaultValue));
-  }, [key]);
+  }
 
   useEffect(() => {
     if (!key) return;

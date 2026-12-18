@@ -1,4 +1,5 @@
-import { Clock } from "lucide-react";
+import { IconClock } from "@tabler/icons-react";
+
 import type { JiraTimeTracking } from "../../types/jira";
 
 interface WorklogPillProps {
@@ -9,21 +10,17 @@ export function getWorklogPillMeta(tt: JiraTimeTracking) {
   const logged = tt.timeSpentSeconds ?? 0;
   const est = tt.originalEstimateSeconds ?? 0;
 
-  let pillClass =
-    "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
-  let iconClass = "text-slate-400";
+  let pillClass = "bg-black/5 text-black/60 dark:bg-white/8 dark:text-white/65";
+  let iconClass = "text-black/45 dark:text-white/50";
 
   if (logged === 0) {
-    pillClass =
-      "border-slate-200/80 bg-slate-100/70 text-slate-400 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-500";
-    iconClass = "text-slate-400 dark:text-slate-500";
+    pillClass = "bg-black/4 text-black/45 dark:bg-white/6 dark:text-white/50";
+    iconClass = "text-black/40 dark:text-white/45";
   } else if (est > 0 && logged > est) {
-    pillClass =
-      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-300";
+    pillClass = "bg-amber-500/12 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300";
     iconClass = "text-amber-500 dark:text-amber-400";
   } else if (est > 0 && logged === est) {
-    pillClass =
-      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300";
+    pillClass = "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300";
     iconClass = "text-emerald-500 dark:text-emerald-400";
   }
 
@@ -48,13 +45,11 @@ export function WorklogPill({ timeTracking }: WorklogPillProps) {
   return (
     <span
       title={meta.tooltip}
-      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium tabular-nums whitespace-nowrap ${meta.pillClass}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums ${meta.pillClass}`}
     >
-      <Clock className={`h-3 w-3 shrink-0 ${meta.iconClass}`} />
+      <IconClock size={12} stroke={1.65} className={`h-3 w-3 shrink-0 ${meta.iconClass}`} />
       {timeTracking.timeSpent ?? "0m"}
-      {timeTracking.originalEstimate
-        ? ` / ${timeTracking.originalEstimate}`
-        : ""}
+      {timeTracking.originalEstimate ? ` / ${timeTracking.originalEstimate}` : ""}
     </span>
   );
 }

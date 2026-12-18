@@ -1,5 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { describe, expect, it, vi } from "vitest";
+
 import { FilterBar } from "../components/FilterBar";
 import { DEFAULT_FILTERS, type FilterFacets } from "../hooks/useIssueFilters";
 
@@ -18,10 +21,17 @@ const FACETS: FilterFacets = {
   ],
 };
 
+function renderWithQuery(ui: ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
 describe("FilterBar assignee and epic search", () => {
   it("filters assignees by display name and resets query when reopened", () => {
     const onChange = vi.fn();
-    render(
+    renderWithQuery(
       <FilterBar
         view="board"
         filters={DEFAULT_FILTERS}
@@ -39,14 +49,14 @@ describe("FilterBar assignee and epic search", () => {
 
     fireEvent.change(searchInput, { target: { value: "bob" } });
     expect(screen.getByText("Bob Tran")).toBeInTheDocument();
-    expect(screen.queryByText("Alice Nguyen (Me)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Alice Nguyen")).not.toBeInTheDocument();
     expect(screen.queryByText("Unassigned")).not.toBeInTheDocument();
 
     fireEvent.change(searchInput, { target: { value: "nobody" } });
     expect(screen.getByText("No matching assignees")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(screen.getByText("Alice Nguyen (Me)")).toBeInTheDocument();
+    expect(screen.getByText("Alice Nguyen")).toBeInTheDocument();
 
     fireEvent.change(searchInput, { target: { value: "bob" } });
     fireEvent.click(screen.getByText("Bob Tran"));
@@ -62,13 +72,8 @@ describe("FilterBar assignee and epic search", () => {
 
   it("filters epics by summary or key", () => {
     const onChange = vi.fn();
-    render(
-      <FilterBar
-        view="board"
-        filters={DEFAULT_FILTERS}
-        facets={FACETS}
-        onChange={onChange}
-      />,
+    renderWithQuery(
+      <FilterBar view="board" filters={DEFAULT_FILTERS} facets={FACETS} onChange={onChange} />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Epic filter" }));

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
 import { Select, type SelectOption } from "../components/ui/Select";
 
 const OPTIONS: SelectOption[] = [
@@ -41,12 +42,7 @@ describe("Select", () => {
   it("opens menu, selects an option on click, and closes", () => {
     const onChange = vi.fn();
     render(
-      <Select
-        ariaLabel="Group list by"
-        value="status"
-        options={OPTIONS}
-        onChange={onChange}
-      />,
+      <Select ariaLabel="Group list by" value="status" options={OPTIONS} onChange={onChange} />,
     );
 
     const trigger = screen.getByRole("button", { name: "Group list by" });
@@ -66,12 +62,7 @@ describe("Select", () => {
   it("supports keyboard navigation with ArrowDown, ArrowUp, Home, End, Enter, and Escape", () => {
     const onChange = vi.fn();
     render(
-      <Select
-        ariaLabel="Group list by"
-        value="status"
-        options={OPTIONS}
-        onChange={onChange}
-      />,
+      <Select ariaLabel="Group list by" value="status" options={OPTIONS} onChange={onChange} />,
     );
 
     const trigger = screen.getByRole("button", { name: "Group list by" });
@@ -108,12 +99,7 @@ describe("Select", () => {
   it("closes on Tab, mousedown outside, and touchstart outside", () => {
     render(
       <div>
-        <Select
-          ariaLabel="Group list by"
-          value="status"
-          options={OPTIONS}
-          onChange={vi.fn()}
-        />
+        <Select ariaLabel="Group list by" value="status" options={OPTIONS} onChange={vi.fn()} />
         <button type="button">Outside</button>
       </div>,
     );
@@ -144,12 +130,7 @@ describe("Select", () => {
     });
 
     render(
-      <Select
-        ariaLabel="Group list by"
-        value="status"
-        options={OPTIONS}
-        onChange={vi.fn()}
-      />,
+      <Select ariaLabel="Group list by" value="status" options={OPTIONS} onChange={vi.fn()} />,
     );
 
     const trigger = screen.getByRole("button", { name: "Group list by" });

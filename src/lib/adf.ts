@@ -89,9 +89,7 @@ function renderBlockNode(node: AdfNode, orderedIndex?: number): string {
       return `${hashes} ${renderInlineNodes(node.content)}`;
     }
     case "bulletList":
-      return (node.content ?? [])
-        .map((item) => `- ${renderBlockNode(item)}`)
-        .join("\n");
+      return (node.content ?? []).map((item) => `- ${renderBlockNode(item)}`).join("\n");
     case "orderedList":
       return (node.content ?? [])
         .map((item, idx) => `${idx + 1}. ${renderBlockNode(item)}`)
@@ -103,12 +101,9 @@ function renderBlockNode(node: AdfNode, orderedIndex?: number): string {
       return inner;
     }
     case "blockquote":
-      return (node.content ?? [])
-        .map((child) => `> ${renderBlockNode(child)}`)
-        .join("\n");
+      return (node.content ?? []).map((child) => `> ${renderBlockNode(child)}`).join("\n");
     case "codeBlock": {
-      const lang =
-        typeof node.attrs?.language === "string" ? node.attrs.language : "";
+      const lang = typeof node.attrs?.language === "string" ? node.attrs.language : "";
       const code = (node.content ?? []).map((c) => c.text ?? "").join("");
       return `\`\`\`${lang}\n${code}\n\`\`\``;
     }
@@ -137,10 +132,7 @@ export function adfToMarkdown(adf: unknown): string {
     .join("\n\n");
 }
 
-function parseInlineMarkdown(
-  text: string,
-  mentions: AdfMentionUser[] = [],
-): AdfNode[] {
+function parseInlineMarkdown(text: string, mentions: AdfMentionUser[] = []): AdfNode[] {
   const nodes: AdfNode[] = [];
   const sortedMentions = [...mentions]
     .filter((m) => m.displayName.trim().length > 0)
@@ -149,11 +141,8 @@ function parseInlineMarkdown(
   for (const m of sortedMentions) {
     mentionMap.set(`@${m.displayName}`, m);
   }
-  const mentionAlternation = sortedMentions
-    .map((m) => `@${escapeRegExp(m.displayName)}`)
-    .join("|");
-  const basePattern =
-    "\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|~~[^~]+~~|`[^`]+`|\\[[^\\]]+\\]\\([^)]+\\)";
+  const mentionAlternation = sortedMentions.map((m) => `@${escapeRegExp(m.displayName)}`).join("|");
+  const basePattern = "\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|~~[^~]+~~|`[^`]+`|\\[[^\\]]+\\]\\([^)]+\\)";
   const pattern = new RegExp(
     mentionAlternation ? `(${mentionAlternation}|${basePattern})` : `(${basePattern})`,
     "g",
@@ -219,10 +208,7 @@ function parseInlineMarkdown(
   return nodes.length > 0 ? nodes : [{ type: "text", text: "" }];
 }
 
-export function markdownToAdf(
-  markdown: string,
-  mentions: AdfMentionUser[] = [],
-): AdfDocument {
+export function markdownToAdf(markdown: string, mentions: AdfMentionUser[] = []): AdfDocument {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const content: AdfNode[] = [];
   let i = 0;
@@ -279,9 +265,7 @@ export function markdownToAdf(
         const itemText = lines[i].replace(/^[-*]\s+/, "");
         items.push({
           type: "listItem",
-          content: [
-            { type: "paragraph", content: parseInlineMarkdown(itemText, mentions) },
-          ],
+          content: [{ type: "paragraph", content: parseInlineMarkdown(itemText, mentions) }],
         });
         i++;
       }
@@ -296,9 +280,7 @@ export function markdownToAdf(
         const itemText = lines[i].replace(/^\d+\.\s+/, "");
         items.push({
           type: "listItem",
-          content: [
-            { type: "paragraph", content: parseInlineMarkdown(itemText, mentions) },
-          ],
+          content: [{ type: "paragraph", content: parseInlineMarkdown(itemText, mentions) }],
         });
         i++;
       }
@@ -354,8 +336,7 @@ export function markdownToAdf(
     });
     content.push({
       type: "paragraph",
-      content:
-        paraContent.length > 0 ? paraContent : [{ type: "text", text: "" }],
+      content: paraContent.length > 0 ? paraContent : [{ type: "text", text: "" }],
     });
   }
 
@@ -363,9 +344,7 @@ export function markdownToAdf(
     version: 1,
     type: "doc",
     content:
-      content.length > 0
-        ? content
-        : [{ type: "paragraph", content: [{ type: "text", text: "" }] }],
+      content.length > 0 ? content : [{ type: "paragraph", content: [{ type: "text", text: "" }] }],
   };
 }
 
@@ -400,8 +379,7 @@ function renderInlineNodesHtml(nodes?: AdfNode[]): string {
       }
       if (node.type === "mention") {
         const id = typeof node.attrs?.id === "string" ? node.attrs.id : "";
-        const text =
-          typeof node.attrs?.text === "string" ? node.attrs.text : "@user";
+        const text = typeof node.attrs?.text === "string" ? node.attrs.text : "@user";
         return `<span data-mention-id="${escapeHtml(id)}" data-mention-text="${escapeHtml(text)}">${escapeHtml(text)}</span>`;
       }
       return renderInlineNodesHtml(node.content);
@@ -513,17 +491,9 @@ function wikiToHtml(text: string): string {
       continue;
     }
 
-    if (
-      line.startsWith("```") ||
-      line.startsWith("{code") ||
-      line.trim() === "{noformat}"
-    ) {
+    if (line.startsWith("```") || line.startsWith("{code") || line.trim() === "{noformat}") {
       const isBrace = line.startsWith("{");
-      const endTag = line.startsWith("{noformat}")
-        ? "{noformat}"
-        : isBrace
-          ? "{code}"
-          : "```";
+      const endTag = line.startsWith("{noformat}") ? "{noformat}" : isBrace ? "{code}" : "```";
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !lines[i].trim().startsWith(endTag)) {
@@ -595,9 +565,7 @@ function wikiToHtml(text: string): string {
         quoteLines.push(lines[i].trimStart().slice(2));
         i++;
       }
-      out.push(
-        `<blockquote><p>${quoteLines.map(wikiInlineToHtml).join("<br>")}</p></blockquote>`,
-      );
+      out.push(`<blockquote><p>${quoteLines.map(wikiInlineToHtml).join("<br>")}</p></blockquote>`);
       continue;
     }
 
@@ -634,9 +602,7 @@ export function adfToHtml(adf: unknown): string {
 }
 
 function linkifyTextNode(text: string, activeMarks: AdfMark[]): AdfNode[] {
-  const hasLinkOrCode = activeMarks.some(
-    (m) => m.type === "link" || m.type === "code",
-  );
+  const hasLinkOrCode = activeMarks.some((m) => m.type === "link" || m.type === "code");
   if (hasLinkOrCode) {
     return [
       {
@@ -689,10 +655,7 @@ function linkifyTextNode(text: string, activeMarks: AdfMark[]): AdfNode[] {
   return nodes;
 }
 
-function collectInlineNodesFromDom(
-  node: Node,
-  activeMarks: AdfMark[] = [],
-): AdfNode[] {
+function collectInlineNodesFromDom(node: Node, activeMarks: AdfMark[] = []): AdfNode[] {
   if (node.nodeType === 3 /* TEXT_NODE */) {
     const text = node.textContent ?? "";
     if (!text) return [];
@@ -713,8 +676,7 @@ function collectInlineNodesFromDom(
         type: "mention",
         attrs: {
           id: el.getAttribute("data-mention-id") ?? "",
-          text:
-            el.getAttribute("data-mention-text") ?? el.textContent ?? "@user",
+          text: el.getAttribute("data-mention-text") ?? el.textContent ?? "@user",
         },
       },
     ];
@@ -821,15 +783,10 @@ function collectBlockNodesFromDom(container: Node): AdfNode[] {
           const innerBlocks = collectBlockNodesFromDom(li);
           items.push({
             type: "listItem",
-            content:
-              innerBlocks.length > 0
-                ? innerBlocks
-                : [{ type: "paragraph", content: [] }],
+            content: innerBlocks.length > 0 ? innerBlocks : [{ type: "paragraph", content: [] }],
           });
         } else {
-          const inline = normalizeParagraphInline(
-            collectInlineNodesFromDom(li),
-          );
+          const inline = normalizeParagraphInline(collectInlineNodesFromDom(li));
           items.push({
             type: "listItem",
             content: [{ type: "paragraph", content: inline }],
@@ -846,10 +803,7 @@ function collectBlockNodesFromDom(container: Node): AdfNode[] {
       const innerBlocks = collectBlockNodesFromDom(el);
       blocks.push({
         type: "blockquote",
-        content:
-          innerBlocks.length > 0
-            ? innerBlocks
-            : [{ type: "paragraph", content: [] }],
+        content: innerBlocks.length > 0 ? innerBlocks : [{ type: "paragraph", content: [] }],
       });
     } else if (tag === "PRE") {
       const codeText = (el.textContent ?? "").replace(/\n$/, "");
@@ -900,8 +854,6 @@ export function htmlToAdf(html: string): AdfDocument {
     version: 1,
     type: "doc",
     content:
-      blocks.length > 0
-        ? blocks
-        : [{ type: "paragraph", content: [{ type: "text", text: "" }] }],
+      blocks.length > 0 ? blocks : [{ type: "paragraph", content: [{ type: "text", text: "" }] }],
   };
 }

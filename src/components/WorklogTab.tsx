@@ -1,5 +1,14 @@
+import {
+  IconClock,
+  IconLoader2,
+  IconPencil,
+  IconPlus,
+  IconTrash,
+  IconCheck,
+  IconX,
+} from "@tabler/icons-react";
 import { useState } from "react";
-import { Clock, Loader2, Pencil, Plus, Trash2, Check, X } from "lucide-react";
+
 import { adfToMarkdown } from "../lib/adf";
 import {
   calculateTimeTrackingProgress,
@@ -9,17 +18,12 @@ import {
   toJiraStartedTimestamp,
   toLocalDateTimeInputValue,
 } from "../lib/worklog";
-import { TimeTrackingBar } from "./ui/TimeTrackingBar";
-import type {
-  JiraAttachment,
-  JiraTimeTracking,
-  JiraWorklog,
-  WorklogPayload,
-} from "../types/jira";
+import type { JiraAttachment, JiraTimeTracking, JiraWorklog, WorklogPayload } from "../types/jira";
 import { RichTextView } from "./RichTextView";
-import { UserAvatar } from "./UserAvatar";
 import { Button } from "./ui/Button";
 import { FormattedDateInput, Input } from "./ui/Input";
+import { TimeTrackingBar } from "./ui/TimeTrackingBar";
+import { UserAvatar } from "./UserAvatar";
 
 const QUICK_DURATIONS = ["15m", "30m", "1h", "2h", "4h"] as const;
 
@@ -52,9 +56,7 @@ export function WorklogTab({
   onUpdateWorklog,
   onDeleteWorklog,
 }: WorklogTabProps) {
-  const [startedInput, setStartedInput] = useState(() =>
-    toLocalDateTimeInputValue(new Date()),
-  );
+  const [startedInput, setStartedInput] = useState(() => toLocalDateTimeInputValue(new Date()));
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -69,10 +71,8 @@ export function WorklogTab({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const totalLoggedSeconds =
-    timeTracking?.timeSpentSeconds ??
-    worklogs.reduce((acc, w) => acc + w.timeSpentSeconds, 0);
-  const loggedLabel =
-    timeTracking?.timeSpent ?? formatSecondsToDuration(totalLoggedSeconds);
+    timeTracking?.timeSpentSeconds ?? worklogs.reduce((acc, w) => acc + w.timeSpentSeconds, 0);
+  const loggedLabel = timeTracking?.timeSpent ?? formatSecondsToDuration(totalLoggedSeconds);
   const originalSeconds = timeTracking?.originalEstimateSeconds ?? 0;
   const remainingSeconds = timeTracking?.remainingEstimateSeconds ?? 0;
   const { progressPct, isOverEstimate } = calculateTimeTrackingProgress(
@@ -141,12 +141,12 @@ export function WorklogTab({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Time Tracking Summary */}
-      <div className="px-4 pt-3 pb-3 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+      <div className="space-y-2 bg-slate-50/70 px-4 pt-3 pb-3 dark:bg-slate-950/40">
         <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-            <Clock className="h-4 w-4 text-brand-500" />
+            <IconClock size={16} stroke={1.65} className="h-4 w-4 text-brand-500" />
             Logged:{" "}
             <strong className="font-semibold text-slate-900 dark:text-slate-100">
               {loggedLabel}
@@ -171,23 +171,18 @@ export function WorklogTab({
             )}
           </div>
         </div>
-        <TimeTrackingBar
-          progressPct={progressPct}
-          isOverEstimate={isOverEstimate}
-        />
+        <TimeTrackingBar progressPct={progressPct} isOverEstimate={isOverEstimate} />
       </div>
 
       {/* Worklog List */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-3">
+      <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {isLoading ? (
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 py-8 justify-center">
-            <Loader2 className="h-4 w-4 animate-spin" />
+          <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500 dark:text-slate-400">
+            <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
             Loading work logs...
           </div>
         ) : isError ? (
-          <div className="text-xs text-red-600 dark:text-red-400">
-            {errorMessage}
-          </div>
+          <div className="text-xs text-red-600 dark:text-red-400">{errorMessage}</div>
         ) : worklogs.length === 0 ? (
           <p className="text-sm text-slate-400">No work logged yet.</p>
         ) : (
@@ -198,10 +193,7 @@ export function WorklogTab({
               const commentMd = wl.comment ? adfToMarkdown(wl.comment) : "";
 
               return (
-                <div
-                  key={wl.id}
-                  className="group py-3.5 first:pt-0 last:pb-0 space-y-1.5"
-                >
+                <div key={wl.id} className="group space-y-1.5 py-3.5 first:pt-0 last:pb-0">
                   {isEditing ? (
                     <div className="space-y-2 pt-1">
                       <div className="grid grid-cols-2 gap-2">
@@ -221,25 +213,17 @@ export function WorklogTab({
                         />
                       </div>
                       <div className="flex justify-end gap-1.5">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setEditingId(null)}
-                        >
-                          <X className="h-3.5 w-3.5" />
+                        <Button variant="secondary" size="sm" onClick={() => setEditingId(null)}>
+                          <IconX size={14} stroke={1.65} className="h-3.5 w-3.5" />
                           Cancel
                         </Button>
                         <Button
                           variant="primary"
                           size="sm"
-                          disabled={
-                            savingEdit ||
-                            !isValidJiraDuration(editTime) ||
-                            !editStarted
-                          }
+                          disabled={savingEdit || !isValidJiraDuration(editTime) || !editStarted}
                           onClick={() => void handleSaveEdit(wl.id)}
                         >
-                          <Check className="h-3.5 w-3.5" />
+                          <IconCheck size={14} stroke={1.65} className="h-3.5 w-3.5" />
                           Save
                         </Button>
                       </div>
@@ -247,21 +231,21 @@ export function WorklogTab({
                   ) : (
                     <>
                       <div className="flex items-center gap-2 text-sm">
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
                           <UserAvatar user={wl.author} sizeClass="h-6 w-6" />
-                          <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                          <span className="truncate font-medium text-slate-900 dark:text-slate-100">
                             {wl.author.displayName}
                           </span>
-                          <span className="inline-flex items-center rounded-full bg-brand-50 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800/60 px-2 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 shrink-0 tabular-nums">
+                          <span className="inline-flex shrink-0 items-center rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 tabular-nums dark:border-brand-800/60 dark:bg-brand-950/50 dark:text-brand-300">
                             {wl.timeSpent}
                           </span>
-                          <span className="text-xs text-slate-400 shrink-0 tabular-nums">
+                          <span className="shrink-0 text-xs text-slate-400 tabular-nums">
                             {formatDisplayDateTime(wl.started)}
                           </span>
                         </div>
                         {(onUpdateWorklog || onDeleteWorklog) && (
                           <div
-                            className={`ml-auto flex items-center gap-0.5 shrink-0 transition-opacity ${
+                            className={`ml-auto flex shrink-0 items-center gap-0.5 transition-opacity ${
                               isConfirmingDelete
                                 ? "opacity-100"
                                 : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"
@@ -273,14 +257,14 @@ export function WorklogTab({
                                 title="Edit work log"
                                 aria-label={`Edit work log ${wl.id}`}
                                 onClick={() => startEdit(wl)}
-                                className="rounded p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
+                                className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
+                                <IconPencil size={14} stroke={1.65} className="h-3.5 w-3.5" />
                               </button>
                             )}
                             {onDeleteWorklog &&
                               (isConfirmingDelete ? (
-                                <div className="inline-flex items-center gap-1 ml-1">
+                                <div className="ml-1 inline-flex items-center gap-1">
                                   <button
                                     type="button"
                                     disabled={deletingId === wl.id}
@@ -303,16 +287,16 @@ export function WorklogTab({
                                   title="Delete work log"
                                   aria-label={`Delete work log ${wl.id}`}
                                   onClick={() => setConfirmDeleteId(wl.id)}
-                                  className="rounded p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/40 transition-colors"
+                                  className="rounded p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <IconTrash size={14} stroke={1.65} className="h-3.5 w-3.5" />
                                 </button>
                               ))}
                           </div>
                         )}
                       </div>
                       {commentMd && (
-                        <div className="pl-8 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                        <div className="pl-8 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                           <RichTextView
                             text={commentMd}
                             attachments={attachments}
@@ -331,7 +315,7 @@ export function WorklogTab({
 
       {/* Log Work Composer */}
       {onAddWorklog && (
-        <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 space-y-2">
+        <div className="space-y-2 border-t border-black/6 bg-black/2 p-3 dark:border-white/8 dark:bg-white/2">
           <div className="flex flex-wrap items-center gap-1.5">
             {QUICK_DURATIONS.map((preset) => (
               <button
@@ -341,10 +325,10 @@ export function WorklogTab({
                   setFormError(null);
                   onUpdateDraft({ worklogTime: preset });
                 }}
-                className={`rounded-md px-2 py-0.5 text-xs font-medium border transition-colors ${
+                className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                   draftTime.trim() === preset
-                    ? "border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300"
-                    : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
+                    ? "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                    : "border-transparent bg-black/4 text-black/70 hover:bg-black/7 dark:bg-white/6 dark:text-white/75 dark:hover:bg-white/10"
                 }`}
               >
                 {preset}
@@ -368,7 +352,7 @@ export function WorklogTab({
                   void handleSubmitNew();
                 }
               }}
-              className="dark:bg-slate-900"
+              className="rounded-lg border-transparent bg-black/4 hover:bg-black/7 dark:bg-white/6 dark:hover:bg-white/10"
             />
             <FormattedDateInput
               type="datetime-local"
@@ -379,18 +363,14 @@ export function WorklogTab({
                 setFormError(null);
                 setStartedInput(val);
               }}
-              className="dark:bg-slate-900"
+              className="rounded-lg border-transparent bg-black/4 hover:bg-black/7 dark:bg-white/6 dark:hover:bg-white/10"
             />
           </div>
 
-          {formError && (
-            <p className="text-xs text-red-600 dark:text-red-400">{formError}</p>
-          )}
+          {formError && <p className="text-xs text-red-600 dark:text-red-400">{formError}</p>}
 
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400">
-              Format: 2w 4d 6h 45m
-            </span>
+            <span className="text-xs text-slate-400">Format: 2w 4d 6h 45m</span>
             <Button
               variant="primary"
               size="sm"
@@ -398,9 +378,9 @@ export function WorklogTab({
               onClick={() => void handleSubmitNew()}
             >
               {submitting ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
+                <IconLoader2 size={12} stroke={1.65} className="h-3 w-3 animate-spin" />
               ) : (
-                <Plus className="h-3 w-3" />
+                <IconPlus size={12} stroke={1.65} className="h-3 w-3" />
               )}
               Log Work
             </Button>

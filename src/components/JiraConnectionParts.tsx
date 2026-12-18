@@ -1,4 +1,11 @@
-import { AlertCircle, CheckCircle2, Cloud, Server } from "lucide-react";
+import {
+  IconAlertCircle,
+  IconCircleCheck,
+  IconCloud,
+  IconServer,
+  type Icon,
+} from "@tabler/icons-react";
+
 import type { DeploymentType } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
 
@@ -18,19 +25,19 @@ export function JiraDeploymentToggle({
   const options: {
     value: DeploymentType;
     label: string;
-    icon?: typeof Cloud;
+    icon?: Icon;
     iconClass?: string;
   }[] = [
     {
       value: "cloud",
       label: "Jira Cloud (API Token)",
-      icon: Cloud,
+      icon: IconCloud,
       iconClass: "text-sky-500",
     },
     {
       value: "datacenter",
       label: "Data Center / Server (PAT)",
-      icon: Server,
+      icon: IconServer,
       iconClass: "text-slate-500",
     },
   ];
@@ -48,14 +55,14 @@ export function JiraDeploymentToggle({
               key={opt.value}
               type="button"
               onClick={() => onChange(opt.value)}
-              className={`h-9 rounded-lg border px-3 ${textSizeClass} font-medium flex items-center justify-center gap-1.5 transition-colors ${
+              className={`h-9 rounded-lg border px-3 ${textSizeClass} flex items-center justify-center gap-1.5 font-medium transition-colors ${
                 value === opt.value
-                  ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
-                  : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
+                  ? "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                  : "border-transparent bg-black/4 text-black/70 hover:bg-black/6 dark:bg-white/6 dark:text-white/75 dark:hover:bg-white/8"
               }`}
             >
               {showIcons && Icon && (
-                <Icon className={`h-3.5 w-3.5 shrink-0 ${opt.iconClass}`} />
+                <Icon size={14} stroke={1.65} className={`h-3.5 w-3.5 shrink-0 ${opt.iconClass}`} />
               )}
               <span className="truncate">{opt.label}</span>
             </button>
@@ -82,9 +89,9 @@ export function ConnectionFeedbackBanner({
       {testResult && (
         <div
           role="status"
-          className={`flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/50 px-3 py-2 ${textSizeClass} text-emerald-700 dark:text-emerald-300`}
+          className={`flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-900 dark:bg-emerald-950/50 ${textSizeClass} text-emerald-700 dark:text-emerald-300`}
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <IconCircleCheck size={16} stroke={1.65} className="h-4 w-4 shrink-0" />
           <span>
             Connected as <strong>{testResult.displayName}</strong>
           </span>
@@ -94,9 +101,9 @@ export function ConnectionFeedbackBanner({
       {error && (
         <div
           role="alert"
-          className={`flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-3 py-2 ${textSizeClass} text-red-700 dark:text-red-300`}
+          className={`flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 dark:border-red-900 dark:bg-red-950/50 ${textSizeClass} text-red-700 dark:text-red-300`}
         >
-          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <IconAlertCircle size={16} stroke={1.65} className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
             <strong>{error.kind}:</strong> {error.message}
           </span>

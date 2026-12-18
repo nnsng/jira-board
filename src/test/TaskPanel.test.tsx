@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { TaskPanel, type TabDraft } from "../components/TaskPanel";
 import { bootstrapQueryKey } from "../hooks/useBootstrap";
 import { useUpdateIssue } from "../hooks/useIssueMutations";
@@ -9,15 +10,11 @@ import * as tauri from "../lib/tauri";
 import type { BootstrapData, JiraIssue } from "../types/jira";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     getIssueTransitions: vi.fn().mockResolvedValue([]),
-    searchAssignableUsers: vi.fn().mockResolvedValue([
-      { accountId: "u2", displayName: "Bob" },
-    ]),
+    searchAssignableUsers: vi.fn().mockResolvedValue([{ accountId: "u2", displayName: "Bob" }]),
     getIssueDetails: vi.fn().mockResolvedValue({
       comments: [
         {
@@ -116,14 +113,13 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
     const commentBox = await screen.findByLabelText("Add a comment");
     fireEvent.change(commentBox, { target: { value: "Draft for PROJ-1" } });
 
-    // Switch to PROJ-2 tab, verify empty comment box, then switch back to PROJ-1
+    // Switch to PROJ-2 tab (starts on Details independently), open Comments, verify empty comment box, then switch back to PROJ-1
     fireEvent.click(screen.getByRole("tab", { name: /PROJ-2/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
     expect(screen.getByLabelText("Add a comment")).toHaveValue("");
 
     fireEvent.click(screen.getByRole("tab", { name: /PROJ-1/i }));
-    expect(screen.getByLabelText("Add a comment")).toHaveValue(
-      "Draft for PROJ-1",
-    );
+    expect(screen.getByLabelText("Add a comment")).toHaveValue("Draft for PROJ-1");
   });
 
   it("rolls back optimistic field update and shows toast on error", async () => {
@@ -172,9 +168,7 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
       expect(onErrorToast).toHaveBeenCalledWith("Summary cannot be empty");
     });
 
-    const cached = queryClient.getQueryData<BootstrapData>(
-      bootstrapQueryKey("PROJ"),
-    );
+    const cached = queryClient.getQueryData<BootstrapData>(bootstrapQueryKey("PROJ"));
     expect(cached?.issues[0].summary).toBe("First task");
   });
 
@@ -371,9 +365,7 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
-    const commentBox = (await screen.findByLabelText(
-      "Add a comment",
-    )) as HTMLTextAreaElement;
+    const commentBox = (await screen.findByLabelText("Add a comment")) as HTMLTextAreaElement;
     Object.defineProperty(commentBox, "selectionStart", {
       value: 9,
       writable: true,
@@ -529,18 +521,18 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
 
     // Switch back to Write and verify value is still intact
     fireEvent.click(screen.getByRole("button", { name: "Write" }));
-    expect(
-      screen.getByRole("textbox", { name: "Description editor" }),
-    ).toHaveTextContent("Mô tả mới");
+    expect(screen.getByRole("textbox", { name: "Description editor" })).toHaveTextContent(
+      "Mô tả mới",
+    );
 
     // Switch to PROJ-2 tab, verify PROJ-2 description, then switch back to PROJ-1
     fireEvent.click(screen.getByRole("tab", { name: /PROJ-2/i }));
     expect(screen.getByText("Initial PROJ-2 desc")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: /PROJ-1/i }));
-    expect(
-      screen.getByRole("textbox", { name: "Description editor" }),
-    ).toHaveTextContent("Mô tả mới");
+    expect(screen.getByRole("textbox", { name: "Description editor" })).toHaveTextContent(
+      "Mô tả mới",
+    );
 
     // Save description
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

@@ -1,5 +1,7 @@
+import { IconX } from "@tabler/icons-react";
 import { useEffect, type ReactNode } from "react";
-import { X } from "lucide-react";
+
+import { cn } from "../../lib/cn";
 
 interface ModalProps {
   title: string;
@@ -37,18 +39,21 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/55 p-4 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-xs select-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className={`w-full ${maxWidthClass} overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl dark:shadow-black/50`}
+        className={cn(
+          "w-full overflow-hidden rounded-xl border border-black/8 bg-white shadow-2xl dark:border-white/10 dark:bg-[#232325]",
+          maxWidthClass,
+        )}
       >
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-4 border-b border-black/6 px-4 py-3 dark:border-white/8">
+          <div className="flex min-w-0 items-center gap-2">
             {icon}
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
               {title}
             </h2>
           </div>
@@ -56,9 +61,9 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={closeLabel ?? `Close ${title}`}
-            className="rounded-md p-1 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 transition-colors cursor-pointer shrink-0"
+            className="shrink-0 cursor-pointer rounded-md p-1 text-black/50 transition-colors hover:bg-black/5 hover:text-black/85 focus-visible:ring-2 focus-visible:ring-brand-500/25 focus-visible:outline-none dark:text-white/50 dark:hover:bg-white/8 dark:hover:text-white/90"
           >
-            <X className="h-4 w-4" />
+            <IconX size={16} stroke={1.65} className="h-4 w-4" />
           </button>
         </header>
 

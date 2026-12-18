@@ -9,7 +9,10 @@ use serde_json::Value;
 
 fn build_worklog_body(deployment_type: DeploymentType, payload: &WorklogPayload) -> Value {
     let mut map = serde_json::Map::new();
-    map.insert("timeSpent".into(), Value::String(payload.time_spent.clone()));
+    map.insert(
+        "timeSpent".into(),
+        Value::String(payload.time_spent.clone()),
+    );
     map.insert("started".into(), Value::String(payload.started.clone()));
     if let Some(comment_adf) = &payload.comment_adf {
         map.insert(
@@ -49,6 +52,7 @@ pub async fn add_worklog(
         .ok_or_else(|| AppError::NetworkError("Invalid worklog response from Jira".into()))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn update_worklog(
     client: &Client,
     jira_domain: &str,
@@ -63,9 +67,8 @@ pub async fn update_worklog(
     let encoded_key = urlencoding::encode(issue_key);
     let encoded_id = urlencoding::encode(worklog_id);
     let api_ver = api_version(deployment_type);
-    let url = format!(
-        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog/{encoded_id}"
-    );
+    let url =
+        format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog/{encoded_id}");
     let body = build_worklog_body(deployment_type, &payload);
     let resp = send_json(
         client
@@ -95,16 +98,9 @@ pub async fn delete_worklog(
     let encoded_key = urlencoding::encode(issue_key);
     let encoded_id = urlencoding::encode(worklog_id);
     let api_ver = api_version(deployment_type);
-    let url = format!(
-        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog/{encoded_id}"
-    );
-    send_empty(
-        client.delete(url),
-        deployment_type,
-        email,
-        api_token,
-    )
-    .await
+    let url =
+        format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog/{encoded_id}");
+    send_empty(client.delete(url), deployment_type, email, api_token).await
 }
 
 #[cfg(test)]

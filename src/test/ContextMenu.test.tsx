@@ -1,12 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { ContextMenuProvider } from "../components/ui/ContextMenu";
 import * as tauri from "../lib/tauri";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     openExternalUrl: vi.fn().mockResolvedValue(undefined),
@@ -27,10 +26,7 @@ describe("ContextMenuProvider", () => {
   it("shows issue actions on right-click of [data-issue-key] and triggers Open / Open in New Tab / Copy", () => {
     const onOpenIssue = vi.fn();
     render(
-      <ContextMenuProvider
-        jiraDomain="jira.example.com"
-        onOpenIssue={onOpenIssue}
-      >
+      <ContextMenuProvider jiraDomain="jira.example.com" onOpenIssue={onOpenIssue}>
         <div data-issue-key="ASETEMP-2102">Issue Card</div>
       </ContextMenuProvider>,
     );
@@ -39,15 +35,9 @@ describe("ContextMenuProvider", () => {
     fireEvent.contextMenu(card, { clientX: 100, clientY: 120 });
 
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: "Open" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitem", { name: "Open in New Tab" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitem", { name: "Copy Issue Key" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Open" })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Open in New Tab" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy Issue Key" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Open in New Tab" }));
     expect(onOpenIssue).toHaveBeenCalledWith("ASETEMP-2102", true);
@@ -92,9 +82,7 @@ describe("ContextMenuProvider", () => {
       clientX: 80,
       clientY: 80,
     });
-    expect(
-      screen.queryByRole("menuitem", { name: "Create Subtask" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Create Subtask" })).not.toBeInTheDocument();
   });
 
   it("shows edit actions on right-click inside an input", () => {
@@ -127,15 +115,9 @@ describe("ContextMenuProvider", () => {
     );
 
     fireEvent.contextMenu(screen.getByText("Empty Background"));
-    expect(
-      screen.getByRole("menuitem", { name: "Refresh Board" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: /Create Issue/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitem", { name: "Settings" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Refresh Board" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Create Issue/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();

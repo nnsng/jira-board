@@ -1,24 +1,19 @@
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+  IconCopy,
+  IconArrowUpRight,
+  IconLink,
+  IconRefresh,
+  IconScissors,
+  IconClipboard,
+  IconCheckbox,
+  IconSettings,
+  IconAppWindow,
+  IconCornerDownRight,
+} from "@tabler/icons-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import {
-  Copy,
-  ExternalLink,
-  Link2,
-  RefreshCw,
-  Scissors,
-  ClipboardPaste,
-  CheckSquare,
-  Settings,
-  AppWindow,
-  CornerDownRight,
-} from "lucide-react";
+
+import { formatShortcut } from "../../lib/platform";
 import { openExternalUrl } from "../../lib/tauri";
 
 export type ContextMenuEntry =
@@ -68,23 +63,17 @@ async function writeClipboard(text: string): Promise<void> {
   }
 }
 
-function replaceInputSelection(
-  el: HTMLInputElement | HTMLTextAreaElement,
-  text: string,
-) {
+function replaceInputSelection(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
   el.focus();
   const inserted =
-    typeof document.execCommand === "function" &&
-    document.execCommand("insertText", false, text);
+    typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
   if (inserted) return;
 
   const start = el.selectionStart ?? el.value.length;
   const end = el.selectionEnd ?? el.value.length;
   const nextValue = el.value.slice(0, start) + text + el.value.slice(end);
   const proto =
-    el instanceof HTMLTextAreaElement
-      ? HTMLTextAreaElement.prototype
-      : HTMLInputElement.prototype;
+    el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
   setter?.call(el, nextValue);
   el.setSelectionRange(start + text.length, start + text.length);
@@ -99,9 +88,7 @@ function getEditableTarget(
   if (
     el instanceof HTMLTextAreaElement ||
     (el instanceof HTMLInputElement &&
-      !["checkbox", "radio", "button", "submit", "reset", "file"].includes(
-        el.type,
-      ))
+      !["checkbox", "radio", "button", "submit", "reset", "file"].includes(el.type))
   ) {
     return el;
   }
@@ -137,17 +124,15 @@ export function ContextMenuProvider({
         const start = editable.selectionStart ?? 0;
         const end = editable.selectionEnd ?? 0;
         const hasSelection = end > start;
-        const selectedText = hasSelection
-          ? editable.value.slice(start, end)
-          : "";
+        const selectedText = hasSelection ? editable.value.slice(start, end) : "";
         const isReadOnly = editable.readOnly || editable.disabled;
 
         return [
           {
             id: "cut",
             label: "Cut",
-            icon: <Scissors className="h-3.5 w-3.5" />,
-            shortcut: "Ctrl+X",
+            icon: <IconScissors size={14} stroke={1.65} className="h-3.5 w-3.5" />,
+            shortcut: formatShortcut("X"),
             disabled: !hasSelection || isReadOnly,
             onSelect: () => {
               void writeClipboard(selectedText);
@@ -157,8 +142,8 @@ export function ContextMenuProvider({
           {
             id: "copy",
             label: "Copy",
-            icon: <Copy className="h-3.5 w-3.5" />,
-            shortcut: "Ctrl+C",
+            icon: <IconCopy size={14} stroke={1.65} className="h-3.5 w-3.5" />,
+            shortcut: formatShortcut("C"),
             disabled: !hasSelection,
             onSelect: () => {
               void writeClipboard(selectedText);
@@ -167,8 +152,8 @@ export function ContextMenuProvider({
           {
             id: "paste",
             label: "Paste",
-            icon: <ClipboardPaste className="h-3.5 w-3.5" />,
-            shortcut: "Ctrl+V",
+            icon: <IconClipboard size={14} stroke={1.65} className="h-3.5 w-3.5" />,
+            shortcut: formatShortcut("V"),
             disabled: isReadOnly,
             onSelect: () => {
               void navigator.clipboard
@@ -183,8 +168,8 @@ export function ContextMenuProvider({
           {
             id: "select-all",
             label: "Select All",
-            icon: <CheckSquare className="h-3.5 w-3.5" />,
-            shortcut: "Ctrl+A",
+            icon: <IconCheckbox size={14} stroke={1.65} className="h-3.5 w-3.5" />,
+            shortcut: formatShortcut("A"),
             disabled: editable.value.length === 0,
             onSelect: () => {
               editable.focus();
@@ -200,8 +185,8 @@ export function ContextMenuProvider({
           {
             id: "copy-selection",
             label: "Copy",
-            icon: <Copy className="h-3.5 w-3.5" />,
-            shortcut: "Ctrl+C",
+            icon: <IconCopy size={14} stroke={1.65} className="h-3.5 w-3.5" />,
+            shortcut: formatShortcut("C"),
             onSelect: () => {
               void writeClipboard(selectionText);
             },
@@ -217,7 +202,7 @@ export function ContextMenuProvider({
             {
               id: "open-link",
               label: "Open Link",
-              icon: <ExternalLink className="h-3.5 w-3.5" />,
+              icon: <IconArrowUpRight size={14} stroke={1.65} className="h-3.5 w-3.5" />,
               onSelect: () => {
                 void openExternalUrl(href);
               },
@@ -225,7 +210,7 @@ export function ContextMenuProvider({
             {
               id: "copy-link",
               label: "Copy Link",
-              icon: <Link2 className="h-3.5 w-3.5" />,
+              icon: <IconLink size={14} stroke={1.65} className="h-3.5 w-3.5" />,
               onSelect: () => {
                 void writeClipboard(href);
               },
@@ -241,7 +226,7 @@ export function ContextMenuProvider({
             {
               id: "open-issue-tab",
               label: "Open in New Tab",
-              icon: <AppWindow className="h-3.5 w-3.5" />,
+              icon: <IconAppWindow size={14} stroke={1.65} className="h-3.5 w-3.5" />,
               onSelect: () => onOpenIssue(issueKey, true),
             },
             ...(onCreateSubtask && (!canCreateSubtask || canCreateSubtask(issueKey))
@@ -249,7 +234,7 @@ export function ContextMenuProvider({
                   {
                     id: "create-subtask",
                     label: "Create Subtask",
-                    icon: <CornerDownRight className="h-3.5 w-3.5" />,
+                    icon: <IconCornerDownRight size={14} stroke={1.65} className="h-3.5 w-3.5" />,
                     onSelect: () => onCreateSubtask(issueKey),
                   },
                 ]
@@ -258,7 +243,7 @@ export function ContextMenuProvider({
             {
               id: "copy-key",
               label: "Copy Issue Key",
-              icon: <Copy className="h-3.5 w-3.5" />,
+              icon: <IconCopy size={14} stroke={1.65} className="h-3.5 w-3.5" />,
               onSelect: () => {
                 void writeClipboard(issueKey);
               },
@@ -266,7 +251,7 @@ export function ContextMenuProvider({
             {
               id: "copy-jira-link",
               label: "Copy Jira Link",
-              icon: <Link2 className="h-3.5 w-3.5" />,
+              icon: <IconLink size={14} stroke={1.65} className="h-3.5 w-3.5" />,
               onSelect: () => {
                 void writeClipboard(browseUrl);
               },
@@ -275,7 +260,7 @@ export function ContextMenuProvider({
             {
               id: "open-in-jira",
               label: "Open in Jira",
-              icon: <ExternalLink className="h-3.5 w-3.5" />,
+              icon: <IconArrowUpRight size={14} stroke={1.65} className="h-3.5 w-3.5" />,
               onSelect: () => {
                 void openExternalUrl(browseUrl);
               },
@@ -289,7 +274,7 @@ export function ContextMenuProvider({
         appEntries.push({
           id: "refresh-board",
           label: "Refresh Board",
-          icon: <RefreshCw className="h-3.5 w-3.5" />,
+          icon: <IconRefresh size={14} stroke={1.65} className="h-3.5 w-3.5" />,
           onSelect: onRefresh,
         });
       }
@@ -300,20 +285,13 @@ export function ContextMenuProvider({
         appEntries.push({
           id: "open-settings",
           label: "Settings",
-          icon: <Settings className="h-3.5 w-3.5" />,
+          icon: <IconSettings size={14} stroke={1.65} className="h-3.5 w-3.5" />,
           onSelect: onOpenSettings,
         });
       }
       return appEntries;
     },
-    [
-      jiraDomain,
-      onOpenIssue,
-      onCreateSubtask,
-      canCreateSubtask,
-      onOpenSettings,
-      onRefresh,
-    ],
+    [jiraDomain, onOpenIssue, onCreateSubtask, canCreateSubtask, onOpenSettings, onRefresh],
   );
 
   useEffect(() => {
@@ -339,14 +317,8 @@ export function ContextMenuProvider({
     if (!menu || !menuRef.current) return;
     const rect = menuRef.current.getBoundingClientRect();
     const pad = 8;
-    const left = Math.max(
-      pad,
-      Math.min(menu.x, window.innerWidth - rect.width - pad),
-    );
-    const top = Math.max(
-      pad,
-      Math.min(menu.y, window.innerHeight - rect.height - pad),
-    );
+    const left = Math.max(pad, Math.min(menu.x, window.innerWidth - rect.width - pad));
+    const top = Math.max(pad, Math.min(menu.y, window.innerHeight - rect.height - pad));
     setPosition({ left, top });
   }, [menu]);
 
@@ -354,11 +326,7 @@ export function ContextMenuProvider({
     if (!menu) return;
 
     function handlePointerDown(e: PointerEvent) {
-      if (
-        menuRef.current &&
-        e.target instanceof Node &&
-        !menuRef.current.contains(e.target)
-      ) {
+      if (menuRef.current && e.target instanceof Node && !menuRef.current.contains(e.target)) {
         closeMenu();
       }
     }
@@ -366,9 +334,7 @@ export function ContextMenuProvider({
     function handleKeyDown(e: KeyboardEvent) {
       if (!menu) return;
       const selectableIndices = menu.entries
-        .map((entry, idx) =>
-          entry.type !== "separator" && !entry.disabled ? idx : -1,
-        )
+        .map((entry, idx) => (entry.type !== "separator" && !entry.disabled ? idx : -1))
         .filter((idx) => idx !== -1);
 
       if (e.key === "Escape") {
@@ -390,9 +356,7 @@ export function ContextMenuProvider({
         e.preventDefault();
         const pos = selectableIndices.indexOf(activeIndex);
         const prev =
-          pos <= 0
-            ? selectableIndices[selectableIndices.length - 1]
-            : selectableIndices[pos - 1];
+          pos <= 0 ? selectableIndices[selectableIndices.length - 1] : selectableIndices[pos - 1];
         setActiveIndex(prev);
       } else if (e.key === "Enter" && activeIndex !== -1) {
         e.preventDefault();
@@ -428,7 +392,7 @@ export function ContextMenuProvider({
             ref={menuRef}
             role="menu"
             style={{ left: `${position.left}px`, top: `${position.top}px` }}
-            className="fixed z-[9990] min-w-[210px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 shadow-xl shadow-slate-950/15 dark:shadow-black/50 select-none"
+            className="fixed z-[9990] min-w-[210px] rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-950/15 select-none dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/50"
           >
             {menu.entries.map((entry, idx) => {
               if (entry.type === "separator") {
@@ -455,24 +419,24 @@ export function ContextMenuProvider({
                     closeMenu();
                     entry.onSelect();
                   }}
-                  className={`w-full px-3 py-1.5 text-left text-sm flex items-center justify-between gap-4 transition-colors ${
+                  className={`flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-sm transition-colors ${
                     entry.disabled
-                      ? "text-slate-400 dark:text-slate-600 cursor-not-allowed"
+                      ? "cursor-not-allowed text-slate-400 dark:text-slate-600"
                       : isHighlighted
-                        ? "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                        : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100"
+                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5">
                     {entry.icon && (
-                      <span className="text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="shrink-0 text-slate-500 dark:text-slate-400">
                         {entry.icon}
                       </span>
                     )}
                     <span>{entry.label}</span>
                   </span>
                   {entry.shortcut && (
-                    <span className="text-xs font-mono text-slate-400 dark:text-slate-500">
+                    <span className="font-mono text-xs text-slate-400 dark:text-slate-500">
                       {entry.shortcut}
                     </span>
                   )}

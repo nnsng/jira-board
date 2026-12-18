@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { KanbanBoard, sortStatusesByWorkflow } from "../components/KanbanBoard";
 import { bootstrapQueryKey } from "../hooks/useBootstrap";
 import { useTransitionIssue } from "../hooks/useTransitionIssue";
@@ -8,9 +9,7 @@ import * as tauri from "../lib/tauri";
 import type { BootstrapData, JiraIssue, JiraStatus } from "../types/jira";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     getIssueTransitions: vi.fn(),
@@ -154,9 +153,7 @@ describe("KanbanBoard & useTransitionIssue", () => {
       return (
         <button
           type="button"
-          onClick={() =>
-            mutation.mutate({ issueKey: "PROJ-10", targetStatus: STATUSES[2] })
-          }
+          onClick={() => mutation.mutate({ issueKey: "PROJ-10", targetStatus: STATUSES[2] })}
         >
           Move to Done
         </button>
@@ -173,15 +170,11 @@ describe("KanbanBoard & useTransitionIssue", () => {
 
     await waitFor(() => {
       expect(onErrorToast).toHaveBeenCalledWith(
-        expect.stringContaining('No valid workflow transition'),
+        expect.stringContaining("No valid workflow transition"),
       );
     });
 
-    const cached = queryClient.getQueryData<BootstrapData>(
-      bootstrapQueryKey("PROJ"),
-    );
-    expect(cached?.issues.find((i) => i.key === "PROJ-10")?.status.id).toBe(
-      "10",
-    );
+    const cached = queryClient.getQueryData<BootstrapData>(bootstrapQueryKey("PROJ"));
+    expect(cached?.issues.find((i) => i.key === "PROJ-10")?.status.id).toBe("10");
   });
 });

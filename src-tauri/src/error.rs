@@ -2,6 +2,7 @@ use serde::Serialize;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
+#[allow(clippy::enum_variant_names)]
 pub enum AppError {
     #[error("Network error: {0}")]
     NetworkError(String),

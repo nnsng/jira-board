@@ -7,8 +7,7 @@ export function applyTheme(theme: ThemeMode, animate = true) {
 
   const root = document.documentElement;
   const prefersDark =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   const isDark = theme === "dark" || (theme === "system" && prefersDark);
   const wasDark = root.classList.contains("dark");
 

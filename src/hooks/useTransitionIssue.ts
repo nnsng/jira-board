@@ -1,11 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { bootstrapQueryKey } from "./useBootstrap";
-import {
-  getIssueTransitions,
-  parseAppError,
-  transitionIssue,
-} from "../lib/tauri";
+
+import { getIssueTransitions, parseAppError, transitionIssue } from "../lib/tauri";
 import type { BootstrapData, JiraStatus } from "../types/jira";
+import { bootstrapQueryKey } from "./useBootstrap";
 
 interface TransitionVariables {
   issueKey: string;
@@ -16,10 +13,7 @@ interface TransitionContext {
   previous?: BootstrapData;
 }
 
-export function useTransitionIssue(
-  projectKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useTransitionIssue(projectKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = bootstrapQueryKey(projectKey);
 
@@ -28,9 +22,7 @@ export function useTransitionIssue(
       const transitions = await getIssueTransitions(issueKey);
       const match =
         transitions.find((t) => t.to.id === targetStatus.id) ??
-        transitions.find(
-          (t) => t.to.name.toLowerCase() === targetStatus.name.toLowerCase(),
-        );
+        transitions.find((t) => t.to.name.toLowerCase() === targetStatus.name.toLowerCase());
 
       if (!match) {
         throw new Error(

@@ -42,7 +42,7 @@ export function UserAvatar({
     return (
       <span
         title="Unassigned"
-        className={`${sizeClass} shrink-0 rounded-full border border-dashed border-slate-300 dark:border-slate-700 inline-block`}
+        className={`${sizeClass} inline-block shrink-0 rounded-full border border-dashed border-slate-300 dark:border-slate-700`}
       />
     );
   }
@@ -53,7 +53,7 @@ export function UserAvatar({
         src={avatarDataUrl}
         alt={user.displayName}
         title={user.displayName}
-        className={`${sizeClass} shrink-0 rounded-full object-cover border border-slate-200 dark:border-slate-700`}
+        className={`${sizeClass} shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700`}
       />
     );
   }
@@ -61,7 +61,7 @@ export function UserAvatar({
   return (
     <span
       title={user.displayName}
-      className={`${sizeClass} shrink-0 rounded-full text-white text-[10px] font-medium leading-none flex items-center justify-center ${getAvatarColor(
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-full text-[10px] leading-none font-medium text-white ${getAvatarColor(
         user.accountId || user.displayName,
       )}`}
     >

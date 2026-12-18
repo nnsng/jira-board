@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+
 import { getPriorityRank } from "../components/PriorityBadge";
 import { isSubtaskIssue } from "../lib/issue";
 import { sortStatusesByWorkflow } from "../lib/status";
@@ -106,18 +107,13 @@ export function extractFilterFacets(
       a.displayName.localeCompare(b.displayName),
     ),
     sprints: Array.from(sprintMap.values()),
-    statuses: sortStatusesForDropdown(
-      Array.from(statusMap.values()),
-      bootstrapStatuses,
-    ),
+    statuses: sortStatusesForDropdown(Array.from(statusMap.values()), bootstrapStatuses),
     priorities: Array.from(priorityMap.values()).sort((a, b) => {
       const diff = getPriorityRank(a.name) - getPriorityRank(b.name);
       return diff !== 0 ? diff : a.name.localeCompare(b.name);
     }),
     issueTypes: Array.from(issueTypeSet).sort((a, b) => a.localeCompare(b)),
-    epics: Array.from(epicMap.values()).sort((a, b) =>
-      a.key.localeCompare(b.key),
-    ),
+    epics: Array.from(epicMap.values()).sort((a, b) => a.key.localeCompare(b.key)),
   };
 }
 
@@ -126,11 +122,7 @@ export function filterIssues(
   filters: IssueFilters,
   currentUserId?: string,
 ): JiraIssue[] {
-  const tokens = filters.search
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+  const tokens = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
 
   return issues.filter((issue) => {
     if (filters.hideSubtasks && isSubtaskIssue(issue)) {
@@ -198,13 +190,7 @@ export function useIssueFilters(
   bootstrapEpics: JiraEpic[] = [],
 ) {
   const facets = useMemo(
-    () =>
-      extractFilterFacets(
-        issues,
-        bootstrapSprints,
-        bootstrapStatuses,
-        bootstrapEpics,
-      ),
+    () => extractFilterFacets(issues, bootstrapSprints, bootstrapStatuses, bootstrapEpics),
     [issues, bootstrapSprints, bootstrapStatuses, bootstrapEpics],
   );
   const filteredIssues = useMemo(

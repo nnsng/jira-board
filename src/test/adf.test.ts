@@ -1,10 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  adfToHtml,
-  adfToMarkdown,
-  htmlToAdf,
-  markdownToAdf,
-} from "../lib/adf";
+
+import { adfToHtml, adfToMarkdown, htmlToAdf, markdownToAdf } from "../lib/adf";
 
 describe("Markdown <-> Jira ADF converter", () => {
   it("converts markdown headings, lists, inline marks, and code blocks to ADF", () => {
@@ -39,9 +35,7 @@ describe("Markdown <-> Jira ADF converter", () => {
   });
 
   it("handles plain string descriptions (Jira Data Center)", () => {
-    expect(adfToMarkdown("Plain text description")).toBe(
-      "Plain text description",
-    );
+    expect(adfToMarkdown("Plain text description")).toBe("Plain text description");
     expect(adfToMarkdown(null)).toBe("");
   });
 
@@ -70,9 +64,7 @@ describe("Markdown <-> Jira ADF converter", () => {
     expect(adf.content[1]).toEqual({ type: "rule" });
     expect(adf.content[2]).toEqual({
       type: "paragraph",
-      content: [
-        { type: "text", text: "old", marks: [{ type: "strike" }] },
-      ],
+      content: [{ type: "text", text: "old", marks: [{ type: "strike" }] }],
     });
   });
 

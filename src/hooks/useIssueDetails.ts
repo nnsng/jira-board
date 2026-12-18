@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+
 import { getIssueDetails, parseAppError } from "../lib/tauri";
 import type { AppError, IssueDetails } from "../types/jira";
 

@@ -1,5 +1,6 @@
-import { useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+
 import {
   fetchProjectBacklog,
   fetchProjectBootstrap,
@@ -21,10 +22,7 @@ export function bootstrapBacklogQueryKey(projectKey: string) {
   return ["bootstrap-backlog", projectKey] as const;
 }
 
-function mergeUniqueIssues(
-  primary: JiraIssue[],
-  secondary: JiraIssue[],
-): JiraIssue[] {
+function mergeUniqueIssues(primary: JiraIssue[], secondary: JiraIssue[]): JiraIssue[] {
   const existingKeys = new Set(primary.map((i) => i.key));
   const additions = secondary.filter((i) => !existingKeys.has(i.key));
   return additions.length > 0 ? [...primary, ...additions] : primary;
@@ -78,10 +76,7 @@ export function useBootstrap(
       try {
         const bootstrap = await fetchProjectBootstrap(projectKey!);
         const prevPhase1Keys = phase1KeysByProject.current.get(projectKey!);
-        phase1KeysByProject.current.set(
-          projectKey!,
-          new Set(bootstrap.issues.map((i) => i.key)),
-        );
+        phase1KeysByProject.current.set(projectKey!, new Set(bootstrap.issues.map((i) => i.key)));
         const cachedBacklog = queryClient.getQueryData<JiraIssue[]>(
           bootstrapBacklogQueryKey(projectKey!),
         );
@@ -114,25 +109,21 @@ export function useBootstrap(
       try {
         const backlogIssues = await fetchProjectBacklog(projectKey!);
         if (projectKey) {
-          const phase1Keys =
-            phase1KeysByProject.current.get(projectKey) ?? new Set<string>();
+          const phase1Keys = phase1KeysByProject.current.get(projectKey) ?? new Set<string>();
           const prevBacklogKeys =
             prevBacklogKeysByProject.current.get(projectKey) ?? new Set<string>();
-          queryClient.setQueryData<BootstrapData>(
-            bootstrapQueryKey(projectKey),
-            (prev) => {
-              if (!prev) return prev;
-              return {
-                ...prev,
-                issues: reconcileBacklogIssues(
-                  prev.issues,
-                  backlogIssues,
-                  phase1Keys,
-                  prevBacklogKeys,
-                ),
-              };
-            },
-          );
+          queryClient.setQueryData<BootstrapData>(bootstrapQueryKey(projectKey), (prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              issues: reconcileBacklogIssues(
+                prev.issues,
+                backlogIssues,
+                phase1Keys,
+                prevBacklogKeys,
+              ),
+            };
+          });
           prevBacklogKeysByProject.current.set(
             projectKey,
             new Set(backlogIssues.map((i) => i.key)),
@@ -150,31 +141,25 @@ export function useBootstrap(
   });
 
   const sprintIdNum =
-    selectedSprintId && selectedSprintId !== "__backlog__"
-      ? Number(selectedSprintId)
-      : null;
-  const hasValidSprintId =
-    sprintIdNum !== null && Number.isFinite(sprintIdNum) && sprintIdNum > 0;
+    selectedSprintId && selectedSprintId !== "__backlog__" ? Number(selectedSprintId) : null;
+  const hasValidSprintId = sprintIdNum !== null && Number.isFinite(sprintIdNum) && sprintIdNum > 0;
 
   const sprintQuery = useQuery<JiraIssue[], AppError>({
     queryKey: ["sprint-issues", projectKey ?? "", sprintIdNum ?? 0] as const,
     queryFn: async () => {
       const sprintIssues = await fetchSprintIssues(projectKey!, sprintIdNum!);
       if (projectKey) {
-        queryClient.setQueryData<BootstrapData>(
-          bootstrapQueryKey(projectKey),
-          (prev) => {
-            if (!prev) return prev;
-            const fetchedKeys = new Set(sprintIssues.map((i) => i.key));
-            const remaining = prev.issues.filter(
-              (i) => i.sprint?.id !== sprintIdNum && !fetchedKeys.has(i.key),
-            );
-            return {
-              ...prev,
-              issues: [...sprintIssues, ...remaining],
-            };
-          },
-        );
+        queryClient.setQueryData<BootstrapData>(bootstrapQueryKey(projectKey), (prev) => {
+          if (!prev) return prev;
+          const fetchedKeys = new Set(sprintIssues.map((i) => i.key));
+          const remaining = prev.issues.filter(
+            (i) => i.sprint?.id !== sprintIdNum && !fetchedKeys.has(i.key),
+          );
+          return {
+            ...prev,
+            issues: [...sprintIssues, ...remaining],
+          };
+        });
       }
       return sprintIssues;
     },

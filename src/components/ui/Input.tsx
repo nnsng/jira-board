@@ -1,11 +1,13 @@
+import { IconCalendar } from "@tabler/icons-react";
 import type { InputHTMLAttributes, Ref, TextareaHTMLAttributes } from "react";
-import { Calendar } from "lucide-react";
+
+import { cn } from "../../lib/cn";
 import { formatDisplayDate, formatDisplayDateTime } from "../../lib/worklog";
 
 export type InputSize = "sm" | "md";
 
 const BASE_INPUT_CLASS =
-  "rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 placeholder:text-slate-400 dark:placeholder:text-slate-500 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors";
+  "rounded-lg border border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8 placeholder:text-black/40 dark:placeholder:text-white/40 focus:outline-none transition-colors";
 
 const INPUT_SIZE_CLASSES: Record<InputSize, string> = {
   sm: "h-8 px-3 text-sm",
@@ -16,39 +18,34 @@ interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "size">
   size?: InputSize;
 }
 
-export function Input({
-  size = "md",
-  className = "",
-  ...props
-}: InputProps) {
-  const widthClass = /\bw-/.test(className) ? "" : "w-full";
-  const textColorClass = /\btext-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black|brand)-/.test(
-    className,
-  )
-    ? ""
-    : "text-slate-900 dark:text-slate-100";
-  const sizeClass = /\bh-/.test(className)
-    ? INPUT_SIZE_CLASSES[size].replace(/\bh-\S+\s*/, "")
-    : INPUT_SIZE_CLASSES[size];
+export function Input({ size = "md", className, ...props }: InputProps) {
   return (
     <input
       {...props}
-      className={`${widthClass} ${BASE_INPUT_CLASS} ${textColorClass} ${sizeClass} ${className}`}
+      className={cn(
+        "w-full text-black/85 dark:text-white/90",
+        BASE_INPUT_CLASS,
+        INPUT_SIZE_CLASSES[size],
+        className,
+      )}
     />
   );
 }
 
 export function Textarea({
-  className = "",
+  className,
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & {
   ref?: Ref<HTMLTextAreaElement>;
 }) {
-  const widthClass = /\bw-/.test(className) ? "" : "w-full";
   return (
     <textarea
       {...props}
-      className={`${widthClass} ${BASE_INPUT_CLASS} text-slate-900 dark:text-slate-100 px-3 py-2 text-sm ${className}`}
+      className={cn(
+        "w-full px-3 py-2 text-sm text-black/85 dark:text-white/90",
+        BASE_INPUT_CLASS,
+        className,
+      )}
     />
   );
 }
@@ -74,11 +71,8 @@ export function FormattedDateInput({
   size = "sm",
   placeholder,
   ariaLabel,
-  className = "",
+  className,
 }: FormattedDateInputProps) {
-  const sizeClass = /\bh-/.test(className)
-    ? INPUT_SIZE_CLASSES[size].replace(/\bh-\S+\s*/, "")
-    : INPUT_SIZE_CLASSES[size];
   const displayValue = value
     ? type === "datetime-local"
       ? formatDisplayDateTime(value, { alwaysIncludeYear: true })
@@ -87,18 +81,26 @@ export function FormattedDateInput({
 
   return (
     <div
-      className={`relative w-full inline-flex items-center justify-between gap-2 ${BASE_INPUT_CLASS} ${sizeClass} focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/25 ${className}`}
+      className={cn(
+        "relative inline-flex w-full items-center justify-between gap-2",
+        BASE_INPUT_CLASS,
+        INPUT_SIZE_CLASSES[size],
+        className,
+      )}
     >
       <span
-        className={`truncate ${
-          value
-            ? "text-slate-900 dark:text-slate-100"
-            : "text-slate-400 dark:text-slate-500"
-        }`}
+        className={cn(
+          "truncate",
+          value ? "text-black/85 dark:text-white/90" : "text-black/40 dark:text-white/40",
+        )}
       >
         {displayValue}
       </span>
-      <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0 pointer-events-none" />
+      <IconCalendar
+        size={14}
+        stroke={1.65}
+        className="pointer-events-none h-3.5 w-3.5 shrink-0 text-slate-400"
+      />
       <input
         type={type}
         aria-label={ariaLabel}
@@ -111,7 +113,7 @@ export function FormattedDateInput({
             // Ignore when browser blocks programmatic showPicker
           }
         }}
-        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </div>
   );

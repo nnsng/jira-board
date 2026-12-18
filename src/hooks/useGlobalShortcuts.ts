@@ -1,8 +1,11 @@
 import { useEffect } from "react";
+
+import type { CommandPaletteMode } from "../components/CommandPalette";
+import type { WorkspaceView } from "../components/Sidebar";
+import { isModKey } from "../lib/platform";
 import { isDoneStatus, sortStatusesByWorkflow } from "../lib/status";
 import type { ProjectConfig } from "../types/config";
 import type { JiraIssue, JiraStatus } from "../types/jira";
-import type { CommandPaletteMode } from "../components/CommandPalette";
 
 interface UseGlobalShortcutsOptions {
   projects: ProjectConfig[];
@@ -25,6 +28,7 @@ interface UseGlobalShortcutsOptions {
   setFocusedIssueKey: (key: string | null) => void;
   setActiveTabKey: (key: string) => void;
   setSidebarCollapsed: (updater: boolean | ((prev: boolean) => boolean)) => void;
+  onSelectView: (view: WorkspaceView) => void;
   onSelectIssue: (issueKey: string, openInNewTab: boolean) => void;
   onCloseTab: (issueKey: string) => void;
   onMoveIssue: (issueKey: string, targetStatus: JiraStatus) => void;
@@ -36,12 +40,7 @@ function isTextInput(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el) return false;
   const tag = el.tagName;
-  return (
-    tag === "INPUT" ||
-    tag === "TEXTAREA" ||
-    tag === "SELECT" ||
-    el.isContentEditable
-  );
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
 }
 
 export function useGlobalShortcuts({
@@ -65,6 +64,7 @@ export function useGlobalShortcuts({
   setFocusedIssueKey,
   setActiveTabKey,
   setSidebarCollapsed,
+  onSelectView,
   onSelectIssue,
   onCloseTab,
   onMoveIssue,
@@ -73,7 +73,7 @@ export function useGlobalShortcuts({
 }: UseGlobalShortcutsOptions) {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+      if (isModKey(e) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdkMode("root");
         setCmdkOpen((prev) => !prev);
@@ -124,9 +124,7 @@ export function useGlobalShortcuts({
           if (filteredIssues.length === 0) return;
           e.preventDefault();
           const currentKey = focusedIssueKey ?? activeTabKey;
-          const idx = currentKey
-            ? filteredIssues.findIndex((i) => i.key === currentKey)
-            : -1;
+          const idx = currentKey ? filteredIssues.findIndex((i) => i.key === currentKey) : -1;
           const nextIdx =
             e.key === "ArrowDown"
               ? idx < 0
@@ -147,9 +145,7 @@ export function useGlobalShortcuts({
         }
         if ((e.key === "[" || e.key === "]") && contextIssue && statuses) {
           const ordered = sortStatusesByWorkflow(statuses);
-          const curIdx = ordered.findIndex(
-            (s) => s.id === contextIssue.status.id,
-          );
+          const curIdx = ordered.findIndex((s) => s.id === contextIssue.status.id);
           if (curIdx !== -1) {
             const nextIdx = e.key === "]" ? curIdx + 1 : curIdx - 1;
             const targetStatus = ordered[nextIdx];
@@ -162,29 +158,27 @@ export function useGlobalShortcuts({
         }
         if (contextIssue && (lower === "s" || lower === "p" || lower === "a")) {
           e.preventDefault();
-          setCmdkMode(
-            lower === "s" ? "status" : lower === "p" ? "priority" : "assignee",
-          );
+          setCmdkMode(lower === "s" ? "status" : lower === "p" ? "priority" : "assignee");
           setCmdkOpen(true);
           return;
         }
       }
 
-      if (!e.ctrlKey || e.altKey) return;
+      if (e.ctrlKey && !e.altKey && e.key === "Tab" && openTabKeys.length > 1 && activeTabKey) {
+        e.preventDefault();
+        const idx = openTabKeys.indexOf(activeTabKey);
+        const delta = e.shiftKey ? -1 : 1;
+        const nextIdx = (idx + delta + openTabKeys.length) % openTabKeys.length;
+        setActiveTabKey(openTabKeys[nextIdx]);
+        return;
+      }
+      if (!isModKey(e) || e.altKey) return;
       if (e.key === "Enter" && !e.shiftKey && !typing && contextIssue && statuses) {
         const doneStatus = statuses.find((s) => isDoneStatus(s));
         if (doneStatus && doneStatus.id !== contextIssue.status.id) {
           e.preventDefault();
           onMoveIssue(contextIssue.key, doneStatus);
         }
-        return;
-      }
-      if (e.key === "Tab" && openTabKeys.length > 1 && activeTabKey) {
-        e.preventDefault();
-        const idx = openTabKeys.indexOf(activeTabKey);
-        const delta = e.shiftKey ? -1 : 1;
-        const nextIdx = (idx + delta + openTabKeys.length) % openTabKeys.length;
-        setActiveTabKey(openTabKeys[nextIdx]);
         return;
       }
       if (e.shiftKey) return;
@@ -207,6 +201,11 @@ export function useGlobalShortcuts({
       if (e.key.toLowerCase() === "s") {
         e.preventDefault();
         setSidebarCollapsed((prev) => !prev);
+        return;
+      }
+      if (!typing && (e.key === "1" || e.key === "2" || e.key === "3")) {
+        e.preventDefault();
+        onSelectView(e.key === "1" ? "board" : e.key === "2" ? "sprint" : "my-issues");
         return;
       }
       if (/^[1-9]$/.test(e.key) && projects.length > 1) {
@@ -246,5 +245,6 @@ export function useGlobalShortcuts({
     setFocusedIssueKey,
     setActiveTabKey,
     setSidebarCollapsed,
+    onSelectView,
   ]);
 }

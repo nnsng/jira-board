@@ -14,4 +14,5 @@ export interface AppConfig {
   projects: ProjectConfig[];
   activeProjectKey: string;
   theme: ThemeMode;
+  proxyUrl?: string;
 }

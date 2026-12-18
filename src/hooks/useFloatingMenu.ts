@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type CSSProperties,
-  type RefObject,
-} from "react";
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type RefObject } from "react";
 
 interface UseFloatingMenuOptions {
   open: boolean;
@@ -60,28 +54,17 @@ export function useFloatingMenu({
         return;
       }
 
-      const maxViewportWidth = Math.max(
-        0,
-        window.innerWidth - viewportMargin * 2,
-      );
+      const maxViewportWidth = Math.max(0, window.innerWidth - viewportMargin * 2);
       const maxWidth = Math.min(
         Math.max(rect.width, maxWidthClamp),
         maxViewportWidth || Math.max(rect.width, maxWidthClamp),
       );
       const menuWidth = menuRef.current?.offsetWidth || rect.width;
-      const effectiveWidth = Math.min(
-        Math.max(rect.width, menuWidth),
-        maxWidth,
-      );
-      const maxLeft = Math.max(
-        viewportMargin,
-        window.innerWidth - effectiveWidth - viewportMargin,
-      );
+      const effectiveWidth = Math.min(Math.max(rect.width, menuWidth), maxWidth);
+      const maxLeft = Math.max(viewportMargin, window.innerWidth - effectiveWidth - viewportMargin);
 
       setMenuStyle({
-        ...(openUpward
-          ? { bottom: window.innerHeight - rect.top + 4 }
-          : { top: rect.bottom + 4 }),
+        ...(openUpward ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
         left: Math.max(viewportMargin, Math.min(rect.left, maxLeft)),
         minWidth: rect.width,
         maxWidth,
@@ -95,20 +78,12 @@ export function useFloatingMenu({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [
-    open,
-    estimatedHeight,
-    matchTriggerWidth,
-    maxWidthClamp,
-    repositionKey,
-    triggerRef,
-    menuRef,
-  ]);
+  }, [open, estimatedHeight, matchTriggerWidth, maxWidthClamp, repositionKey, triggerRef, menuRef]);
 
   useEffect(() => {
     if (!open) return;
 
-    function handleOutside(e: MouseEvent | TouchEvent) {
+    function handleOutside(e: Event) {
       const target = e.target as Node;
       const inContainer = containerRef?.current?.contains(target) ?? false;
       const inTrigger = triggerRef.current?.contains(target) ?? false;
@@ -131,12 +106,14 @@ export function useFloatingMenu({
       }
     }
 
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("touchstart", handleOutside, { passive: true });
+    document.addEventListener("pointerdown", handleOutside, true);
+    document.addEventListener("mousedown", handleOutside, true);
+    document.addEventListener("touchstart", handleOutside, { capture: true, passive: true });
     window.addEventListener("keydown", handleKey);
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("touchstart", handleOutside);
+      document.removeEventListener("pointerdown", handleOutside, true);
+      document.removeEventListener("mousedown", handleOutside, true);
+      document.removeEventListener("touchstart", handleOutside, true);
       window.removeEventListener("keydown", handleKey);
     };
   }, [open, onClose, onEscape, closeOnTab, containerRef, triggerRef, menuRef]);

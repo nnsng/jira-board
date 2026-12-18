@@ -1,15 +1,15 @@
+import { IconLoader2, IconShieldCheck } from "@tabler/icons-react";
 import { useState, type FormEvent } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+
+import { cn } from "../lib/cn";
+import { isMacOS } from "../lib/platform";
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
-import {
-  ConnectionFeedbackBanner,
-  JiraDeploymentToggle,
-} from "./JiraConnectionParts";
+import type { AppConfig, DeploymentType } from "../types/config";
+import type { AppError, TestConnectionResult } from "../types/jira";
+import { ConnectionFeedbackBanner, JiraDeploymentToggle } from "./JiraConnectionParts";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { WindowControls } from "./WindowControls";
-import type { AppConfig, DeploymentType } from "../types/config";
-import type { AppError, TestConnectionResult } from "../types/jira";
 
 interface SetupScreenProps {
   onConfigured: (config: AppConfig) => void;
@@ -21,12 +21,11 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
   const [email, setEmail] = useState("");
   const [apiToken, setApiToken] = useState("");
   const [projectKey, setProjectKey] = useState("");
+  const [proxyUrl, setProxyUrl] = useState("");
 
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [testResult, setTestResult] = useState<TestConnectionResult | null>(
-    null,
-  );
+  const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
   const [error, setError] = useState<AppError | null>(null);
 
   async function handleTestConnection() {
@@ -34,12 +33,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
     setTestResult(null);
     setTesting(true);
     try {
-      const res = await testConnection(
-        jiraDomain,
-        email,
-        apiToken,
-        deploymentType,
-      );
+      const res = await testConnection(jiraDomain, email, apiToken, deploymentType, proxyUrl);
       setTestResult(res);
     } catch (err) {
       setError(parseAppError(err));
@@ -68,6 +62,7 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
       projects: [{ projectKey: normalizedKey }],
       activeProjectKey: normalizedKey,
       theme: "system",
+      proxyUrl: proxyUrl.trim() || undefined,
     };
 
     setSaving(true);
@@ -82,10 +77,10 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
   }
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 dark:bg-slate-950">
       <div
         data-tauri-drag-region
-        className="h-12 px-4 flex items-center justify-between shrink-0"
+        className={cn("flex h-12 shrink-0 items-center justify-between px-4", isMacOS() && "pl-22")}
       >
         <div
           data-tauri-drag-region
@@ -96,137 +91,146 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
         </div>
         <WindowControls />
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto flex items-center justify-center p-6">
-        <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm p-6 space-y-5">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            Connect to Jira
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Your token is stored securely in Windows Credential Manager and
-            never written to disk.
-          </p>
+      <div className="flex min-h-0 flex-1 justify-center overflow-y-auto p-6">
+        <div className="my-auto w-full max-w-lg space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div className="space-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              Connect to Jira
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Your token is stored securely in your system Keychain / Credential Manager and never
+              written to disk.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <JiraDeploymentToggle
+              value={deploymentType}
+              onChange={setDeploymentType}
+              textSizeClass="text-sm"
+            />
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="jira-domain"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                Jira Domain
+              </label>
+              <Input
+                id="jira-domain"
+                type="text"
+                required
+                placeholder={
+                  deploymentType === "datacenter" ? "jira.company.com" : "company.atlassian.net"
+                }
+                value={jiraDomain}
+                onChange={(e) => setJiraDomain(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="jira-email"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                Email
+              </label>
+              <Input
+                id="jira-email"
+                type="email"
+                required
+                placeholder="you@company.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="jira-token"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                {deploymentType === "datacenter" ? "Personal Access Token (PAT)" : "Jira API Token"}
+              </label>
+              <Input
+                id="jira-token"
+                type="password"
+                required
+                placeholder={
+                  deploymentType === "datacenter"
+                    ? "Enter your Personal Access Token"
+                    : "ATATT3xFfGF0..."
+                }
+                value={apiToken}
+                onChange={(e) => setApiToken(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="project-key"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                Project Key
+              </label>
+              <Input
+                id="project-key"
+                type="text"
+                required
+                placeholder="PROJ"
+                value={projectKey}
+                onChange={(e) => setProjectKey(e.target.value)}
+                className="uppercase"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="proxy-url"
+                className="block text-xs font-medium text-slate-600 dark:text-slate-400"
+              >
+                HTTP / SOCKS Proxy URL (optional, e.g. SSH tunnel)
+              </label>
+              <Input
+                id="proxy-url"
+                type="text"
+                placeholder="http://127.0.0.1:8888"
+                value={proxyUrl}
+                onChange={(e) => setProxyUrl(e.target.value)}
+              />
+            </div>
+
+            <ConnectionFeedbackBanner
+              testResult={testResult}
+              error={error}
+              textSizeClass="text-sm"
+            />
+
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={handleTestConnection}
+                disabled={testing || !jiraDomain || !email || !apiToken}
+              >
+                {testing && (
+                  <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
+                )}
+                Test Connection
+              </Button>
+
+              <Button type="submit" variant="primary" size="lg" disabled={saving}>
+                {saving ? (
+                  <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
+                ) : (
+                  <IconShieldCheck size={16} stroke={1.65} className="h-4 w-4" />
+                )}
+                Save &amp; Connect
+              </Button>
+            </div>
+          </form>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <JiraDeploymentToggle
-            value={deploymentType}
-            onChange={setDeploymentType}
-            textSizeClass="text-sm"
-          />
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="jira-domain"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              Jira Domain
-            </label>
-            <Input
-              id="jira-domain"
-              type="text"
-              required
-              placeholder={
-                deploymentType === "datacenter"
-                  ? "jira.company.com"
-                  : "company.atlassian.net"
-              }
-              value={jiraDomain}
-              onChange={(e) => setJiraDomain(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="jira-email"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              Email
-            </label>
-            <Input
-              id="jira-email"
-              type="email"
-              required
-              placeholder="you@company.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="jira-token"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              {deploymentType === "datacenter"
-                ? "Personal Access Token (PAT)"
-                : "Jira API Token"}
-            </label>
-            <Input
-              id="jira-token"
-              type="password"
-              required
-              placeholder={
-                deploymentType === "datacenter"
-                  ? "Enter your Personal Access Token"
-                  : "ATATT3xFfGF0..."
-              }
-              value={apiToken}
-              onChange={(e) => setApiToken(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="project-key"
-              className="block text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              Project Key
-            </label>
-            <Input
-              id="project-key"
-              type="text"
-              required
-              placeholder="PROJ"
-              value={projectKey}
-              onChange={(e) => setProjectKey(e.target.value)}
-              className="uppercase"
-            />
-          </div>
-
-          <ConnectionFeedbackBanner
-            testResult={testResult}
-            error={error}
-            textSizeClass="text-sm"
-          />
-
-          <div className="flex items-center justify-between pt-2 gap-3">
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={handleTestConnection}
-              disabled={testing || !jiraDomain || !email || !apiToken}
-            >
-              {testing && <Loader2 className="h-4 w-4 animate-spin" />}
-              Test Connection
-            </Button>
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              disabled={saving}
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ShieldCheck className="h-4 w-4" />
-              )}
-              Save &amp; Connect
-            </Button>
-          </div>
-        </form>
-      </div>
       </div>
     </div>
   );

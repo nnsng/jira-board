@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
-import { Minus, Square, Copy, X } from "lucide-react";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { IconMinus, IconSquare, IconCopy, IconX } from "@tabler/icons-react";
 import { isTauri } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { useEffect, useState } from "react";
+
+import { isMacOS } from "../lib/platform";
 
 export function WindowControls() {
   const [maximized, setMaximized] = useState(false);
@@ -34,7 +36,7 @@ export function WindowControls() {
     };
   }, []);
 
-  if (!isTauri()) return null;
+  if (!isTauri() || isMacOS()) return null;
 
   function handleMinimize() {
     try {
@@ -61,37 +63,33 @@ export function WindowControls() {
   }
 
   return (
-    <div className="flex items-center shrink-0 h-12 -mr-4 ml-1 border-l border-slate-200/80 dark:border-slate-800">
+    <div className="flex shrink-0 items-center gap-0.5">
       <button
         type="button"
         onClick={handleMinimize}
         title="Minimize"
         aria-label="Minimize window"
-        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 transition-colors cursor-pointer"
+        className="inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-md text-black/55 transition-colors hover:bg-black/6 hover:text-black/85 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/90"
       >
-        <Minus className="h-3.5 w-3.5" />
+        <IconMinus size={14} stroke={1.65} />
       </button>
       <button
         type="button"
         onClick={handleToggleMaximize}
         title={maximized ? "Restore" : "Maximize"}
         aria-label={maximized ? "Restore window" : "Maximize window"}
-        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 transition-colors cursor-pointer"
+        className="inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-md text-black/55 transition-colors hover:bg-black/6 hover:text-black/85 focus-visible:ring-2 focus-visible:ring-brand-500/40 focus-visible:outline-none dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/90"
       >
-        {maximized ? (
-          <Copy className="h-3 w-3" />
-        ) : (
-          <Square className="h-3 w-3" />
-        )}
+        {maximized ? <IconCopy size={12} stroke={1.65} /> : <IconSquare size={12} stroke={1.65} />}
       </button>
       <button
         type="button"
         onClick={handleClose}
         title="Close"
         aria-label="Close window"
-        className="h-12 w-11 inline-flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-red-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500/40 transition-colors cursor-pointer"
+        className="inline-flex h-7 w-9 cursor-pointer items-center justify-center rounded-md text-black/55 transition-colors hover:bg-red-500 hover:text-white focus-visible:ring-2 focus-visible:ring-red-500/40 focus-visible:outline-none dark:text-white/55"
       >
-        <X className="h-4 w-4" />
+        <IconX size={14} stroke={1.65} />
       </button>
     </div>
   );

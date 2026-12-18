@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+
 import { RichTextView } from "../components/RichTextView";
 
 describe("RichTextView", () => {
@@ -34,9 +35,7 @@ describe("RichTextView", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /error\.png/i }));
-    expect(onOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ filename: "error.png" }),
-    );
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ filename: "error.png" }));
   });
 
   it("renders Jira bracket links [https://...] and bare URLs as clickable links", () => {
@@ -129,11 +128,13 @@ describe("RichTextView", () => {
       />,
     );
 
-    expect(
-      screen.getByRole("link", { name: "https://github.dxc.com" }),
-    ).toHaveAttribute("href", "https://github.dxc.com");
-    expect(
-      screen.getByRole("link", { name: "https://github.dxc.com/repo" }),
-    ).toHaveAttribute("href", "https://github.dxc.com/repo");
+    expect(screen.getByRole("link", { name: "https://github.dxc.com" })).toHaveAttribute(
+      "href",
+      "https://github.dxc.com",
+    );
+    expect(screen.getByRole("link", { name: "https://github.dxc.com/repo" })).toHaveAttribute(
+      "href",
+      "https://github.dxc.com/repo",
+    );
   });
 });

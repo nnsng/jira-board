@@ -150,10 +150,7 @@ fn parse_issue_type_obj(it: &Value) -> Option<JiraIssueType> {
             .get("iconUrl")
             .and_then(|u| u.as_str())
             .map(|s| s.to_string()),
-        subtask: it
-            .get("subtask")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false),
+        subtask: it.get("subtask").and_then(|v| v.as_bool()).unwrap_or(false),
     })
 }
 
@@ -186,140 +183,139 @@ pub fn parse_single_issue(
     story_points_field_id: &str,
     epic_link_field_id: Option<&str>,
 ) -> Option<JiraIssue> {
-            let id = item.get("id")?.as_str()?.to_string();
-            let key = item.get("key")?.as_str()?.to_string();
-            let fields = item.get("fields")?;
+    let id = item.get("id")?.as_str()?.to_string();
+    let key = item.get("key")?.as_str()?.to_string();
+    let fields = item.get("fields")?;
 
-            let summary = fields
-                .get("summary")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let description = fields.get("description").cloned().filter(|v| !v.is_null());
+    let summary = fields
+        .get("summary")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let description = fields.get("description").cloned().filter(|v| !v.is_null());
 
-            let status = parse_status_obj(fields.get("status")?)?;
+    let status = parse_status_obj(fields.get("status")?)?;
 
-            let priority = fields.get("priority").and_then(|p| {
-                if p.is_null() {
-                    return None;
-                }
-                Some(JiraPriority {
-                    id: p.get("id")?.as_str()?.to_string(),
-                    name: p.get("name")?.as_str()?.to_string(),
-                    icon_url: p
-                        .get("iconUrl")
-                        .and_then(|u| u.as_str())
-                        .map(|s| s.to_string()),
-                })
-            });
+    let priority = fields.get("priority").and_then(|p| {
+        if p.is_null() {
+            return None;
+        }
+        Some(JiraPriority {
+            id: p.get("id")?.as_str()?.to_string(),
+            name: p.get("name")?.as_str()?.to_string(),
+            icon_url: p
+                .get("iconUrl")
+                .and_then(|u| u.as_str())
+                .map(|s| s.to_string()),
+        })
+    });
 
-            let issue_type = fields.get("issuetype").and_then(parse_issue_type_obj);
+    let issue_type = fields.get("issuetype").and_then(parse_issue_type_obj);
 
-            let parent_key = fields
-                .get("parent")
-                .and_then(|p| p.get("key"))
-                .and_then(|k| k.as_str())
-                .map(|s| s.to_string());
-            let parent_summary = fields
-                .get("parent")
-                .and_then(|p| p.get("fields"))
-                .and_then(|f| f.get("summary"))
-                .and_then(|s| s.as_str())
-                .map(|s| s.to_string());
-            let parent_status = fields
-                .get("parent")
-                .and_then(|p| p.get("fields"))
-                .and_then(|f| f.get("status"))
-                .and_then(parse_status_obj);
-            let parent_issue_type = fields
-                .get("parent")
-                .and_then(|p| p.get("fields"))
-                .and_then(|f| f.get("issuetype"))
-                .and_then(parse_issue_type_obj);
-            let subtask_keys = fields
-                .get("subtasks")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|s| s.get("key").and_then(|k| k.as_str()).map(str::to_string))
-                        .collect()
-                })
-                .unwrap_or_default();
+    let parent_key = fields
+        .get("parent")
+        .and_then(|p| p.get("key"))
+        .and_then(|k| k.as_str())
+        .map(|s| s.to_string());
+    let parent_summary = fields
+        .get("parent")
+        .and_then(|p| p.get("fields"))
+        .and_then(|f| f.get("summary"))
+        .and_then(|s| s.as_str())
+        .map(|s| s.to_string());
+    let parent_status = fields
+        .get("parent")
+        .and_then(|p| p.get("fields"))
+        .and_then(|f| f.get("status"))
+        .and_then(parse_status_obj);
+    let parent_issue_type = fields
+        .get("parent")
+        .and_then(|p| p.get("fields"))
+        .and_then(|f| f.get("issuetype"))
+        .and_then(parse_issue_type_obj);
+    let subtask_keys = fields
+        .get("subtasks")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|s| s.get("key").and_then(|k| k.as_str()).map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
 
-            let assignee = fields
-                .get("assignee")
-                .filter(|a| !a.is_null())
-                .and_then(|a| parse_myself(a).ok());
-            let reporter = fields
-                .get("reporter")
-                .filter(|r| !r.is_null())
-                .and_then(|r| parse_myself(r).ok());
+    let assignee = fields
+        .get("assignee")
+        .filter(|a| !a.is_null())
+        .and_then(|a| parse_myself(a).ok());
+    let reporter = fields
+        .get("reporter")
+        .filter(|r| !r.is_null())
+        .and_then(|r| parse_myself(r).ok());
 
-            let epic_from_link = epic_link_field_id
-                .and_then(|ef| fields.get(ef))
-                .and_then(|v| v.as_str())
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(|s| s.to_string());
+    let epic_from_link = epic_link_field_id
+        .and_then(|ef| fields.get(ef))
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
 
-            let is_subtask = issue_type.as_ref().map(|it| it.subtask).unwrap_or(false);
-            let parent_is_epic = parent_issue_type
-                .as_ref()
-                .map(|it| it.name.eq_ignore_ascii_case("Epic"))
-                .unwrap_or(false);
+    let is_subtask = issue_type.as_ref().map(|it| it.subtask).unwrap_or(false);
+    let parent_is_epic = parent_issue_type
+        .as_ref()
+        .map(|it| it.name.eq_ignore_ascii_case("Epic"))
+        .unwrap_or(false);
 
-            let (epic_key, epic_summary) = if let Some(ek) = epic_from_link {
-                let sum = if parent_key.as_deref() == Some(ek.as_str()) {
-                    parent_summary.clone()
-                } else {
-                    None
-                };
-                (Some(ek), sum)
-            } else if !is_subtask && parent_is_epic {
-                (parent_key.clone(), parent_summary.clone())
-            } else {
-                (None, None)
-            };
+    let (epic_key, epic_summary) = if let Some(ek) = epic_from_link {
+        let sum = if parent_key.as_deref() == Some(ek.as_str()) {
+            parent_summary.clone()
+        } else {
+            None
+        };
+        (Some(ek), sum)
+    } else if !is_subtask && parent_is_epic {
+        (parent_key.clone(), parent_summary.clone())
+    } else {
+        (None, None)
+    };
 
-            let story_points = fields.get(story_points_field_id).and_then(|v| v.as_f64());
-            let sprint = fields
-                .get(sprint_field_id)
-                .and_then(|v| v.as_array())
-                .and_then(|arr| {
-                    arr.iter()
-                        .filter_map(parse_sprint_value)
-                        .filter(|s| !s.state.eq_ignore_ascii_case("closed"))
-                        .last()
-                });
-            let time_tracking = fields.get("timetracking").and_then(parse_time_tracking);
-            let updated = fields
-                .get("updated")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
+    let story_points = fields.get(story_points_field_id).and_then(|v| v.as_f64());
+    let sprint = fields
+        .get(sprint_field_id)
+        .and_then(|v| v.as_array())
+        .and_then(|arr| {
+            arr.iter()
+                .filter_map(parse_sprint_value)
+                .rfind(|s| !s.state.eq_ignore_ascii_case("closed"))
+        });
+    let time_tracking = fields.get("timetracking").and_then(parse_time_tracking);
+    let updated = fields
+        .get("updated")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
 
-            Some(JiraIssue {
-                id,
-                key,
-                summary,
-                description,
-                status,
-                priority,
-                issue_type,
-                parent_key,
-                parent_summary,
-                parent_status,
-                parent_issue_type,
-                subtask_keys,
-                assignee,
-                reporter,
-                epic_key,
-                epic_summary,
-                story_points,
-                sprint,
-                time_tracking,
-                updated,
-            })
+    Some(JiraIssue {
+        id,
+        key,
+        summary,
+        description,
+        status,
+        priority,
+        issue_type,
+        parent_key,
+        parent_summary,
+        parent_status,
+        parent_issue_type,
+        subtask_keys,
+        assignee,
+        reporter,
+        epic_key,
+        epic_summary,
+        story_points,
+        sprint,
+        time_tracking,
+        updated,
+    })
 }
 
 pub(super) fn detect_custom_fields(
@@ -341,7 +337,9 @@ pub(super) fn detect_custom_fields(
                 .unwrap_or("");
             let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("");
 
-            if custom == "com.pyxis.greenhopper.jira:gh-sprint" || name.eq_ignore_ascii_case("Sprint") {
+            if custom == "com.pyxis.greenhopper.jira:gh-sprint"
+                || name.eq_ignore_ascii_case("Sprint")
+            {
                 sprint_field = id.to_string();
             } else if name.eq_ignore_ascii_case("Story Points")
                 || name.eq_ignore_ascii_case("Story point estimate")
@@ -627,7 +625,10 @@ pub fn parse_comment(item: &Value) -> Option<JiraComment> {
         .get("author")
         .and_then(|a| parse_myself(a).ok())
         .unwrap_or_else(unknown_user);
-    let body = item.get("body").cloned().unwrap_or(Value::String(String::new()));
+    let body = item
+        .get("body")
+        .cloned()
+        .unwrap_or(Value::String(String::new()));
     let created = item
         .get("created")
         .and_then(|v| v.as_str())
@@ -718,9 +719,7 @@ pub fn parse_time_tracking(value: &Value) -> Option<JiraTimeTracking> {
         remaining_estimate_seconds: value
             .get("remainingEstimateSeconds")
             .and_then(|v| v.as_u64()),
-        time_spent_seconds: value
-            .get("timeSpentSeconds")
-            .and_then(|v| v.as_u64()),
+        time_spent_seconds: value.get("timeSpentSeconds").and_then(|v| v.as_u64()),
     };
     if tt.original_estimate.is_none()
         && tt.remaining_estimate.is_none()

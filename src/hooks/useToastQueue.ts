@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+
 import type { ToastMessage } from "../components/ToastContainer";
 
 export function useToastQueue(durationMs = 6000) {

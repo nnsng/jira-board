@@ -15,31 +15,21 @@ pub struct ProjectConfig {
     pub label: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     Light,
     Dark,
+    #[default]
     System,
 }
 
-impl Default for ThemeMode {
-    fn default() -> Self {
-        Self::System
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum DeploymentType {
+    #[default]
     Cloud,
     DataCenter,
-}
-
-impl Default for DeploymentType {
-    fn default() -> Self {
-        Self::Cloud
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -53,6 +43,8 @@ pub struct AppConfig {
     pub active_project_key: String,
     #[serde(default)]
     pub theme: ThemeMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proxy_url: Option<String>,
 }
 
 pub fn normalize_domain(domain: &str) -> String {
@@ -90,6 +82,12 @@ pub fn save_config_to_path(path: &Path, config: &AppConfig) -> Result<(), AppErr
     }
     let mut normalized = config.clone();
     normalized.jira_domain = normalize_domain(&normalized.jira_domain);
+    normalized.proxy_url = normalized
+        .proxy_url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     let json = serde_json::to_string_pretty(&normalized)
         .map_err(|e| AppError::ConfigError(format!("Failed to serialize config: {e}")))?;
     fs::write(path, json)
@@ -160,6 +158,7 @@ mod tests {
             }],
             active_project_key: "ACME".into(),
             theme: ThemeMode::Dark,
+            proxy_url: None,
         };
 
         save_config_to_path(&path, &cfg).expect("save config");

@@ -1,25 +1,36 @@
 {
   "name": "jira-board",
-  "private": true,
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint .",
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check .",
+    "rust:lint": "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "rust:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml",
+    "rust:fmt:check": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
     "test": "vitest run",
     "test:watch": "vitest",
     "tauri": "tauri",
     "tauri:dev": "tauri dev -c src-tauri/tauri.dev.conf.json",
-    "build:install": "sh scripts/build-and-install.sh"
+    "build:app": "node scripts/build.mjs",
+    "proxy": "node scripts/proxy.mjs",
+    "tunnel": "sh scripts/tunnel.sh",
+    "prepare": "husky"
   },
   "dependencies": {
+    "@tabler/icons-react": "^3.59.0",
     "@tanstack/react-query": "^5.66.0",
     "@tauri-apps/api": "^2.3.0",
+    "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "lucide-react": "^0.475.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",
@@ -29,10 +40,27 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "husky": "^9.1.7",
     "jsdom": "^26.0.0",
+    "lint-staged": "^16.4.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "tailwindcss": "^4.0.0",
     "typescript": "~5.7.2",
     "vite": "^6.0.0",
     "vitest": "^3.0.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,cjs}": [
+      "oxlint",
+      "oxfmt --write"
+    ],
+    "*.{css,json,md,html}": [
+      "oxfmt --write"
+    ],
+    "src-tauri/**/*.rs": [
+      "rustfmt --edition 2021",
+      "sh -c 'cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings' --"
+    ]
   }
 }

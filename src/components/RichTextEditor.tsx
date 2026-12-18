@@ -1,4 +1,18 @@
 import {
+  IconBold,
+  IconCode,
+  IconFileCode,
+  IconH2,
+  IconH3,
+  IconItalic,
+  IconLink,
+  IconList,
+  IconListNumbers,
+  IconMinus,
+  IconBlockquote,
+  IconStrikethrough,
+} from "@tabler/icons-react";
+import {
   useEffect,
   useImperativeHandle,
   useRef,
@@ -7,20 +21,8 @@ import {
   type KeyboardEvent,
   type Ref,
 } from "react";
-import {
-  Bold,
-  Code,
-  FileCode2,
-  Heading2,
-  Heading3,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Minus,
-  Quote,
-  Strikethrough,
-} from "lucide-react";
+
+import { formatShortcut } from "../lib/platform";
 
 export interface RichTextEditorHandle {
   getHtml: () => string;
@@ -142,15 +144,42 @@ function sanitizePastedHtml(rawHtml: string): string {
 function closestTag(node: Node | null, root: HTMLElement, tagName: string): Element | null {
   let curr: Node | null = node;
   while (curr && curr !== root) {
-    if (
-      curr.nodeType === 1 &&
-      (curr as Element).tagName.toUpperCase() === tagName
-    ) {
+    if (curr.nodeType === 1 && (curr as Element).tagName.toUpperCase() === tagName) {
       return curr as Element;
     }
     curr = curr.parentNode;
   }
   return null;
+}
+
+function ToolbarBtn({
+  active,
+  title,
+  onClick,
+  children,
+}: {
+  active?: boolean;
+  title: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      aria-pressed={active}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      className={`rounded p-1.5 text-slate-600 transition-colors dark:text-slate-300 ${
+        active
+          ? "bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300"
+          : "hover:bg-slate-200/70 dark:hover:bg-slate-800"
+      }`}
+    >
+      {children}
+    </button>
+  );
 }
 
 export function RichTextEditor({
@@ -164,9 +193,7 @@ export function RichTextEditor({
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const isComposingRef = useRef(false);
-  const [isEmpty, setIsEmpty] = useState(
-    () => !initialHtml || initialHtml === "<p><br></p>",
-  );
+  const [isEmpty, setIsEmpty] = useState(() => !initialHtml || initialHtml === "<p><br></p>");
   const [formats, setFormats] = useState<ActiveFormats>(DEFAULT_FORMATS);
   const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
@@ -313,9 +340,7 @@ export function RichTextEditor({
       sel.addRange(savedRangeRef.current);
     }
     if (trimmed) {
-      const normalized = /^https?:\/\//i.test(trimmed)
-        ? trimmed
-        : `https://${trimmed}`;
+      const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
       if (sel && sel.toString().length === 0) {
         const a = document.createElement("a");
         a.href = normalized;
@@ -375,84 +400,46 @@ export function RichTextEditor({
     }
   }
 
-  function ToolbarBtn({
-    active,
-    title,
-    onClick,
-    children,
-  }: {
-    active?: boolean;
-    title: string;
-    onClick: () => void;
-    children: React.ReactNode;
-  }) {
-    return (
-      <button
-        type="button"
-        title={title}
-        aria-label={title}
-        aria-pressed={active}
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onClick}
-        className={`rounded p-1.5 text-slate-600 dark:text-slate-300 transition-colors ${
-          active
-            ? "bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300"
-            : "hover:bg-slate-200/70 dark:hover:bg-slate-800"
-        }`}
-      >
-        {children}
-      </button>
-    );
-  }
-
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/25 transition-colors">
+    <div className="rounded-xl border border-transparent bg-black/4 transition-colors dark:bg-white/6">
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-2 py-1 rounded-t-lg">
-        <ToolbarBtn
-          active={formats.h2}
-          title="Heading 2"
-          onClick={() => toggleBlock("H2")}
-        >
-          <Heading2 className="h-3.5 w-3.5" />
+      <div className="flex flex-wrap items-center gap-0.5 rounded-t-xl border-b border-black/6 px-2 py-1 dark:border-white/8">
+        <ToolbarBtn active={formats.h2} title="Heading 2" onClick={() => toggleBlock("H2")}>
+          <IconH2 size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
-        <ToolbarBtn
-          active={formats.h3}
-          title="Heading 3"
-          onClick={() => toggleBlock("H3")}
-        >
-          <Heading3 className="h-3.5 w-3.5" />
+        <ToolbarBtn active={formats.h3} title="Heading 3" onClick={() => toggleBlock("H3")}>
+          <IconH3 size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
 
         <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
 
         <ToolbarBtn
           active={formats.bold}
-          title="Bold (Ctrl+B)"
+          title={`Bold (${formatShortcut("B")})`}
           onClick={() => exec("bold")}
         >
-          <Bold className="h-3.5 w-3.5" />
+          <IconBold size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
         <ToolbarBtn
           active={formats.italic}
-          title="Italic (Ctrl+I)"
+          title={`Italic (${formatShortcut("I")})`}
           onClick={() => exec("italic")}
         >
-          <Italic className="h-3.5 w-3.5" />
+          <IconItalic size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
         <ToolbarBtn
           active={formats.strike}
           title="Strikethrough"
           onClick={() => exec("strikeThrough")}
         >
-          <Strikethrough className="h-3.5 w-3.5" />
+          <IconStrikethrough size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
         <ToolbarBtn
           active={formats.code}
-          title="Inline code (Ctrl+E)"
+          title={`Inline code (${formatShortcut("E")})`}
           onClick={toggleInlineCode}
         >
-          <Code className="h-3.5 w-3.5" />
+          <IconCode size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
 
         <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
@@ -462,49 +449,34 @@ export function RichTextEditor({
           title="Bullet list"
           onClick={() => exec("insertUnorderedList")}
         >
-          <List className="h-3.5 w-3.5" />
+          <IconList size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
         <ToolbarBtn
           active={formats.ol}
           title="Numbered list"
           onClick={() => exec("insertOrderedList")}
         >
-          <ListOrdered className="h-3.5 w-3.5" />
+          <IconListNumbers size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
 
         <span className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
 
-        <ToolbarBtn
-          active={formats.quote}
-          title="Quote"
-          onClick={() => toggleBlock("BLOCKQUOTE")}
-        >
-          <Quote className="h-3.5 w-3.5" />
+        <ToolbarBtn active={formats.quote} title="Quote" onClick={() => toggleBlock("BLOCKQUOTE")}>
+          <IconBlockquote size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
-        <ToolbarBtn
-          active={formats.pre}
-          title="Code block"
-          onClick={() => toggleBlock("PRE")}
-        >
-          <FileCode2 className="h-3.5 w-3.5" />
+        <ToolbarBtn active={formats.pre} title="Code block" onClick={() => toggleBlock("PRE")}>
+          <IconFileCode size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
-        <ToolbarBtn
-          title="Divider"
-          onClick={() => exec("insertHorizontalRule")}
-        >
-          <Minus className="h-3.5 w-3.5" />
+        <ToolbarBtn title="Divider" onClick={() => exec("insertHorizontalRule")}>
+          <IconMinus size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
-        <ToolbarBtn
-          active={linkPopoverOpen}
-          title="Insert link"
-          onClick={openLinkInput}
-        >
-          <Link2 className="h-3.5 w-3.5" />
+        <ToolbarBtn active={linkPopoverOpen} title="Insert link" onClick={openLinkInput}>
+          <IconLink size={16} stroke={1.65} className="h-4 w-4" />
         </ToolbarBtn>
       </div>
 
       {linkPopoverOpen && (
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5">
+        <div className="flex items-center gap-2 border-b border-black/6 px-2.5 py-1.5 dark:border-white/8">
           <input
             type="url"
             autoFocus
@@ -519,7 +491,7 @@ export function RichTextEditor({
                 setLinkPopoverOpen(false);
               }
             }}
-            className="flex-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-xs focus:outline-none focus:border-brand-500"
+            className="h-7 flex-1 rounded-lg border border-transparent bg-black/4 px-2 text-xs text-black/85 transition-colors outline-none placeholder:text-black/40 hover:bg-black/6 dark:bg-white/6 dark:text-white/90 dark:placeholder:text-white/40 dark:hover:bg-white/8"
           />
           <button
             type="button"
@@ -541,7 +513,7 @@ export function RichTextEditor({
       {/* Editable Surface */}
       <div className="relative">
         {isEmpty && (
-          <div className="pointer-events-none absolute left-3 top-2.5 text-sm text-slate-400">
+          <div className="pointer-events-none absolute top-2.5 left-3 text-sm text-slate-400">
             {placeholder}
           </div>
         )}
@@ -572,7 +544,7 @@ export function RichTextEditor({
             const html = editorRef.current?.innerHTML ?? "";
             onBlur?.(html);
           }}
-          className="min-h-[140px] max-h-[360px] overflow-y-auto px-3 py-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100 focus:outline-none [&_p]:my-1 [&_h1]:text-base [&_h1]:font-semibold [&_h1]:my-1.5 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:my-1.5 [&_h3]:text-xs [&_h3]:font-semibold [&_h3]:uppercase [&_h3]:tracking-wide [&_h3]:my-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-1 [&_li]:my-0.5 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:dark:border-slate-700 [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_blockquote]:dark:text-slate-400 [&_blockquote]:my-1.5 [&_pre]:rounded-md [&_pre]:bg-slate-900 [&_pre]:text-slate-100 [&_pre]:p-2.5 [&_pre]:text-xs [&_pre]:font-mono [&_pre]:my-1.5 [&_pre]:overflow-x-auto [&_code]:rounded [&_code]:bg-slate-200/70 [&_code]:dark:bg-slate-800 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_a]:text-brand-600 [&_a]:dark:text-brand-400 [&_a]:underline [&_hr]:border-slate-200 [&_hr]:dark:border-slate-800 [&_hr]:my-2 [&_span[data-mention-id]]:inline-block [&_span[data-mention-id]]:rounded [&_span[data-mention-id]]:bg-slate-200/80 [&_span[data-mention-id]]:dark:bg-slate-800 [&_span[data-mention-id]]:px-1.5 [&_span[data-mention-id]]:text-xs [&_span[data-mention-id]]:font-medium [&_span[data-mention-id]]:text-blue-700 [&_span[data-mention-id]]:dark:text-blue-300"
+          className="max-h-90 min-h-35 overflow-y-auto px-3 py-2.5 text-sm leading-relaxed text-slate-800 focus:outline-none dark:text-slate-100 [&_a]:text-brand-600 [&_a]:underline [&_a]:dark:text-brand-400 [&_blockquote]:my-1.5 [&_blockquote]:border-l-2 [&_blockquote]:border-slate-300 [&_blockquote]:pl-3 [&_blockquote]:text-slate-600 [&_blockquote]:italic [&_blockquote]:dark:border-slate-700 [&_blockquote]:dark:text-slate-400 [&_code]:rounded [&_code]:bg-slate-200/70 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:dark:bg-slate-800 [&_h1]:my-1.5 [&_h1]:text-base [&_h1]:font-semibold [&_h2]:my-1.5 [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:my-1 [&_h3]:text-xs [&_h3]:font-semibold [&_h3]:tracking-wide [&_h3]:uppercase [&_hr]:my-2 [&_hr]:border-slate-200 [&_hr]:dark:border-slate-800 [&_li]:my-0.5 [&_ol]:my-1 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_pre]:my-1.5 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-slate-900 [&_pre]:p-2.5 [&_pre]:font-mono [&_pre]:text-xs [&_pre]:text-slate-100 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_span[data-mention-id]]:inline-block [&_span[data-mention-id]]:rounded [&_span[data-mention-id]]:bg-slate-200/80 [&_span[data-mention-id]]:px-1.5 [&_span[data-mention-id]]:text-xs [&_span[data-mention-id]]:font-medium [&_span[data-mention-id]]:text-blue-700 [&_span[data-mention-id]]:dark:bg-slate-800 [&_span[data-mention-id]]:dark:text-blue-300 [&_ul]:my-1 [&_ul]:list-disc [&_ul]:pl-5"
         />
       </div>
     </div>

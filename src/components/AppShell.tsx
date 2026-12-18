@@ -1,60 +1,41 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  WifiOff,
-  CheckCircle2,
-  Loader2,
-  Plus,
-  Layers,
-  Inbox,
-  FolderKanban,
-  Search,
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Rows3,
-} from "lucide-react";
+  IconAlertTriangle,
+  IconArrowsMaximize,
+  IconArrowsMinimize,
+  IconCircleCheck,
+  IconColumns,
+  IconFolder,
+  IconInbox,
+  IconLayoutRows,
+  IconLayoutSidebar,
+  IconLoader2,
+  IconPlus,
+  IconSearch,
+  IconStack2,
+  IconWifiOff,
+} from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { isTauri } from "@tauri-apps/api/core";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { bootstrapBacklogQueryKey, useBootstrap } from "../hooks/useBootstrap";
 import { useGlobalShortcuts } from "../hooks/useGlobalShortcuts";
-import { useToastQueue } from "../hooks/useToastQueue";
-import {
-  bootstrapBacklogQueryKey,
-  bootstrapQueryKey,
-  useBootstrap,
-} from "../hooks/useBootstrap";
 import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
-import { useIssueFilters, DEFAULT_FILTERS, type IssueFilters } from "../hooks/useIssueFilters";
-import {
-  useCreateIssue,
-  useUpdateIssue,
-} from "../hooks/useIssueMutations";
-import { useTransitionIssue } from "../hooks/useTransitionIssue";
+import { DEFAULT_FILTERS, useIssueFilters, type IssueFilters } from "../hooks/useIssueFilters";
+import { useCreateIssue, useUpdateIssue } from "../hooks/useIssueMutations";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { usePersistedState } from "../hooks/usePersistedState";
+import { useToastQueue } from "../hooks/useToastQueue";
+import { useTransitionIssue } from "../hooks/useTransitionIssue";
+import { formatShortcut, isMacOS } from "../lib/platform";
 import { getIssue, saveConfig } from "../lib/tauri";
 import type { AppConfig } from "../types/config";
-import type {
-  BootstrapData,
-  JiraIssue,
-  JiraStatus,
-  PartialIssueFields,
-} from "../types/jira";
+import type { JiraIssue, JiraStatus, PartialIssueFields } from "../types/jira";
+import { CommandPalette, type CommandPaletteMode } from "./CommandPalette";
 import { FilterBar } from "./FilterBar";
 import { isSubtaskIssue } from "./IssueCard";
-import {
-  KanbanBoard,
-  buildStorySwimlanes,
-  isLaneAllDone,
-  type BoardGroupBy,
-} from "./KanbanBoard";
-import {
-  CommandPalette,
-  type CommandPaletteMode,
-} from "./CommandPalette";
-import {
-  LIST_GROUP_BY_OPTIONS,
-  ListView,
-  type ListGroupBy,
-} from "./ListView";
+import { KanbanBoard, buildStorySwimlanes, isLaneAllDone, type BoardGroupBy } from "./KanbanBoard";
+import { LIST_GROUP_BY_OPTIONS, ListView, type ListGroupBy } from "./ListView";
 import { QuickCreateModal } from "./QuickCreateModal";
 import { SettingsModal } from "./SettingsModal";
 import { ShortcutsModal } from "./ShortcutsModal";
@@ -64,8 +45,8 @@ import { TaskPanel, type TabDraft } from "./TaskPanel";
 import { ToastContainer } from "./ToastContainer";
 import { Button } from "./ui/Button";
 import { ContextMenuProvider } from "./ui/ContextMenu";
-import { WindowControls } from "./WindowControls";
 import { Select } from "./ui/Select";
+import { WindowControls } from "./WindowControls";
 
 interface AppShellProps {
   config: AppConfig;
@@ -87,9 +68,7 @@ function loadSavedFilters(projectKey: string): FiltersByView {
   try {
     const rawV2 = localStorage.getItem(`jiraboard:filters:v2:${projectKey}`);
     if (rawV2) {
-      const parsed = JSON.parse(rawV2) as Partial<
-        Record<WorkspaceView, Partial<IssueFilters>>
-      >;
+      const parsed = JSON.parse(rawV2) as Partial<Record<WorkspaceView, Partial<IssueFilters>>>;
       return {
         board: { ...defaults.board, ...parsed.board },
         "my-issues": {
@@ -122,24 +101,50 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     false,
   );
   const [activeView, setActiveView] = useState<WorkspaceView>("board");
+  const [visitedViews, setVisitedViews] = useState<Record<WorkspaceView, boolean>>({
+    board: true,
+    sprint: false,
+    "my-issues": false,
+  });
+  const boardWrapRef = useRef<HTMLDivElement>(null);
+  const myIssuesWrapRef = useRef<HTMLDivElement>(null);
+  const sprintWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container =
+      activeView === "board"
+        ? boardWrapRef.current
+        : activeView === "my-issues"
+          ? myIssuesWrapRef.current
+          : sprintWrapRef.current;
+    container?.querySelectorAll<HTMLElement>(".overflow-y-auto, .overflow-auto").forEach((el) => {
+      el.scrollTop = 0;
+      el.scrollLeft = 0;
+    });
+  }, [activeView]);
+  const handleSelectView = useCallback((view: WorkspaceView) => {
+    setActiveView(view);
+    setVisitedViews((prev) => (prev[view] ? prev : { ...prev, [view]: true }));
+  }, []);
   const [filtersByView, setFiltersByView] = useState<FiltersByView>(() =>
     loadSavedFilters(config.activeProjectKey),
   );
   const [openTabKeys, setOpenTabKeys] = useState<string[]>([]);
   const [activeTabKey, setActiveTabKey] = useState<string | null>(null);
+  const [isClosingPanel, setIsClosingPanel] = useState(false);
+  const closePanelTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [focusedIssueKey, setFocusedIssueKey] = useState<string | null>(null);
-  const [fetchedIssuesByKey, setFetchedIssuesByKey] = useState<
-    Record<string, JiraIssue>
-  >({});
+  const [fetchedIssuesByKey, setFetchedIssuesByKey] = useState<Record<string, JiraIssue>>({});
   const [draftsByKey, setDraftsByKey] = useState<Record<string, TabDraft>>({});
   const { toasts, pushErrorToast, dismissToast } = useToastQueue();
   const [boardGroupBy, setBoardGroupBy] = usePersistedState<BoardGroupBy>(
     `jiraboard:board:groupBy:${config.activeProjectKey}`,
     "story",
   );
-  const [boardCollapsedLanes, setBoardCollapsedLanes] = usePersistedState<
-    Record<string, boolean>
-  >(`jiraboard:board:collapsedLanes:${config.activeProjectKey}`, {});
+  const [boardCollapsedLanes, setBoardCollapsedLanes] = usePersistedState<Record<string, boolean>>(
+    `jiraboard:board:collapsedLanes:${config.activeProjectKey}`,
+    {},
+  );
   const [listGroupBy, setListGroupBy] = usePersistedState<ListGroupBy>(
     `jiraboard:my-issues:groupBy:${config.activeProjectKey}`,
     "status",
@@ -147,17 +152,13 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
 
   const filters = filtersByView[activeView];
   const setFilters = useCallback(
-    (
-      updater: IssueFilters | ((prev: IssueFilters) => IssueFilters),
-    ) => {
+    (updater: IssueFilters | ((prev: IssueFilters) => IssueFilters)) => {
       setFiltersByView((prev) => {
         const current = prev[activeView];
-        const next =
-          typeof updater === "function" ? updater(current) : updater;
+        const next = typeof updater === "function" ? updater(current) : updater;
         return {
           ...prev,
-          [activeView]:
-            activeView === "my-issues" ? { ...next, myIssuesOnly: true } : next,
+          [activeView]: activeView === "my-issues" ? { ...next, myIssuesOnly: true } : next,
         };
       });
     },
@@ -182,20 +183,6 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     filters.sprintId,
   );
   const projectAvatarUrl = useJiraAvatar(data?.project?.avatarUrl);
-  const projectAvatars = useMemo(
-    () =>
-      Object.fromEntries(
-        config.projects.map((p) => [
-          p.projectKey,
-          p.projectKey === config.activeProjectKey
-            ? data?.project?.avatarUrl
-            : queryClient.getQueryData<BootstrapData>(
-                bootstrapQueryKey(p.projectKey),
-              )?.project?.avatarUrl,
-        ]),
-      ),
-    [config.projects, config.activeProjectKey, data?.project?.avatarUrl, queryClient],
-  );
 
   const handleManualSync = useCallback(() => {
     void refetch();
@@ -212,18 +199,9 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     }
   }, [refetch, openTabKeys, queryClient, config.activeProjectKey]);
 
-  const transitionMutation = useTransitionIssue(
-    config.activeProjectKey,
-    pushErrorToast,
-  );
-  const updateIssueMutation = useUpdateIssue(
-    config.activeProjectKey,
-    pushErrorToast,
-  );
-  const createIssueMutation = useCreateIssue(
-    config.activeProjectKey,
-    pushErrorToast,
-  );
+  const transitionMutation = useTransitionIssue(config.activeProjectKey, pushErrorToast);
+  const updateIssueMutation = useUpdateIssue(config.activeProjectKey, pushErrorToast);
+  const createIssueMutation = useCreateIssue(config.activeProjectKey, pushErrorToast);
 
   const handleSwitchProject = useCallback(
     async (projectKey: string) => {
@@ -238,8 +216,23 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     [config, onConfigUpdated],
   );
 
+  const handleClosePanel = useCallback(() => {
+    if (closePanelTimerRef.current) clearTimeout(closePanelTimerRef.current);
+    setIsClosingPanel(true);
+    closePanelTimerRef.current = setTimeout(() => {
+      setOpenTabKeys([]);
+      setActiveTabKey(null);
+      setIsClosingPanel(false);
+      closePanelTimerRef.current = null;
+    }, 150);
+  }, []);
+
   const handleCloseTab = useCallback(
     (issueKey: string) => {
+      if (openTabKeys.length === 1 && openTabKeys[0] === issueKey) {
+        handleClosePanel();
+        return;
+      }
       setOpenTabKeys((prev) => {
         const idx = prev.indexOf(issueKey);
         if (idx === -1) return prev;
@@ -251,15 +244,16 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
         return next;
       });
     },
-    [activeTabKey],
+    [activeTabKey, handleClosePanel, openTabKeys],
   );
 
-  const effectiveFilters: IssueFilters =
-    activeView === "my-issues"
-      ? { ...filters, myIssuesOnly: true }
-      : filters;
+  // Memoized: a new object each render would loop the render-time cachedIssuesByView update below.
+  const effectiveFilters: IssueFilters = useMemo(
+    () => (activeView === "my-issues" ? { ...filters, myIssuesOnly: true } : filters),
+    [activeView, filters],
+  );
 
-  const allIssues = data?.issues ?? [];
+  const allIssues = useMemo(() => data?.issues ?? [], [data?.issues]);
   const { facets, filteredIssues } = useIssueFilters(
     allIssues,
     effectiveFilters,
@@ -268,6 +262,21 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     data?.statuses,
     data?.epics,
   );
+
+  const [cachedIssuesByView, setCachedIssuesByView] = useState<
+    Partial<Record<WorkspaceView, JiraIssue[]>>
+  >({});
+  if (cachedIssuesByView[activeView] !== filteredIssues) {
+    setCachedIssuesByView((prev) => ({ ...prev, [activeView]: filteredIssues }));
+  }
+  const boardIssues =
+    activeView === "board" ? filteredIssues : (cachedIssuesByView.board ?? filteredIssues);
+  const myIssues =
+    activeView === "my-issues"
+      ? filteredIssues
+      : (cachedIssuesByView["my-issues"] ?? filteredIssues);
+  const sprintIssues =
+    activeView === "sprint" ? filteredIssues : (cachedIssuesByView.sprint ?? filteredIssues);
 
   const { swimlanes: boardSwimlanes, standalone: boardStandalone } = useMemo(
     () => buildStorySwimlanes(filteredIssues),
@@ -290,9 +299,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
 
   const boardAllCollapsed =
     boardAllLaneIds.length > 0 &&
-    boardAllLaneIds.every(
-      (id) => boardCollapsedLanes[id] ?? (boardAllDoneById.get(id) ?? false),
-    );
+    boardAllLaneIds.every((id) => boardCollapsedLanes[id] ?? boardAllDoneById.get(id) ?? false);
 
   const handleToggleAllBoardLanes = useCallback(() => {
     const next: Record<string, boolean> = {};
@@ -303,23 +310,20 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
 
   const selectedSprint =
     filters.sprintId && filters.sprintId !== "__backlog__"
-      ? facets.sprints.find((s) => String(s.id) === filters.sprintId) ??
-        data?.activeSprint
+      ? (facets.sprints.find((s) => String(s.id) === filters.sprintId) ?? data?.activeSprint)
       : data?.activeSprint;
 
   const contextIssueKey = focusedIssueKey ?? activeTabKey;
   const contextIssue = contextIssueKey
-    ? allIssues.find((i) => i.key === contextIssueKey) ??
+    ? (allIssues.find((i) => i.key === contextIssueKey) ??
       fetchedIssuesByKey[contextIssueKey] ??
-      null
+      null)
     : null;
 
   const handleToggleTheme = useCallback(async () => {
     const prefersDark =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-    const isCurrentlyDark =
-      config.theme === "dark" || (config.theme === "system" && prefersDark);
+      typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    const isCurrentlyDark = config.theme === "dark" || (config.theme === "system" && prefersDark);
     const nextTheme = isCurrentlyDark ? "light" : "dark";
     const updated: AppConfig = { ...config, theme: nextTheme };
     onConfigUpdated(updated);
@@ -328,6 +332,11 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
 
   const handleSelectIssue = useCallback(
     (issueKey: string, openInNewTab: boolean) => {
+      if (closePanelTimerRef.current) {
+        clearTimeout(closePanelTimerRef.current);
+        closePanelTimerRef.current = null;
+      }
+      setIsClosingPanel(false);
       setFocusedIssueKey(issueKey);
       setOpenTabKeys((prev) => {
         if (prev.includes(issueKey)) {
@@ -340,10 +349,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
       });
       setActiveTabKey(issueKey);
 
-      if (
-        !allIssues.some((i) => i.key === issueKey) &&
-        !fetchedIssuesByKey[issueKey]
-      ) {
+      if (!allIssues.some((i) => i.key === issueKey) && !fetchedIssuesByKey[issueKey]) {
         void getIssue(issueKey)
           .then((issue) => {
             setFetchedIssuesByKey((prev) => ({ ...prev, [issueKey]: issue }));
@@ -366,10 +372,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   const openIssues = useMemo(
     () =>
       openTabKeys
-        .map(
-          (key) =>
-            allIssues.find((i) => i.key === key) ?? fetchedIssuesByKey[key],
-        )
+        .map((key) => allIssues.find((i) => i.key === key) ?? fetchedIssuesByKey[key])
         .filter((i): i is NonNullable<typeof i> => Boolean(i)),
     [openTabKeys, allIssues, fetchedIssuesByKey],
   );
@@ -395,6 +398,7 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
     setFocusedIssueKey,
     setActiveTabKey,
     setSidebarCollapsed,
+    onSelectView: handleSelectView,
     onSelectIssue: handleSelectIssue,
     onCloseTab: handleCloseTab,
     onMoveIssue: handleMoveIssue,
@@ -410,30 +414,25 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
   }
 
   const handleUpdateIssue = useCallback(
-    (
-      issueKey: string,
-      fields: PartialIssueFields,
-      optimisticPatch?: Partial<JiraIssue>,
-    ) => {
+    (issueKey: string, fields: PartialIssueFields, optimisticPatch?: Partial<JiraIssue>) => {
       updateIssueMutation.mutate({ issueKey, fields, optimisticPatch });
     },
     [updateIssueMutation],
   );
+
+  const mac = isMacOS();
+  const tauri = isTauri();
 
   return (
     <ContextMenuProvider
       jiraDomain={config.jiraDomain}
       onOpenIssue={handleSelectIssue}
       canCreateSubtask={(issueKey) => {
-        const found =
-          allIssues.find((i) => i.key === issueKey) ??
-          fetchedIssuesByKey[issueKey];
+        const found = allIssues.find((i) => i.key === issueKey) ?? fetchedIssuesByKey[issueKey];
         return !found || !isSubtaskIssue(found);
       }}
       onCreateSubtask={(issueKey) => {
-        const found =
-          allIssues.find((i) => i.key === issueKey) ??
-          fetchedIssuesByKey[issueKey];
+        const found = allIssues.find((i) => i.key === issueKey) ?? fetchedIssuesByKey[issueKey];
         setQuickCreateParent({
           key: issueKey,
           summary: found?.summary,
@@ -444,34 +443,72 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
       onRefresh={handleManualSync}
       onOpenSettings={() => setSettingsOpen(true)}
     >
-      <div className="h-screen flex overflow-hidden bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <Sidebar
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-        activeView={activeView}
-        onSelectView={setActiveView}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-        projects={config.projects}
-        activeProjectKey={config.activeProjectKey}
-        projectAvatars={projectAvatars}
-        onSwitchProject={handleSwitchProject}
-        currentUser={data?.currentUser}
-      />
-
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div
+        style={{
+          fontFamily: mac
+            ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif'
+            : '"Segoe UI Variable", "Segoe UI", sans-serif',
+        }}
+        className={`flex h-screen w-screen flex-col overflow-hidden text-black/90 dark:text-white/90 ${
+          tauri && mac
+            ? "bg-[#ececf0]/85 backdrop-blur-2xl dark:bg-[#19191b]/85"
+            : "bg-[#ececf0] dark:bg-[#19191b]"
+        }`}
+      >
+        {/* Full-Width Arc Top Bar */}
         <header
           data-tauri-drag-region
-          className="h-12 shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 flex items-center justify-between gap-4"
+          className={`flex h-12 shrink-0 items-center justify-between gap-3 select-none ${mac ? "px-3" : "pr-3 pl-2"}`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className={`flex min-w-0 items-center gap-2 ${mac ? "pl-18" : ""}`}>
+            {mac ? (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((prev) => !prev)}
+                title={
+                  sidebarCollapsed
+                    ? `Expand Sidebar (${formatShortcut("S")})`
+                    : `Collapse Sidebar (${formatShortcut("S")})`
+                }
+                aria-label="Toggle Sidebar"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-black/55 transition-colors hover:bg-black/6 hover:text-black/85 dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/85"
+              >
+                <IconLayoutSidebar size={16} stroke={1.65} className="h-4 w-4" />
+              </button>
+            ) : (
+              <div className="flex w-13 shrink-0 items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setSidebarCollapsed((prev) => !prev)}
+                  title={
+                    sidebarCollapsed
+                      ? `Expand Sidebar (${formatShortcut("S")})`
+                      : `Collapse Sidebar (${formatShortcut("S")})`
+                  }
+                  aria-label="Toggle Sidebar"
+                  className="group relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-black/55 transition-colors hover:bg-black/6 hover:text-black/85 dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/85"
+                >
+                  <img
+                    src="/jira-icon.svg"
+                    alt=""
+                    className="h-5 w-5 transition-opacity duration-150 group-hover:opacity-0"
+                  />
+                  <IconLayoutSidebar
+                    size={18}
+                    stroke={1.65}
+                    className="absolute h-4.5 w-4.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                  />
+                </button>
+              </div>
+            )}
+
             <span
               title={
                 data?.project?.name
                   ? `${config.activeProjectKey} — ${data.project.name}`
                   : config.activeProjectKey
               }
-              className="h-8 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 text-sm font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 max-w-[260px]"
+              className="inline-flex h-8 shrink-0 items-center gap-2 rounded-lg border border-transparent bg-black/5 px-3 text-sm font-medium whitespace-nowrap text-black/85 transition-colors dark:bg-white/6 dark:text-white/90"
             >
               {projectAvatarUrl ? (
                 <img
@@ -480,12 +517,19 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                   className="h-4 w-4 shrink-0 rounded-sm object-cover"
                 />
               ) : (
-                <FolderKanban className="h-3.5 w-3.5 shrink-0" />
+                <IconFolder
+                  size={16}
+                  stroke={1.65}
+                  className="h-4 w-4 shrink-0 text-black/55 dark:text-white/55"
+                />
               )}
-              <span className="truncate">
-                {data?.project?.name ?? config.activeProjectKey}
+              <span>
+                {data?.project?.name
+                  ? `${config.activeProjectKey} - ${data.project.name}`
+                  : config.activeProjectKey}
               </span>
             </span>
+
             {data && (
               <Select
                 ariaLabel="Select Sprint"
@@ -503,27 +547,38 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                     });
                   }
                 }}
-                className="max-w-[240px]"
+                className="max-w-60"
+                triggerClassName="h-8 px-3 rounded-lg bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10 text-sm font-medium border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent text-black/85 dark:text-white/90 shadow-none"
                 options={[
                   {
                     value: "",
                     label: "All Sprints",
-                    icon: <Layers className="h-3.5 w-3.5 text-slate-400" />,
+                    icon: (
+                      <IconStack2
+                        size={16}
+                        stroke={1.65}
+                        className="h-4 w-4 text-black/55 dark:text-white/55"
+                      />
+                    ),
                   },
                   {
                     value: "__backlog__",
                     label: "Backlog (No Sprint)",
-                    icon: <Inbox className="h-3.5 w-3.5 text-slate-400" />,
+                    icon: (
+                      <IconInbox
+                        size={16}
+                        stroke={1.65}
+                        className="h-4 w-4 text-black/55 dark:text-white/55"
+                      />
+                    ),
                   },
                   ...facets.sprints.map((s) => ({
                     value: String(s.id),
                     label: s.name,
                     icon: (
                       <span
-                        className={`h-2 w-2 rounded-full inline-block ${
-                          s.state === "active"
-                            ? "bg-emerald-500"
-                            : "bg-slate-400"
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          s.state === "active" ? "bg-emerald-500" : "bg-black/30 dark:bg-white/30"
                         }`}
                       />
                     ),
@@ -533,33 +588,38 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
                 setCmdkMode("root");
                 setCmdkOpen(true);
               }}
-              title="Command Palette (Ctrl+K)"
-              className="hidden sm:inline-flex h-8 items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-3 pr-1 text-sm font-medium text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer transition-colors"
+              title={`Command Palette (${formatShortcut("K")})`}
+              className="hidden h-8 cursor-pointer items-center gap-2 rounded-lg bg-black/5 px-3 text-sm text-black/65 transition-colors hover:bg-black/8 sm:flex dark:bg-white/6 dark:text-white/65 dark:hover:bg-white/10"
             >
-              <Search className="h-3.5 w-3.5" />
+              <IconSearch
+                size={16}
+                stroke={1.65}
+                className="h-4 w-4 shrink-0 text-black/55 dark:text-white/55"
+              />
               <span>Command</span>
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 py-0.5 text-xs font-mono">
-                Ctrl+K
+              <kbd className="rounded-sm bg-black/6 px-1.5 py-px font-mono text-xs font-medium text-black/50 dark:bg-white/10 dark:text-white/50">
+                {formatShortcut("K")}
               </kbd>
             </button>
 
             <Button
               variant="primary"
               size="sm"
+              className="h-8 rounded-lg px-3 text-sm font-medium"
               onClick={() => {
                 setQuickCreateParent(null);
                 setQuickCreateOpen(true);
               }}
-              title="Create Issue (C or Ctrl+N)"
+              title={`Create Issue (C or ${formatShortcut("N")})`}
             >
-              <Plus className="h-3.5 w-3.5" />
+              <IconPlus size={16} stroke={1.65} className="h-4 w-4" />
               Create
             </Button>
 
@@ -575,29 +635,29 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
                     ? "Syncing with Jira..."
                     : "Connected — Click to sync"
               }
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors disabled:opacity-75 ${
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-3 text-sm font-medium transition-colors disabled:opacity-75 ${
                 connectionState === "connected"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-400 dark:hover:bg-emerald-900/40"
+                  ? "bg-emerald-500/12 text-emerald-700 hover:bg-emerald-500/16 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
                   : connectionState === "syncing"
-                    ? "border-brand-200 bg-brand-50 text-brand-600 dark:border-brand-900 dark:bg-brand-950/50 dark:text-brand-400"
-                    : "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400 dark:hover:bg-red-900/40"
+                    ? "bg-brand-500/10 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                    : "bg-red-500/10 text-red-600 hover:bg-red-500/15 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25"
               }`}
             >
               {connectionState === "connected" && (
                 <>
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <IconCircleCheck size={16} stroke={1.65} className="h-4 w-4" />
                   <span>Connected</span>
                 </>
               )}
               {connectionState === "syncing" && (
                 <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
                   <span>Syncing...</span>
                 </>
               )}
               {connectionState === "disconnected" && (
                 <>
-                  <WifiOff className="h-3.5 w-3.5" />
+                  <IconWifiOff size={16} stroke={1.65} className="h-4 w-4" />
                   <span>Disconnected · Retry</span>
                 </>
               )}
@@ -607,280 +667,321 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           </div>
         </header>
 
-        {error && (
-          <div
-            role="alert"
-            className="shrink-0 border-b border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/60 px-4 py-2 flex items-center justify-between gap-4 text-xs text-amber-900 dark:text-amber-200"
-          >
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>
-                <strong>{error.kind}:</strong> {error.message}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              {error.kind === "AuthError" && (
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="rounded-md bg-amber-600 px-2.5 py-1 font-medium text-white hover:bg-amber-700"
-                >
-                  Update API Token
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleManualSync}
-                className="rounded-md border border-amber-400 dark:border-amber-700 px-2.5 py-1 font-medium hover:bg-amber-100 dark:hover:bg-amber-900"
+        <div className="flex min-h-0 flex-1 gap-2 overflow-hidden px-2 pb-2">
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            activeView={activeView}
+            onSelectView={handleSelectView}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+            currentUser={data?.currentUser}
+          />
+
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.05)] dark:bg-[#232325] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35),0_0_0_1px_rgba(255,255,255,0.08)]">
+            {error && (
+              <div
+                role="alert"
+                className="flex shrink-0 items-center justify-between gap-4 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
               >
-                Retry
-              </button>
-            </div>
-          </div>
-        )}
+                <div className="flex items-center gap-2">
+                  <IconAlertTriangle size={16} stroke={1.65} className="h-4 w-4 shrink-0" />
+                  <span>
+                    <strong>{error.kind}:</strong> {error.message}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {error.kind === "AuthError" && (
+                    <button
+                      type="button"
+                      onClick={() => setSettingsOpen(true)}
+                      className="rounded-md bg-amber-600 px-2.5 py-1 font-medium text-white hover:bg-amber-700"
+                    >
+                      Update API Token
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleManualSync}
+                    className="rounded-md border border-amber-400 px-2.5 py-1 font-medium hover:bg-amber-100 dark:border-amber-700 dark:hover:bg-amber-900"
+                  >
+                    Retry
+                  </button>
+                </div>
+              </div>
+            )}
 
-        {data ? (
-          <div className="relative flex-1 flex min-h-0 overflow-hidden">
-            <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-              <FilterBar
-                view={activeView}
-                filters={effectiveFilters}
-                facets={facets}
-                currentUser={data.currentUser}
-                onChange={setFilters}
-                rightControls={
-                  activeView === "board" ? (
-                    <>
-                      <span className="text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                        {boardGroupBy === "story"
-                          ? `${boardSwimlanes.length} stories${
-                              boardStandalone.length > 0
-                                ? ` · ${boardStandalone.length} standalone`
-                                : ""
-                            }`
-                          : `${filteredIssues.length} issues`}
-                      </span>
+            {data ? (
+              <div className="relative flex min-h-0 flex-1 overflow-hidden">
+                <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+                  <FilterBar
+                    view={activeView}
+                    projectKey={config.activeProjectKey}
+                    filters={effectiveFilters}
+                    facets={facets}
+                    currentUser={data.currentUser}
+                    onChange={setFilters}
+                    rightControls={
+                      activeView === "board" ? (
+                        <>
+                          <span className="text-xs whitespace-nowrap text-black/45 dark:text-white/45">
+                            {boardGroupBy === "story"
+                              ? `${boardSwimlanes.length} stories${
+                                  boardStandalone.length > 0
+                                    ? ` · ${boardStandalone.length} standalone`
+                                    : ""
+                                }`
+                              : `${filteredIssues.length} issues`}
+                          </span>
 
-                      {boardGroupBy === "story" && boardAllLaneIds.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleToggleAllBoardLanes}
-                          className="h-8 inline-flex items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                          {boardAllCollapsed ? (
-                            <>
-                              <ChevronsUpDown className="h-3.5 w-3.5" />
-                              <span>Expand all</span>
-                            </>
-                          ) : (
-                            <>
-                              <ChevronsDownUp className="h-3.5 w-3.5" />
-                              <span>Collapse all</span>
-                            </>
+                          {boardGroupBy === "story" && boardAllLaneIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleToggleAllBoardLanes}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap text-black/55 transition-colors hover:bg-black/5 hover:text-black/85 dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/85"
+                            >
+                              {boardAllCollapsed ? (
+                                <>
+                                  <IconArrowsMaximize
+                                    size={14}
+                                    stroke={1.65}
+                                    className="h-3.5 w-3.5"
+                                  />
+                                  <span>Expand all</span>
+                                </>
+                              ) : (
+                                <>
+                                  <IconArrowsMinimize
+                                    size={14}
+                                    stroke={1.65}
+                                    className="h-3.5 w-3.5"
+                                  />
+                                  <span>Collapse all</span>
+                                </>
+                              )}
+                            </button>
                           )}
-                        </button>
-                      )}
 
-                      <button
-                        type="button"
-                        aria-pressed={boardGroupBy === "story"}
-                        onClick={() =>
-                          setBoardGroupBy(
-                            boardGroupBy === "story" ? "none" : "story",
-                          )
-                        }
-                        title={
-                          boardGroupBy === "story"
-                            ? "Grouped by Story — click for Flat view"
-                            : "Flat view — click to group by Story"
-                        }
-                        className={`h-8 inline-flex items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium cursor-pointer transition-colors shrink-0 ${
-                          boardGroupBy === "story"
-                            ? "border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-300"
-                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
-                        }`}
-                      >
-                        <Rows3 className="h-3.5 w-3.5 shrink-0" />
-                        <span>By Story</span>
-                      </button>
-                    </>
-                  ) : activeView === "my-issues" ? (
-                    <>
-                      <span className="text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap">
-                        {filteredIssues.length} issue
-                        {filteredIssues.length === 1 ? "" : "s"}
-                      </span>
-                      <Select
-                        ariaLabel="Group list by"
-                        value={listGroupBy}
-                        onChange={(val) => setListGroupBy(val as ListGroupBy)}
-                        triggerClassName="h-8 rounded-lg border-slate-200 dark:border-slate-700"
-                        options={LIST_GROUP_BY_OPTIONS}
+                          <Select
+                            ariaLabel="Board view mode"
+                            value={boardGroupBy}
+                            onChange={(val) => setBoardGroupBy(val as BoardGroupBy)}
+                            triggerClassName="h-8 px-3 rounded-lg bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10 text-sm font-medium border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent text-black/75 dark:text-white/75 shadow-none"
+                            options={[
+                              {
+                                value: "story",
+                                label: "By Story",
+                                icon: (
+                                  <IconLayoutRows
+                                    size={14}
+                                    stroke={1.65}
+                                    className="h-3.5 w-3.5 text-black/45 dark:text-white/45"
+                                  />
+                                ),
+                              },
+                              {
+                                value: "none",
+                                label: "Flat",
+                                icon: (
+                                  <IconColumns
+                                    size={14}
+                                    stroke={1.65}
+                                    className="h-3.5 w-3.5 text-black/45 dark:text-white/45"
+                                  />
+                                ),
+                              },
+                            ]}
+                          />
+                        </>
+                      ) : activeView === "my-issues" ? (
+                        <>
+                          <span className="text-xs whitespace-nowrap text-black/45 dark:text-white/45">
+                            {filteredIssues.length} issue
+                            {filteredIssues.length === 1 ? "" : "s"}
+                          </span>
+                          <Select
+                            ariaLabel="Group list by"
+                            value={listGroupBy}
+                            onChange={(val) => setListGroupBy(val as ListGroupBy)}
+                            triggerClassName="h-8 px-3 rounded-lg bg-black/4 hover:bg-black/7 dark:bg-white/6 dark:hover:bg-white/10 text-sm font-medium border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent text-black/75 dark:text-white/75 shadow-none"
+                            options={LIST_GROUP_BY_OPTIONS}
+                          />
+                        </>
+                      ) : undefined
+                    }
+                  />
+
+                  {visitedViews.board && (
+                    <div
+                      ref={boardWrapRef}
+                      className={activeView === "board" ? "flex min-h-0 flex-1 flex-col" : "hidden"}
+                    >
+                      <KanbanBoard
+                        projectKey={config.activeProjectKey}
+                        statuses={data.statuses}
+                        issues={boardIssues}
+                        groupBy={boardGroupBy}
+                        onGroupByChange={setBoardGroupBy}
+                        collapsedLanes={boardCollapsedLanes}
+                        onCollapsedLanesChange={setBoardCollapsedLanes}
+                        hideToolbar
+                        onSelectIssue={handleSelectIssue}
+                        onMoveIssue={handleMoveIssue}
                       />
-                    </>
-                  ) : undefined
-                }
-              />
+                    </div>
+                  )}
 
-              {activeView === "board" && (
-                <KanbanBoard
-                  projectKey={config.activeProjectKey}
-                  statuses={data.statuses}
-                  issues={filteredIssues}
-                  selectedIssueKey={focusedIssueKey ?? activeTabKey}
-                  groupBy={boardGroupBy}
-                  onGroupByChange={setBoardGroupBy}
-                  collapsedLanes={boardCollapsedLanes}
-                  onCollapsedLanesChange={setBoardCollapsedLanes}
-                  hideToolbar
-                  onSelectIssue={handleSelectIssue}
-                  onMoveIssue={handleMoveIssue}
-                />
-              )}
+                  {visitedViews["my-issues"] && (
+                    <div
+                      ref={myIssuesWrapRef}
+                      className={
+                        activeView === "my-issues" ? "flex min-h-0 flex-1 flex-col" : "hidden"
+                      }
+                    >
+                      <ListView
+                        projectKey={config.activeProjectKey}
+                        issues={myIssues}
+                        boardStatuses={data.statuses}
+                        hideAssignee
+                        groupBy={listGroupBy}
+                        onGroupByChange={setListGroupBy}
+                        hideToolbar
+                        onSelectIssue={handleSelectIssue}
+                      />
+                    </div>
+                  )}
 
-              {activeView === "my-issues" && (
-                <ListView
-                  projectKey={config.activeProjectKey}
-                  issues={filteredIssues}
-                  boardStatuses={data.statuses}
-                  selectedIssueKey={focusedIssueKey ?? activeTabKey}
-                  hideAssignee
-                  groupBy={listGroupBy}
-                  onGroupByChange={setListGroupBy}
-                  hideToolbar
-                  onSelectIssue={handleSelectIssue}
-                />
-              )}
+                  {visitedViews.sprint && (
+                    <div
+                      ref={sprintWrapRef}
+                      className={
+                        activeView === "sprint" ? "flex min-h-0 flex-1 flex-col" : "hidden"
+                      }
+                    >
+                      <SprintBacklogView
+                        projectKey={config.activeProjectKey}
+                        sprints={facets.sprints}
+                        activeSprint={selectedSprint}
+                        selectedSprintId={filters.sprintId}
+                        issues={sprintIssues}
+                        onSelectIssue={handleSelectIssue}
+                      />
+                    </div>
+                  )}
+                </div>
 
-              {activeView === "sprint" && (
-                <SprintBacklogView
-                  projectKey={config.activeProjectKey}
-                  sprints={facets.sprints}
-                  activeSprint={selectedSprint}
-                  selectedSprintId={filters.sprintId}
-                  issues={filteredIssues}
-                  selectedIssueKey={focusedIssueKey ?? activeTabKey}
-                  onSelectIssue={handleSelectIssue}
-                />
-              )}
-            </div>
-
-            {openIssues.length > 0 && activeTabKey && (
-              <TaskPanel
-                projectKey={config.activeProjectKey}
-                jiraDomain={config.jiraDomain}
-                openIssues={openIssues}
-                allIssues={allIssues}
-                activeKey={activeTabKey}
-                boardStatuses={data.statuses}
-                availablePriorities={facets.priorities}
-                availableSprints={facets.sprints}
-                availableEpics={facets.epics}
-                currentUser={data.currentUser}
-                draftsByKey={draftsByKey}
-                onUpdateDraft={handleUpdateDraft}
-                onSelectTab={setActiveTabKey}
-                onCloseTab={handleCloseTab}
-                onClosePanel={() => {
-                  setOpenTabKeys([]);
-                  setActiveTabKey(null);
-                }}
-                onOpenParent={(parentKey) => handleSelectIssue(parentKey, true)}
-                onTransitionStatus={handleMoveIssue}
-                onUpdateIssue={handleUpdateIssue}
-                onErrorToast={pushErrorToast}
-                onCreateSubtask={async (payload) => {
-                  await createIssueMutation.mutateAsync(payload);
-                }}
-                onOpenCreateSubtaskModal={(parent) => {
-                  setQuickCreateParent({
-                    key: parent.key,
-                    summary: parent.summary,
-                    issueType: parent.issueType,
-                  });
-                  setQuickCreateOpen(true);
-                }}
-              />
+                {openIssues.length > 0 && activeTabKey && (
+                  <TaskPanel
+                    closing={isClosingPanel}
+                    projectKey={config.activeProjectKey}
+                    jiraDomain={config.jiraDomain}
+                    openIssues={openIssues}
+                    allIssues={allIssues}
+                    activeKey={activeTabKey}
+                    boardStatuses={data.statuses}
+                    availablePriorities={facets.priorities}
+                    availableSprints={facets.sprints}
+                    availableEpics={facets.epics}
+                    currentUser={data.currentUser}
+                    draftsByKey={draftsByKey}
+                    onUpdateDraft={handleUpdateDraft}
+                    onSelectTab={setActiveTabKey}
+                    onCloseTab={handleCloseTab}
+                    onClosePanel={handleClosePanel}
+                    onOpenParent={(parentKey) => handleSelectIssue(parentKey, true)}
+                    onTransitionStatus={handleMoveIssue}
+                    onUpdateIssue={handleUpdateIssue}
+                    onErrorToast={pushErrorToast}
+                    onCreateSubtask={async (payload) => {
+                      await createIssueMutation.mutateAsync(payload);
+                    }}
+                    onOpenCreateSubtaskModal={(parent) => {
+                      setQuickCreateParent({
+                        key: parent.key,
+                        summary: parent.summary,
+                        issueType: parent.issueType,
+                      });
+                      setQuickCreateOpen(true);
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+              !error && (
+                <div className="flex flex-1 items-center justify-center gap-2 text-sm text-slate-500">
+                  <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
+                  Loading {config.activeProjectKey} from Jira...
+                </div>
+              )
             )}
           </div>
-        ) : (
-          !error && (
-            <div className="flex-1 flex items-center justify-center text-sm text-slate-500 gap-2">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading {config.activeProjectKey} from Jira...
-            </div>
-          )
+        </div>
+
+        {settingsOpen && (
+          <SettingsModal
+            config={config}
+            onClose={() => setSettingsOpen(false)}
+            onSaved={onConfigUpdated}
+          />
         )}
-      </div>
 
-      {settingsOpen && (
-        <SettingsModal
-          config={config}
-          onClose={() => setSettingsOpen(false)}
-          onSaved={onConfigUpdated}
-        />
-      )}
+        {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
 
-      {shortcutsOpen && (
-        <ShortcutsModal onClose={() => setShortcutsOpen(false)} />
-      )}
+        {quickCreateOpen && (
+          <QuickCreateModal
+            projectKey={config.activeProjectKey}
+            availablePriorities={facets.priorities}
+            availableSprints={facets.sprints}
+            availableEpics={facets.epics}
+            currentUser={data?.currentUser}
+            parentIssue={quickCreateParent}
+            onClose={() => {
+              setQuickCreateOpen(false);
+              setQuickCreateParent(null);
+            }}
+            onCreate={async (payload) => {
+              await createIssueMutation.mutateAsync(payload);
+            }}
+          />
+        )}
 
-      {quickCreateOpen && (
-        <QuickCreateModal
-          projectKey={config.activeProjectKey}
+        <CommandPalette
+          open={cmdkOpen}
+          initialMode={cmdkMode}
+          onClose={() => setCmdkOpen(false)}
+          issues={allIssues}
+          statuses={data?.statuses ?? []}
           availablePriorities={facets.priorities}
-          availableSprints={facets.sprints}
-          availableEpics={facets.epics}
+          availableAssignees={facets.assignees}
           currentUser={data?.currentUser}
-          parentIssue={quickCreateParent}
-          onClose={() => {
-            setQuickCreateOpen(false);
+          projects={config.projects}
+          activeProjectKey={config.activeProjectKey}
+          jiraDomain={config.jiraDomain}
+          contextIssue={contextIssue}
+          onSelectIssue={handleSelectIssue}
+          onNavigate={handleSelectView}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenShortcuts={() => setShortcutsOpen(true)}
+          onSwitchProject={(key) => void handleSwitchProject(key)}
+          onOpenQuickCreate={() => {
             setQuickCreateParent(null);
+            setQuickCreateOpen(true);
           }}
-          onCreate={async (payload) => {
-            await createIssueMutation.mutateAsync(payload);
+          onCreateSubtask={(parent) => {
+            setQuickCreateParent({
+              key: parent.key,
+              summary: parent.summary,
+              issueType: parent.issueType,
+            });
+            setQuickCreateOpen(true);
           }}
+          onRefresh={handleManualSync}
+          onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
+          onToggleTheme={() => void handleToggleTheme()}
+          onTransitionStatus={handleMoveIssue}
+          onUpdateIssue={handleUpdateIssue}
         />
-      )}
 
-      <CommandPalette
-        open={cmdkOpen}
-        initialMode={cmdkMode}
-        onClose={() => setCmdkOpen(false)}
-        issues={allIssues}
-        statuses={data?.statuses ?? []}
-        availablePriorities={facets.priorities}
-        availableAssignees={facets.assignees}
-        currentUser={data?.currentUser}
-        projects={config.projects}
-        activeProjectKey={config.activeProjectKey}
-        jiraDomain={config.jiraDomain}
-        contextIssue={contextIssue}
-        onSelectIssue={handleSelectIssue}
-        onNavigate={setActiveView}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-        onSwitchProject={(key) => void handleSwitchProject(key)}
-        onOpenQuickCreate={() => {
-          setQuickCreateParent(null);
-          setQuickCreateOpen(true);
-        }}
-        onCreateSubtask={(parent) => {
-          setQuickCreateParent({
-            key: parent.key,
-            summary: parent.summary,
-            issueType: parent.issueType,
-          });
-          setQuickCreateOpen(true);
-        }}
-        onRefresh={handleManualSync}
-        onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
-        onToggleTheme={() => void handleToggleTheme()}
-        onTransitionStatus={handleMoveIssue}
-        onUpdateIssue={handleUpdateIssue}
-      />
-
-      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </div>
     </ContextMenuProvider>
   );

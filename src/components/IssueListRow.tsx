@@ -1,5 +1,8 @@
+import { IconChevronDown, IconChevronRight } from "@tabler/icons-react";
 import type { ReactNode } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+
+import { cn } from "../lib/cn";
+import { isModKey } from "../lib/platform";
 import type { JiraIssue } from "../types/jira";
 import { IssueTypeIcon } from "./IssueTypeBadge";
 import { PriorityBadge } from "./PriorityBadge";
@@ -14,7 +17,6 @@ interface IssueListRowProps {
   doneSubtaskCount: number;
   isParentExpanded: boolean;
   onToggleSubtasks: (parentKey: string) => void;
-  selected: boolean;
   onSelect: (issueKey: string, openInNewTab: boolean) => void;
   hideWorklog?: boolean;
   hidePriority?: boolean;
@@ -30,27 +32,24 @@ export function IssueListRow({
   doneSubtaskCount,
   isParentExpanded,
   onToggleSubtasks,
-  selected,
   onSelect,
   hideWorklog = false,
   hidePriority = false,
   hideStatus = false,
   assigneeSlot,
-  className = "",
+  className,
 }: IssueListRowProps) {
   return (
     <li
       data-issue-key={issue.key}
-      onClick={(e) => onSelect(issue.key, e.ctrlKey)}
-      className={`@container py-3 pr-3.5 flex items-center justify-between gap-4 text-sm cursor-pointer transition-colors ${className} ${
-        isNestedChild ? "ml-[58px] pl-3.5" : "pl-3.5"
-      } ${
-        selected
-          ? "bg-brand-50/70 dark:bg-brand-950/30"
-          : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-      }`}
+      onClick={(e) => onSelect(issue.key, isModKey(e))}
+      className={cn(
+        "@container flex cursor-pointer items-center justify-between gap-4 py-3 pr-3.5 pl-3.5 text-sm transition-colors hover:bg-black/3 dark:hover:bg-white/4",
+        isNestedChild && "ml-[58px]",
+        className,
+      )}
     >
-      <div className="flex-1 flex items-center gap-2.5 min-w-0 overflow-hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
         {subtaskCount > 0 ? (
           <button
             type="button"
@@ -60,19 +59,19 @@ export function IssueListRow({
             }}
             title={isParentExpanded ? "Hide subtasks" : "Show subtasks"}
             aria-label={`Toggle subtasks for ${issue.key}`}
-            className="inline-flex items-center justify-center rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0 transition-colors"
+            className="inline-flex shrink-0 items-center justify-center rounded p-1 text-slate-400 transition-colors hover:text-slate-600 dark:hover:text-slate-200"
           >
             {isParentExpanded ? (
-              <ChevronDown className="h-4 w-4" />
+              <IconChevronDown size={16} stroke={1.65} className="h-4 w-4" />
             ) : (
-              <ChevronRight className="h-4 w-4" />
+              <IconChevronRight size={16} stroke={1.65} className="h-4 w-4" />
             )}
           </button>
         ) : !isNestedChild ? (
           <span className="w-6 shrink-0" />
         ) : null}
         <IssueTypeIcon issueType={issue.issueType} />
-        <span className="w-24 shrink-0 font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <span className="w-24 shrink-0 font-mono text-xs font-medium whitespace-nowrap text-slate-500 tabular-nums dark:text-slate-400">
           {issue.key}
         </span>
         <span
@@ -86,13 +85,13 @@ export function IssueListRow({
         </span>
       </div>
 
-      <div className="hidden @2xl:flex items-center gap-2.5 shrink-0 text-xs text-slate-500 dark:text-slate-400">
+      <div className="hidden shrink-0 items-center gap-2.5 text-xs text-slate-500 @2xl:flex dark:text-slate-400">
         {!hideWorklog && (
-          <div className="w-24 flex items-center justify-end">
+          <div className="flex w-24 shrink-0 items-center justify-end">
             <WorklogPill timeTracking={issue.timeTracking} />
           </div>
         )}
-        <div className="w-16 flex items-center justify-end">
+        <div className="flex w-16 shrink-0 items-center justify-end">
           {subtaskCount > 0 && (
             <SubtaskProgressPill
               doneCount={doneSubtaskCount}
@@ -103,27 +102,24 @@ export function IssueListRow({
           )}
         </div>
         {!hidePriority && (
-          <div className="w-6 @4xl:w-20 flex items-center justify-center @4xl:justify-start">
+          <div className="flex w-6 shrink-0 items-center justify-center @4xl:w-20 @4xl:min-w-16 @4xl:justify-start">
             {issue.priority && (
-              <PriorityBadge
-                priority={issue.priority}
-                labelClassName="hidden @4xl:inline"
-              />
+              <PriorityBadge priority={issue.priority} labelClassName="hidden @4xl:inline" />
             )}
           </div>
         )}
-        <div className="w-7 flex items-center justify-center">
+        <div className="flex w-7 shrink-0 items-center justify-center">
           {issue.storyPoints !== undefined && (
             <span
               title={`${issue.storyPoints} story points`}
-              className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 tabular-nums"
+              className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-black/5 px-1.5 text-xs font-medium text-black/65 tabular-nums dark:bg-white/8 dark:text-white/70"
             >
               {issue.storyPoints}
             </span>
           )}
         </div>
         {!hideStatus && (
-          <div className="w-28 flex items-center justify-end">
+          <div className="flex w-28 shrink-0 items-center justify-end">
             <StatusBadge status={issue.status} />
           </div>
         )}

@@ -17,13 +17,32 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "socks"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-keyring = { version = "3", features = ["windows-native"] }
 thiserror = "2"
 base64 = "0.22"
 urlencoding = "2"
 rfd = "0.15"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+window-vibrancy = "0.8"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = [
+  "NSApplication",
+  "NSBitmapImageRep",
+  "NSGraphics",
+  "NSImage",
+  "NSToolbar",
+  "NSWindow",
+] }
+objc2-foundation = { version = "0.3", features = ["NSData", "NSString"] }
+
+[target.'cfg(all(not(target_os = "windows"), not(target_os = "macos")))'.dependencies]
+keyring = { version = "3" }
 
 [profile.dev]
 debug = 0

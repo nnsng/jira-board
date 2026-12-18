@@ -36,6 +36,7 @@ pub async fn add_comment(
         .ok_or_else(|| AppError::NetworkError("Invalid comment response from Jira".into()))
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn update_comment(
     client: &Client,
     jira_domain: &str,
@@ -50,9 +51,8 @@ pub async fn update_comment(
     let encoded_key = urlencoding::encode(issue_key);
     let encoded_id = urlencoding::encode(comment_id);
     let api_ver = api_version(deployment_type);
-    let url = format!(
-        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment/{encoded_id}"
-    );
+    let url =
+        format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment/{encoded_id}");
     let payload = json!({ "body": body_for_deployment(deployment_type, body_adf) });
     let resp = send_json(
         client
@@ -82,14 +82,7 @@ pub async fn delete_comment(
     let encoded_key = urlencoding::encode(issue_key);
     let encoded_id = urlencoding::encode(comment_id);
     let api_ver = api_version(deployment_type);
-    let url = format!(
-        "https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment/{encoded_id}"
-    );
-    send_empty(
-        client.delete(url),
-        deployment_type,
-        email,
-        api_token,
-    )
-    .await
+    let url =
+        format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/comment/{encoded_id}");
+    send_empty(client.delete(url), deployment_type, email, api_token).await
 }

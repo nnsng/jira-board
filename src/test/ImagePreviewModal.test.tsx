@@ -1,12 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+
 import { ImagePreviewModal } from "../components/ImagePreviewModal";
 import * as tauri from "../lib/tauri";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     saveAttachment: vi.fn().mockResolvedValue(true),

@@ -28,7 +28,9 @@ fn apply_epic_field(
             if let Some(ef) = epic_link_field_id {
                 map.insert(
                     ef.to_string(),
-                    clean.map(|ek| Value::String(ek.to_string())).unwrap_or(Value::Null),
+                    clean
+                        .map(|ek| Value::String(ek.to_string()))
+                        .unwrap_or(Value::Null),
                 );
             }
         }
@@ -133,7 +135,8 @@ pub async fn get_issue_details(
         .unwrap_or(0) as usize;
     if worklog_total > details.worklogs.len() {
         let wl_url = format!("https://{domain}/rest/api/{api_ver}/issue/{encoded_key}/worklog");
-        if let Ok(wl_json) = send_json(client.get(wl_url), deployment_type, email, api_token).await {
+        if let Ok(wl_json) = send_json(client.get(wl_url), deployment_type, email, api_token).await
+        {
             if let Some(arr) = wl_json.get("worklogs").and_then(|v| v.as_array()) {
                 details.worklogs = arr.iter().filter_map(parse_worklog).collect();
             }
@@ -162,7 +165,10 @@ pub async fn update_issue(
         map.insert("summary".into(), Value::String(summary));
     }
     if let Some(desc) = fields.description {
-        map.insert("description".into(), body_for_deployment(deployment_type, desc));
+        map.insert(
+            "description".into(),
+            body_for_deployment(deployment_type, desc),
+        );
     }
     if let Some(priority_name) = fields.priority_name {
         map.insert("priority".into(), json!({ "name": priority_name }));
@@ -301,7 +307,10 @@ pub async fn create_issue(
     map.insert("summary".into(), Value::String(payload.summary));
 
     if let Some(desc) = payload.description {
-        map.insert("description".into(), body_for_deployment(deployment_type, desc));
+        map.insert(
+            "description".into(),
+            body_for_deployment(deployment_type, desc),
+        );
     }
     if let Some(priority_name) = payload.priority_name {
         if !priority_name.is_empty() {

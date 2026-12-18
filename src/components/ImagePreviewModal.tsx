@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
 import {
-  Download,
-  Loader2,
-  Paperclip,
-  RotateCcw,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+  IconDownload,
+  IconLoader2,
+  IconPaperclip,
+  IconRotateClockwise2,
+  IconX,
+  IconZoomIn,
+  IconZoomOut,
+} from "@tabler/icons-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
 import { saveAttachment } from "../lib/tauri";
 import type { JiraAttachment } from "../types/jira";
 
@@ -21,11 +23,7 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 0.25;
 
-export function ImagePreviewModal({
-  attachment,
-  dataUrl,
-  onClose,
-}: ImagePreviewModalProps) {
+export function ImagePreviewModal({ attachment, dataUrl, onClose }: ImagePreviewModalProps) {
   const [zoom, setZoom] = useState<number | null>(null); // null = Fit to viewport
   const [fitScale, setFitScale] = useState(1);
   const [naturalSize, setNaturalSize] = useState<{
@@ -43,18 +41,20 @@ export function ImagePreviewModal({
   const viewportRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
-  useEffect(() => {
+  const [prevAttachmentId, setPrevAttachmentId] = useState(attachment.id);
+  if (attachment.id !== prevAttachmentId) {
+    setPrevAttachmentId(attachment.id);
     setZoom(null);
     setFitScale(1);
     setNaturalSize(null);
-  }, [attachment.id]);
+  }
 
-  function measureFitScale() {
+  const measureFitScale = useCallback(() => {
     if (imgRef.current && naturalSize && naturalSize.width > 0) {
       const ratio = imgRef.current.clientWidth / naturalSize.width;
       if (ratio > 0) setFitScale(ratio);
     }
-  }
+  }, [naturalSize]);
 
   useEffect(() => {
     if (zoom !== null || !naturalSize) return;
@@ -64,23 +64,26 @@ export function ImagePreviewModal({
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", measureFitScale);
     };
-  }, [zoom, naturalSize]);
+  }, [zoom, naturalSize, measureFitScale]);
 
-  function getCurrentScale(): number {
+  const getCurrentScale = useCallback((): number => {
     if (zoom !== null) return zoom;
     if (imgRef.current && naturalSize && naturalSize.width > 0) {
       const ratio = imgRef.current.clientWidth / naturalSize.width;
       if (ratio > 0) return ratio;
     }
     return fitScale;
-  }
+  }, [zoom, naturalSize, fitScale]);
 
-  function stepZoom(delta: number) {
-    const base = getCurrentScale();
-    const snapped = Math.round((base + delta) / ZOOM_STEP) * ZOOM_STEP;
-    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(snapped.toFixed(2))));
-    setZoom(next);
-  }
+  const stepZoom = useCallback(
+    (delta: number) => {
+      const base = getCurrentScale();
+      const snapped = Math.round((base + delta) / ZOOM_STEP) * ZOOM_STEP;
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(snapped.toFixed(2))));
+      setZoom(next);
+    },
+    [getCurrentScale],
+  );
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -100,7 +103,7 @@ export function ImagePreviewModal({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, stepZoom]);
 
   async function handleDownload() {
     if (!dataUrl || saving) return;
@@ -115,26 +118,26 @@ export function ImagePreviewModal({
   const isZoomed = zoom !== null;
   const zoomLabel = `${Math.round((zoom ?? fitScale) * 100)}%`;
 
-  return (
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={attachment.filename}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 dark:bg-black/70 p-4 select-none"
+      className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/65 p-4 select-none dark:bg-black/70"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-[92vw] max-w-[92vw] h-[88vh] flex flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl dark:shadow-black/60">
-        <header className="shrink-0 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <Paperclip className="h-4 w-4 text-slate-400 shrink-0" />
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+      <div className="flex h-[88vh] w-[92vw] max-w-[92vw] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/60">
+        <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
+          <div className="flex min-w-0 items-center gap-2">
+            <IconPaperclip size={16} stroke={1.65} className="h-4 w-4 shrink-0 text-slate-400" />
+            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
               {attachment.filename}
             </h2>
           </div>
 
-          <div className="flex items-center shrink-0">
+          <div className="flex shrink-0 items-center">
             <div className="inline-flex items-center gap-0.5">
               <button
                 type="button"
@@ -142,13 +145,13 @@ export function ImagePreviewModal({
                 disabled={!dataUrl || (zoom !== null && zoom <= MIN_ZOOM)}
                 aria-label="Zoom out"
                 title="Zoom out (-)"
-                className="rounded-md p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+                className="cursor-pointer rounded-md p-1.5 text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                <ZoomOut className="h-4 w-4" />
+                <IconZoomOut size={16} stroke={1.65} className="h-4 w-4" />
               </button>
 
               <span
-                className="min-w-[42px] text-center text-xs font-medium tabular-nums text-slate-700 dark:text-slate-200"
+                className="min-w-[42px] text-center text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200"
                 aria-label="Current zoom"
               >
                 {zoomLabel}
@@ -160,9 +163,9 @@ export function ImagePreviewModal({
                 disabled={!dataUrl || (zoom !== null && zoom >= MAX_ZOOM)}
                 aria-label="Zoom in"
                 title="Zoom in (+)"
-                className="rounded-md p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+                className="cursor-pointer rounded-md p-1.5 text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
               >
-                <ZoomIn className="h-4 w-4" />
+                <IconZoomIn size={16} stroke={1.65} className="h-4 w-4" />
               </button>
             </div>
 
@@ -172,9 +175,9 @@ export function ImagePreviewModal({
               disabled={!dataUrl || zoom === null}
               aria-label="Fit to screen"
               title="Fit to screen (0)"
-              className="ml-2 rounded-md px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer inline-flex items-center gap-1"
+              className="ml-2 inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <IconRotateClockwise2 size={14} stroke={1.65} className="h-3.5 w-3.5" />
               Fit
             </button>
 
@@ -187,12 +190,12 @@ export function ImagePreviewModal({
                   disabled={saving}
                   aria-label="Download image"
                   title="Download"
-                  className="rounded-md p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="cursor-pointer rounded-md p-1.5 text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   {saving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
                   ) : (
-                    <Download className="h-4 w-4" />
+                    <IconDownload size={16} stroke={1.65} className="h-4 w-4" />
                   )}
                 </button>
               </>
@@ -204,9 +207,9 @@ export function ImagePreviewModal({
               type="button"
               onClick={onClose}
               aria-label="Close attachment preview"
-              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              className="cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
-              <X className="h-4 w-4" />
+              <IconX size={16} stroke={1.65} className="h-4 w-4" />
             </button>
           </div>
         </header>
@@ -224,14 +227,11 @@ export function ImagePreviewModal({
             };
           }}
           onMouseMove={(e) => {
-            if (!dragging || !dragStartRef.current || !viewportRef.current)
-              return;
+            if (!dragging || !dragStartRef.current || !viewportRef.current) return;
             const dx = e.clientX - dragStartRef.current.x;
             const dy = e.clientY - dragStartRef.current.y;
-            viewportRef.current.scrollLeft =
-              dragStartRef.current.scrollLeft - dx;
-            viewportRef.current.scrollTop =
-              dragStartRef.current.scrollTop - dy;
+            viewportRef.current.scrollLeft = dragStartRef.current.scrollLeft - dx;
+            viewportRef.current.scrollTop = dragStartRef.current.scrollTop - dy;
           }}
           onMouseUp={() => {
             setDragging(false);
@@ -241,7 +241,7 @@ export function ImagePreviewModal({
             setDragging(false);
             dragStartRef.current = null;
           }}
-          className={`flex-1 overflow-auto flex bg-slate-100 dark:bg-slate-950 p-4 ${
+          className={`flex flex-1 overflow-auto bg-slate-100 p-4 dark:bg-slate-950 ${
             isZoomed
               ? dragging
                 ? "cursor-grabbing"
@@ -288,14 +288,16 @@ export function ImagePreviewModal({
               className={
                 isZoomed
                   ? "m-auto shrink-0 select-none"
-                  : "max-w-full max-h-full w-auto h-auto object-contain cursor-zoom-in select-none"
+                  : "h-auto max-h-full w-auto max-w-full cursor-zoom-in object-contain select-none"
               }
             />
           ) : (
-            <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            <IconLoader2 size={24} stroke={1.65} className="h-6 w-6 animate-spin text-slate-400" />
           )}
         </div>
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

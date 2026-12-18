@@ -1,12 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { describe, expect, it, vi } from "vitest";
+
 import { QuickCreateModal } from "../components/QuickCreateModal";
 import * as tauri from "../lib/tauri";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     searchAssignableUsers: vi.fn().mockResolvedValue([
@@ -16,12 +17,19 @@ vi.mock("../lib/tauri", async () => {
   };
 });
 
+function renderWithQuery(ui: ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
 describe("QuickCreateModal", () => {
   it("creates a subtask with parentKey and hides Sprint when parentIssue is set", async () => {
     const onCreate = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
 
-    render(
+    renderWithQuery(
       <QuickCreateModal
         projectKey="PROJ"
         availablePriorities={[{ id: "1", name: "High" }]}
@@ -63,7 +71,7 @@ describe("QuickCreateModal", () => {
   });
 
   it("shows currentUser directly below Unassigned in AssigneePicker without duplicating", async () => {
-    render(
+    renderWithQuery(
       <QuickCreateModal
         projectKey="PROJ"
         availablePriorities={[]}
@@ -78,12 +86,12 @@ describe("QuickCreateModal", () => {
 
     await waitFor(() => {
       expect(tauri.searchAssignableUsers).toHaveBeenCalled();
+      expect(screen.getAllByRole("option")).toHaveLength(3);
     });
 
     const options = screen.getAllByRole("option");
     expect(options[0]).toHaveTextContent("Unassigned");
     expect(options[1]).toHaveTextContent("Alice");
-    expect(options[1]).toHaveTextContent("(Me)");
     expect(options[2]).toHaveTextContent("Bob");
     expect(options).toHaveLength(3);
   });

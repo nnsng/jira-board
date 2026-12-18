@@ -7,10 +7,7 @@ export function isDoneStatus(
   status?: Pick<JiraStatus, "statusCategory" | "name"> | string | null,
 ): boolean {
   if (!status) return false;
-  const raw =
-    typeof status === "string"
-      ? status
-      : status.statusCategory || status.name || "";
+  const raw = typeof status === "string" ? status : status.statusCategory || status.name || "";
   const lower = raw.trim().toLowerCase();
   return lower === "done" || lower === "complete";
 }
@@ -26,16 +23,16 @@ export function getStatusCategoryRank(statusCategory: string): number {
  * Sorts statuses by workflow category (To Do -> In Progress -> Done),
  * optionally preserving board column order within the same category.
  */
-export function sortStatusesByWorkflow<
-  T extends Pick<JiraStatus, "id" | "statusCategory">,
->(statuses: T[], boardStatuses: Pick<JiraStatus, "id">[] = []): T[] {
+export function sortStatusesByWorkflow<T extends Pick<JiraStatus, "id" | "statusCategory">>(
+  statuses: T[],
+  boardStatuses: Pick<JiraStatus, "id">[] = [],
+): T[] {
   const boardOrder = new Map<string, number>();
   boardStatuses.forEach((s, idx) => boardOrder.set(s.id, idx));
 
   return [...statuses].sort((a, b) => {
     const rankDiff =
-      getStatusCategoryRank(a.statusCategory) -
-      getStatusCategoryRank(b.statusCategory);
+      getStatusCategoryRank(a.statusCategory) - getStatusCategoryRank(b.statusCategory);
     if (rankDiff !== 0) return rankDiff;
 
     const idxA = boardOrder.get(a.id);

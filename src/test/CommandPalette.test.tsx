@@ -1,7 +1,8 @@
-import { describe, it, expect, vi } from "vitest";
-import type { ReactElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { describe, it, expect, vi } from "vitest";
+
 import { CommandPalette } from "../components/CommandPalette";
 import type { JiraIssue, JiraStatus } from "../types/jira";
 
@@ -9,9 +10,7 @@ function renderWithQuery(ui: ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
-  );
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
 const STATUSES: JiraStatus[] = [
@@ -76,9 +75,7 @@ describe("CommandPalette", () => {
       />,
     );
 
-    const input = screen.getByPlaceholderText(
-      /Search issues or commands/i,
-    );
+    const input = screen.getByPlaceholderText(/Search issues or commands/i);
     expect(input).toHaveFocus();
 
     fireEvent.change(input, { target: { value: "token PROJ-42" } });
@@ -119,9 +116,7 @@ describe("CommandPalette", () => {
       />,
     );
 
-    const input = screen.getByPlaceholderText(
-      /Search issues or commands/i,
-    );
+    const input = screen.getByPlaceholderText(/Search issues or commands/i);
     fireEvent.change(input, { target: { value: "PROJ-99" } });
     fireEvent.keyDown(input, { key: "Enter", ctrlKey: true });
 

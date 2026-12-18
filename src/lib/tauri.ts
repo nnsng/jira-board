@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AdfDocument } from "./adf";
+
 import type { AppConfig, DeploymentType } from "../types/config";
 import type {
   AppError,
@@ -15,14 +15,10 @@ import type {
   TestConnectionResult,
   WorklogPayload,
 } from "../types/jira";
+import type { AdfDocument } from "./adf";
 
 export function parseAppError(err: unknown): AppError {
-  if (
-    typeof err === "object" &&
-    err !== null &&
-    "kind" in err &&
-    "message" in err
-  ) {
+  if (typeof err === "object" && err !== null && "kind" in err && "message" in err) {
     return err as AppError;
   }
   if (typeof err === "string") {
@@ -46,10 +42,7 @@ export async function getConfig(): Promise<AppConfig | null> {
   return invoke<AppConfig | null>("get_config");
 }
 
-export async function saveConfig(
-  config: AppConfig,
-  apiToken?: string,
-): Promise<void> {
+export async function saveConfig(config: AppConfig, apiToken?: string): Promise<void> {
   return invoke<void>("save_config", { config, apiToken });
 }
 
@@ -58,24 +51,22 @@ export async function testConnection(
   email: string,
   apiToken: string,
   deploymentType: DeploymentType = "cloud",
+  proxyUrl?: string,
 ): Promise<TestConnectionResult> {
   return invoke<TestConnectionResult>("test_connection", {
     jiraDomain,
     deploymentType,
     email,
     apiToken,
+    proxyUrl: proxyUrl?.trim() || undefined,
   });
 }
 
-export async function fetchProjectBootstrap(
-  projectKey: string,
-): Promise<BootstrapData> {
+export async function fetchProjectBootstrap(projectKey: string): Promise<BootstrapData> {
   return invoke<BootstrapData>("fetch_project_bootstrap", { projectKey });
 }
 
-export async function fetchProjectBacklog(
-  projectKey: string,
-): Promise<JiraIssue[]> {
+export async function fetchProjectBacklog(projectKey: string): Promise<JiraIssue[]> {
   return invoke<JiraIssue[]>("fetch_project_backlog", { projectKey });
 }
 
@@ -86,16 +77,11 @@ export async function fetchSprintIssues(
   return invoke<JiraIssue[]>("fetch_sprint_issues", { projectKey, sprintId });
 }
 
-export async function getIssueTransitions(
-  issueKey: string,
-): Promise<JiraTransition[]> {
+export async function getIssueTransitions(issueKey: string): Promise<JiraTransition[]> {
   return invoke<JiraTransition[]>("get_issue_transitions", { issueKey });
 }
 
-export async function transitionIssue(
-  issueKey: string,
-  transitionId: string,
-): Promise<void> {
+export async function transitionIssue(issueKey: string, transitionId: string): Promise<void> {
   return invoke<void>("transition_issue", { issueKey, transitionId });
 }
 
@@ -121,17 +107,11 @@ export async function getIssueDetails(issueKey: string): Promise<IssueDetails> {
   return invoke<IssueDetails>("get_issue_details", { issueKey });
 }
 
-export async function updateIssue(
-  issueKey: string,
-  fields: PartialIssueFields,
-): Promise<void> {
+export async function updateIssue(issueKey: string, fields: PartialIssueFields): Promise<void> {
   return invoke<void>("update_issue", { issueKey, fields });
 }
 
-export async function addComment(
-  issueKey: string,
-  bodyAdf: AdfDocument,
-): Promise<JiraComment> {
+export async function addComment(issueKey: string, bodyAdf: AdfDocument): Promise<JiraComment> {
   return invoke<JiraComment>("add_comment", { issueKey, bodyAdf });
 }
 
@@ -147,17 +127,11 @@ export async function updateComment(
   });
 }
 
-export async function deleteComment(
-  issueKey: string,
-  commentId: string,
-): Promise<void> {
+export async function deleteComment(issueKey: string, commentId: string): Promise<void> {
   return invoke<void>("delete_comment", { issueKey, commentId });
 }
 
-export async function addWorklog(
-  issueKey: string,
-  payload: WorklogPayload,
-): Promise<JiraWorklog> {
+export async function addWorklog(issueKey: string, payload: WorklogPayload): Promise<JiraWorklog> {
   return invoke<JiraWorklog>("add_worklog", { issueKey, payload });
 }
 
@@ -173,16 +147,11 @@ export async function updateWorklog(
   });
 }
 
-export async function deleteWorklog(
-  issueKey: string,
-  worklogId: string,
-): Promise<void> {
+export async function deleteWorklog(issueKey: string, worklogId: string): Promise<void> {
   return invoke<void>("delete_worklog", { issueKey, worklogId });
 }
 
-export async function createIssue(
-  payload: CreateIssuePayload,
-): Promise<JiraIssue> {
+export async function createIssue(payload: CreateIssuePayload): Promise<JiraIssue> {
   return invoke<JiraIssue>("create_issue", { payload });
 }
 

@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { IconCheck } from "@tabler/icons-react";
 
 interface SubtaskProgressPillProps {
   doneCount: number;
@@ -25,7 +25,7 @@ export function SubtaskProgressPill({
   const content = (
     <>
       {allDone ? (
-        <Check className="h-3 w-3 shrink-0" />
+        <IconCheck size={12} stroke={2} className="h-3 w-3 shrink-0" />
       ) : (
         <svg viewBox="0 0 12 12" className="h-3 w-3 shrink-0 -rotate-90">
           <circle
@@ -50,15 +50,13 @@ export function SubtaskProgressPill({
           />
         </svg>
       )}
-      <span className="tabular-nums">
-        {label ?? `${doneCount}/${totalCount}`}
-      </span>
+      <span className="tabular-nums">{label ?? `${doneCount}/${totalCount}`}</span>
     </>
   );
 
   const colorClass = allDone
-    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-    : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300";
+    ? "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+    : "bg-black/5 text-black/60 dark:bg-white/8 dark:text-white/65";
 
   if (onClick) {
     return (
@@ -71,7 +69,7 @@ export function SubtaskProgressPill({
         title={`${doneCount}/${totalCount} subtasks done — ${
           expanded ? "Hide subtasks" : "Show subtasks"
         }`}
-        className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap hover:brightness-95 dark:hover:brightness-110 transition-colors cursor-pointer ${colorClass}`}
+        className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-colors hover:brightness-95 dark:hover:brightness-110 ${colorClass}`}
       >
         {content}
       </button>
@@ -81,7 +79,7 @@ export function SubtaskProgressPill({
   return (
     <span
       title={title ?? `${doneCount}/${totalCount} subtasks done`}
-      className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${colorClass}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${colorClass}`}
     >
       {content}
     </span>

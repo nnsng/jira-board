@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+
 import { calculateSprintProgress } from "../components/SprintBacklogView";
 import type { JiraIssue } from "../types/jira";
 

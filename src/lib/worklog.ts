@@ -68,19 +68,25 @@ export function toJiraStartedTimestamp(input: Date | string = new Date()): strin
 }
 
 const SHORT_MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ] as const;
 
 function parseDateOnlyOrTimestamp(input: Date | string): Date {
   if (typeof input === "string") {
     const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(input.trim());
     if (dateOnly) {
-      return new Date(
-        Number(dateOnly[1]),
-        Number(dateOnly[2]) - 1,
-        Number(dateOnly[3]),
-      );
+      return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
     }
   }
   return parseJiraTimestamp(input);
@@ -96,8 +102,7 @@ export function formatDisplayDate(
   const d = parseDateOnlyOrTimestamp(input);
   if (Number.isNaN(d.getTime())) return String(input);
   const monthDay = `${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
-  const includeYear =
-    options?.alwaysIncludeYear || d.getFullYear() !== new Date().getFullYear();
+  const includeYear = options?.alwaysIncludeYear || d.getFullYear() !== new Date().getFullYear();
   return includeYear ? `${monthDay}, ${d.getFullYear()}` : monthDay;
 }
 
@@ -131,15 +136,13 @@ export function calculateTimeTrackingProgress(
   remainingSeconds: number,
   fullWhenLoggedWithoutEstimate = false,
 ): { progressPct: number; isOverEstimate: boolean } {
-  const denomSeconds =
-    originalSeconds > 0 ? originalSeconds : loggedSeconds + remainingSeconds;
+  const denomSeconds = originalSeconds > 0 ? originalSeconds : loggedSeconds + remainingSeconds;
   const progressPct =
     denomSeconds > 0
       ? Math.min(100, Math.round((loggedSeconds / denomSeconds) * 100))
       : fullWhenLoggedWithoutEstimate && loggedSeconds > 0
         ? 100
         : 0;
-  const isOverEstimate =
-    originalSeconds > 0 && loggedSeconds > originalSeconds;
+  const isOverEstimate = originalSeconds > 0 && loggedSeconds > originalSeconds;
   return { progressPct, isOverEstimate };
 }

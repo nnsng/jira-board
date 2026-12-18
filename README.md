@@ -75,11 +75,30 @@ npm run tauri build
 
 The installer output is generated under `src-tauri/target/release/bundle/nsis/`.
 
-- Build and launch the NSIS installer automatically (pass `-- --silent` for silent `/S` install):
+- Interactive target build (and optional `--install` flag):
 
 ```bash
-npm run build:install
+npm run build:app
+npm run build:app -- --install
 ```
+
+## SSH Reverse Proxy Tunnel
+
+If your Jira instance is only reachable from another host inside a private network or VPN, you can route JiraBoard traffic through an HTTP `CONNECT` proxy ([scripts/proxy.mjs](scripts/proxy.mjs)) and an SSH reverse tunnel ([scripts/tunnel.sh](scripts/tunnel.sh)):
+
+```bash
+cp .env.example .env
+# Set TUNNEL_TARGET=<local_user>@<local_ip> in .env
+npm run tunnel
+```
+
+Or pass the target and port directly:
+
+```bash
+npm run tunnel -- -t <local_user>@<local_ip> -p 8888
+```
+
+See [docs/ssh-proxy-tunnel.md](docs/ssh-proxy-tunnel.md) for the full setup and troubleshooting guide.
 
 ## Testing & Type Checking
 
@@ -101,24 +120,24 @@ cd src-tauri && cargo test
 
 Press `?` in the app to open the shortcuts reference:
 
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl + K` | Open / close Command Palette |
-| `Ctrl + R` | Sync / refresh Jira board |
-| `Ctrl + S` | Toggle Sidebar |
-| `Ctrl + 1..9` | Switch configured Jira project |
-| `C` / `Ctrl + N` | Quick Create Issue |
-| `↑` / `↓` | Select previous / next issue |
-| `Enter` | Open selected issue in Task Panel |
-| `Ctrl + Click` | Open issue in a new tab |
-| `[` / `]` | Move issue to previous / next status |
-| `S` / `P` / `A` | Change Status / Priority / Assignee of selected issue |
-| `Ctrl + Enter` | Transition selected issue to Done |
-| `Ctrl + W` | Close active Task Panel tab |
-| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch to next / previous tab |
-| `Ctrl + Enter` | Submit / save comment (in comment editor) or open issue in new tab (in Command Palette) |
-| `+` / `-` / `0` | Zoom in / out / reset zoom (in Image Preview) |
-| `Esc` | Close modal / clear selection |
+| Shortcut                            | Action                                                                                  |
+| ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `Ctrl + K`                          | Open / close Command Palette                                                            |
+| `Ctrl + R`                          | Sync / refresh Jira board                                                               |
+| `Ctrl + S`                          | Toggle Sidebar                                                                          |
+| `Ctrl + 1..9`                       | Switch configured Jira project                                                          |
+| `C` / `Ctrl + N`                    | Quick Create Issue                                                                      |
+| `↑` / `↓`                           | Select previous / next issue                                                            |
+| `Enter`                             | Open selected issue in Task Panel                                                       |
+| `Ctrl + Click`                      | Open issue in a new tab                                                                 |
+| `[` / `]`                           | Move issue to previous / next status                                                    |
+| `S` / `P` / `A`                     | Change Status / Priority / Assignee of selected issue                                   |
+| `Ctrl + Enter`                      | Transition selected issue to Done                                                       |
+| `Ctrl + W`                          | Close active Task Panel tab                                                             |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Switch to next / previous tab                                                           |
+| `Ctrl + Enter`                      | Submit / save comment (in comment editor) or open issue in new tab (in Command Palette) |
+| `+` / `-` / `0`                     | Zoom in / out / reset zoom (in Image Preview)                                           |
+| `Esc`                               | Close modal / clear selection                                                           |
 
 ## Project Structure
 
@@ -142,6 +161,8 @@ jira-board/
 │   ├── Cargo.toml
 │   ├── tauri.conf.json
 │   └── tauri.dev.conf.json
+├── scripts/                # Build, HTTP CONNECT proxy, and SSH tunnel scripts
+├── docs/                   # Additional documentation (SSH proxy tunnel guide)
 ├── index.html
 ├── package.json
 └── vite.config.ts

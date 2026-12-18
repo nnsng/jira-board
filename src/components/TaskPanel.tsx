@@ -1,21 +1,22 @@
-import { useEffect, useRef, useState } from "react";
 import {
-  X,
-  ExternalLink,
-  Copy,
-  Check,
-  MessageSquare,
-  Loader2,
-  Paperclip,
-  Download,
-  FileText,
-  Minus,
-  Inbox,
-  Clock,
-  Zap,
-} from "lucide-react";
-import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
+  IconX,
+  IconArrowUpRight,
+  IconCopy,
+  IconCheck,
+  IconMessageCircle,
+  IconLoader2,
+  IconPaperclip,
+  IconDownload,
+  IconFileText,
+  IconMinus,
+  IconInbox,
+  IconClock,
+  IconBolt,
+} from "@tabler/icons-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
 import { useIssueDetails } from "../hooks/useIssueDetails";
+import { sortStatusesForDropdown } from "../hooks/useIssueFilters";
 import {
   useAddComment,
   useAddWorklog,
@@ -26,19 +27,9 @@ import {
 } from "../hooks/useIssueMutations";
 import { useIssueTransitions } from "../hooks/useIssueQueries";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
-import {
-  adfToHtml,
-  adfToMarkdown,
-  htmlToAdf,
-  isAdfDocument,
-  type AdfDocument,
-} from "../lib/adf";
-import {
-  fetchAvatar,
-  openExternalUrl,
-  parseAppError,
-  saveAttachment,
-} from "../lib/tauri";
+import { adfToHtml, adfToMarkdown, htmlToAdf, isAdfDocument, type AdfDocument } from "../lib/adf";
+import { sortSubtasksByParentOrder } from "../lib/issue";
+import { fetchAvatar, openExternalUrl, parseAppError, saveAttachment } from "../lib/tauri";
 import type {
   CreateIssuePayload,
   JiraAttachment,
@@ -52,20 +43,19 @@ import type {
   WorklogPayload,
 } from "../types/jira";
 import { AssigneePicker } from "./AssigneePicker";
+import { ImagePreviewModal } from "./ImagePreviewModal";
 import { isSubtaskIssue } from "./IssueCard";
-import { sortSubtasksByParentOrder } from "../lib/issue";
 import { IssueTypeIcon } from "./IssueTypeBadge";
+import { PriorityBadge } from "./PriorityBadge";
 import { RichTextEditor, type RichTextEditorHandle } from "./RichTextEditor";
 import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
-import { PriorityBadge } from "./PriorityBadge";
 import { TaskCommentsTab } from "./TaskCommentsTab";
 import { TaskSubtasksSection } from "./TaskSubtasksSection";
-import { UserAvatar } from "./UserAvatar";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
-import { ImagePreviewModal } from "./ImagePreviewModal";
 import { Select } from "./ui/Select";
+import { UserAvatar } from "./UserAvatar";
 import { WorklogTab } from "./WorklogTab";
 
 export interface TabDraft {
@@ -86,6 +76,7 @@ interface TaskPanelProps {
   availableEpics?: JiraEpic[];
   currentUser?: JiraUser | null;
   draftsByKey: Record<string, TabDraft>;
+  closing?: boolean;
   onUpdateDraft: (issueKey: string, patch: Partial<TabDraft>) => void;
   onSelectTab: (issueKey: string) => void;
   onCloseTab: (issueKey: string) => void;
@@ -98,18 +89,10 @@ interface TaskPanelProps {
     optimisticPatch?: Partial<JiraIssue>,
   ) => void;
   onAddComment?: (issueKey: string, bodyAdf: AdfDocument) => Promise<void>;
-  onUpdateComment?: (
-    issueKey: string,
-    commentId: string,
-    bodyAdf: AdfDocument,
-  ) => Promise<void>;
+  onUpdateComment?: (issueKey: string, commentId: string, bodyAdf: AdfDocument) => Promise<void>;
   onDeleteComment?: (issueKey: string, commentId: string) => Promise<void>;
   onAddWorklog?: (issueKey: string, payload: WorklogPayload) => Promise<void>;
-  onUpdateWorklog?: (
-    issueKey: string,
-    worklogId: string,
-    payload: WorklogPayload,
-  ) => Promise<void>;
+  onUpdateWorklog?: (issueKey: string, worklogId: string, payload: WorklogPayload) => Promise<void>;
   onDeleteWorklog?: (issueKey: string, worklogId: string) => Promise<void>;
   onCreateSubtask?: (payload: CreateIssuePayload) => Promise<void>;
   onOpenCreateSubtaskModal?: (parentIssue: JiraIssue) => void;
@@ -132,9 +115,7 @@ function AttachmentCard({
   onErrorToast?: (message: string) => void;
 }) {
   const isImage = attachment.mimeType.startsWith("image/");
-  const thumbDataUrl = useJiraAvatar(
-    isImage ? attachment.thumbnail : undefined,
-  );
+  const thumbDataUrl = useJiraAvatar(isImage ? attachment.thumbnail : undefined);
   const [downloading, setDownloading] = useState(false);
 
   async function handleDownload() {
@@ -149,12 +130,12 @@ function AttachmentCard({
   }
 
   return (
-    <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 p-2.5 text-sm">
+    <div className="flex items-center gap-2.5 rounded-xl border border-transparent bg-black/3 p-2.5 text-sm transition-colors hover:bg-black/6 dark:bg-white/4 dark:hover:bg-white/8">
       {isImage && thumbDataUrl ? (
         <button
           type="button"
           onClick={() => onPreviewImage(attachment)}
-          className="h-10 w-10 shrink-0 rounded overflow-hidden border border-slate-200 dark:border-slate-700 hover:opacity-90"
+          className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-black/6 hover:opacity-90 dark:border-white/10"
         >
           <img
             src={thumbDataUrl}
@@ -163,18 +144,16 @@ function AttachmentCard({
           />
         </button>
       ) : (
-        <div className="h-10 w-10 shrink-0 rounded bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400">
-          <Paperclip className="h-4 w-4" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+          <IconPaperclip size={16} stroke={1.65} className="h-4 w-4" />
         </div>
       )}
 
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         <button
           type="button"
-          onClick={() =>
-            isImage ? onPreviewImage(attachment) : void handleDownload()
-          }
-          className="font-medium truncate block text-left w-full hover:underline"
+          onClick={() => (isImage ? onPreviewImage(attachment) : void handleDownload())}
+          className="block w-full truncate text-left font-medium hover:underline"
         >
           {attachment.filename}
         </button>
@@ -189,12 +168,12 @@ function AttachmentCard({
         onClick={() => void handleDownload()}
         title="Download attachment"
         aria-label={`Download ${attachment.filename}`}
-        className="rounded p-1.5 text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-50"
+        className="rounded p-1.5 text-slate-500 hover:bg-slate-200/70 disabled:opacity-50 dark:hover:bg-slate-800"
       >
         {downloading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <IconLoader2 size={14} stroke={1.65} className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Download className="h-3.5 w-3.5" />
+          <IconDownload size={14} stroke={1.65} className="h-3.5 w-3.5" />
         )}
       </button>
     </div>
@@ -213,6 +192,7 @@ export function TaskPanel({
   availableEpics = [],
   currentUser,
   draftsByKey,
+  closing = false,
   onUpdateDraft,
   onSelectTab,
   onCloseTab,
@@ -230,15 +210,18 @@ export function TaskPanel({
   onOpenCreateSubtaskModal,
   onErrorToast = () => {},
 }: TaskPanelProps) {
-  const activeIssue =
-    openIssues.find((i) => i.key === activeKey) ?? openIssues[0];
+  const activeIssue = openIssues.find((i) => i.key === activeKey) ?? openIssues[0];
   const activeIssueKey = activeIssue?.key ?? "";
 
-  const [panelTab, setPanelTab] = useState<
-    "details" | "attachments" | "comments" | "worklogs"
-  >("details");
-  const [previewAttachment, setPreviewAttachment] =
-    useState<JiraAttachment | null>(null);
+  const [panelTabsByIssue, setPanelTabsByIssue] = useState<
+    Record<string, "details" | "attachments" | "comments" | "worklogs">
+  >({});
+  const panelTab = panelTabsByIssue[activeIssueKey] ?? "details";
+  const setPanelTab = (tab: "details" | "attachments" | "comments" | "worklogs") => {
+    if (!activeIssueKey) return;
+    setPanelTabsByIssue((prev) => ({ ...prev, [activeIssueKey]: tab }));
+  };
+  const [previewAttachment, setPreviewAttachment] = useState<JiraAttachment | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -248,18 +231,15 @@ export function TaskPanel({
   const [summaryInput, setSummaryInput] = useState("");
 
   // Description editing
-  const [editingDesc, setEditingDesc] = useState(false);
+  const [editingDesc, setEditingDesc] = useState(() =>
+    activeIssue ? draftsByKey[activeIssue.key]?.description !== undefined : false,
+  );
   const [descMode, setDescMode] = useState<"edit" | "preview">("edit");
   const descEditorRef = useRef<RichTextEditorHandle | null>(null);
   const descSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingDescDraftRef = useRef<{ key: string; value: string } | null>(
-    null,
-  );
+  const pendingDescDraftRef = useRef<{ key: string; value: string } | null>(null);
 
-  const detailsQuery = useIssueDetails(
-    activeIssue?.key,
-    Boolean(activeIssue),
-  );
+  const detailsQuery = useIssueDetails(activeIssue?.key, Boolean(activeIssue));
   const { data: transitions = [] } = useIssueTransitions(activeIssue?.key);
 
   const addCommentMutation = useAddComment(activeIssueKey, onErrorToast);
@@ -276,7 +256,7 @@ export function TaskPanel({
     };
   }, []);
 
-  function flushPendingDescDraft() {
+  const flushPendingDescDraft = useCallback(() => {
     if (descSyncTimerRef.current) {
       clearTimeout(descSyncTimerRef.current);
       descSyncTimerRef.current = null;
@@ -286,7 +266,7 @@ export function TaskPanel({
       pendingDescDraftRef.current = null;
       onUpdateDraft(pending.key, { description: pending.value });
     }
-  }
+  }, [onUpdateDraft]);
 
   function scheduleDescDraftSync(issueKey: string, value: string) {
     pendingDescDraftRef.current = { key: issueKey, value };
@@ -301,23 +281,26 @@ export function TaskPanel({
     }, 250);
   }
 
-  useEffect(() => {
-    if (!activeIssue) return;
+  const [prevActiveKey, setPrevActiveKey] = useState(activeIssue?.key);
+  if (activeIssue && activeIssue.key !== prevActiveKey) {
+    setPrevActiveKey(activeIssue.key);
     setEditingSummary(false);
     setSummaryInput(activeIssue.summary);
     // If there is a saved draft for description on this tab, keep edit mode open
     const hasDraftDesc = draftsByKey[activeIssue.key]?.description !== undefined;
     setEditingDesc(hasDraftDesc);
     setDescMode("edit");
+  }
+
+  useEffect(() => {
     return () => {
       flushPendingDescDraft();
     };
-  }, [activeIssue?.key]);
+  }, [activeIssue?.key, flushPendingDescDraft]);
 
   if (!activeIssue) return null;
 
-  const effectiveDescription =
-    detailsQuery.data?.description ?? activeIssue.description;
+  const effectiveDescription = detailsQuery.data?.description ?? activeIssue.description;
   const baseDescriptionMd = adfToMarkdown(effectiveDescription);
   const baseDescriptionHtml = adfToHtml(effectiveDescription);
   const currentDraft = draftsByKey[activeIssue.key] ?? {};
@@ -384,11 +367,15 @@ export function TaskPanel({
   return (
     <aside
       data-testid="task-panel"
-      className="absolute inset-y-0 right-0 z-20 w-full max-w-[440px] xl:max-w-[520px] border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl flex flex-col min-h-0 overflow-hidden"
+      className={`absolute inset-y-0 right-0 z-20 flex min-h-0 w-full max-w-110 flex-col overflow-hidden rounded-xl border border-black/8 bg-white shadow-[0_12px_32px_rgba(0,0,0,0.12)] transition-transform duration-150 ease-in xl:max-w-130 dark:border-white/10 dark:bg-[#232325] ${
+        closing
+          ? "pointer-events-none translate-x-full"
+          : "animate-[task-panel-in_180ms_cubic-bezier(0.16,1,0.3,1)]"
+      }`}
     >
       {/* Tab Bar */}
-      <div className="h-12 shrink-0 flex items-center border-b border-slate-200/60 dark:border-slate-800/60 bg-slate-50 dark:bg-slate-950 overflow-x-auto">
-        <div className="flex items-center flex-1 min-w-0 h-full overflow-x-auto">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto px-2.5 pt-2 pb-1">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {openIssues.map((issue) => {
             const isActive = issue.key === activeIssue.key;
             const hasUnsaved =
@@ -400,19 +387,16 @@ export function TaskPanel({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectTab(issue.key)}
-                className={`group flex items-center gap-1.5 h-full px-3 text-sm font-mono cursor-pointer shrink-0 transition-colors ${
+                className={`group flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 font-mono text-sm transition-colors ${
                   isActive
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium"
-                    : "text-slate-500 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60"
+                    ? "bg-black/6 font-medium text-black/90 dark:bg-white/10 dark:text-white"
+                    : "text-black/50 hover:bg-black/4 hover:text-black/80 dark:text-white/50 dark:hover:bg-white/6 dark:hover:text-white/85"
                 }`}
               >
                 <IssueTypeIcon issueType={issue.issueType} className="h-3 w-3 shrink-0" />
                 <span>{issue.key}</span>
                 {hasUnsaved && (
-                  <span
-                    title="Unsaved draft"
-                    className="h-1.5 w-1.5 rounded-full bg-amber-500"
-                  />
+                  <span title="Unsaved draft" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 )}
                 <button
                   type="button"
@@ -421,9 +405,9 @@ export function TaskPanel({
                     e.stopPropagation();
                     onCloseTab(issue.key);
                   }}
-                  className="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700"
+                  className="rounded p-0.5 text-black/40 transition-colors hover:bg-black/6 hover:text-black/80 dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white/85"
                 >
-                  <X className="h-3 w-3" />
+                  <IconX size={12} stroke={1.65} className="h-3 w-3" />
                 </button>
               </div>
             );
@@ -435,26 +419,24 @@ export function TaskPanel({
           onClick={onClosePanel}
           title="Close Panel"
           aria-label="Close Task Panel"
-          className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 shrink-0"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-black/45 transition-colors hover:bg-black/6 hover:text-black/85 dark:text-white/45 dark:hover:bg-white/8 dark:hover:text-white/85"
         >
-          <X className="h-4 w-4" />
+          <IconX size={16} stroke={1.65} className="h-4 w-4" />
         </button>
       </div>
 
       {/* Header */}
-      <div className="px-4 pt-2.5 pb-1 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center justify-between gap-2 px-4 pt-2.5 pb-1">
+        <div className="flex min-w-0 items-center gap-2">
           {activeIssue.parentKey && (
             <>
               <button
                 type="button"
                 onClick={() => onOpenParent(activeIssue.parentKey!)}
                 title={
-                  activeIssue.parentSummary
-                    ? activeIssue.parentSummary
-                    : activeIssue.parentKey
+                  activeIssue.parentSummary ? activeIssue.parentSummary : activeIssue.parentKey
                 }
-                className="inline-flex items-center gap-1.5 px-1.5 py-0.5 -ml-1.5 rounded text-xs font-mono text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 shrink-0 transition-colors cursor-pointer"
+                className="-ml-1.5 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 font-mono text-xs text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <IssueTypeIcon
                   issueType={activeIssue.parentIssueType}
@@ -464,7 +446,7 @@ export function TaskPanel({
               </button>
               <span
                 aria-hidden="true"
-                className="text-xs text-slate-300 dark:text-slate-600 select-none"
+                className="text-xs text-slate-300 select-none dark:text-slate-600"
               >
                 /
               </span>
@@ -476,13 +458,13 @@ export function TaskPanel({
             type="button"
             onClick={handleCopyKey}
             title="Copy issue key"
-            className="inline-flex items-center gap-2 font-mono text-sm font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white shrink-0"
+            className="inline-flex shrink-0 items-center gap-2 font-mono text-sm font-semibold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white"
           >
             {activeIssue.key}
             {copiedKey === activeIssue.key ? (
-              <Check className="h-3 w-3 text-emerald-500" />
+              <IconCheck size={12} stroke={2} className="h-3 w-3 text-emerald-500" />
             ) : (
-              <Copy className="h-3 w-3 opacity-60" />
+              <IconCopy size={12} stroke={1.65} className="h-3 w-3 opacity-60" />
             )}
           </button>
         </div>
@@ -496,38 +478,38 @@ export function TaskPanel({
             void openExternalUrl(jiraBrowseUrl);
           }}
           title="Open in Jira"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/25 shrink-0 transition-colors"
+          aria-label="Open in Jira"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-black/55 transition-colors hover:bg-black/6 hover:text-black/85 focus-visible:outline-none dark:text-white/55 dark:hover:bg-white/8 dark:hover:text-white/90"
         >
-          <ExternalLink className="h-3 w-3" />
-          Open in Jira
+          <IconArrowUpRight size={14} stroke={1.65} className="h-3.5 w-3.5" />
         </a>
       </div>
 
       {/* Sub-tabs: Details | Attachments | Comments | Worklog */}
-      <div className="px-3 border-b border-slate-200/70 dark:border-slate-800/70 flex items-center gap-2 text-sm font-medium">
+      <div className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto px-3 pt-1 pb-2 text-sm">
         {(
           [
             {
               id: "details",
               label: "Details",
-              icon: <FileText className="h-3.5 w-3.5 shrink-0" />,
+              icon: <IconFileText size={14} stroke={1.65} className="h-3.5 w-3.5 shrink-0" />,
             },
             {
               id: "attachments",
               label: "Attachments",
-              icon: <Paperclip className="h-3.5 w-3.5 shrink-0" />,
+              icon: <IconPaperclip size={14} stroke={1.65} className="h-3.5 w-3.5 shrink-0" />,
               count: detailsQuery.data?.attachments.length,
             },
             {
               id: "comments",
               label: "Comments",
-              icon: <MessageSquare className="h-3.5 w-3.5 shrink-0" />,
+              icon: <IconMessageCircle size={14} stroke={1.65} className="h-3.5 w-3.5 shrink-0" />,
               count: detailsQuery.data?.comments.length,
             },
             {
               id: "worklogs",
               label: "Worklog",
-              icon: <Clock className="h-3.5 w-3.5 shrink-0" />,
+              icon: <IconClock size={14} stroke={1.65} className="h-3.5 w-3.5 shrink-0" />,
               count: detailsQuery.data?.worklogs?.length ?? (detailsQuery.data ? 0 : undefined),
             },
           ] as const
@@ -538,16 +520,16 @@ export function TaskPanel({
               key={tab.id}
               type="button"
               onClick={() => setPanelTab(tab.id)}
-              className={`px-2 py-2 border-b-2 inline-flex items-center gap-1.5 shrink-0 transition-colors ${
+              className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors ${
                 isActive
-                  ? "border-brand-500 text-brand-700 dark:text-brand-400"
-                  : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  ? "bg-black/7 text-black/90 dark:bg-white/10 dark:text-white"
+                  : "text-black/55 hover:bg-black/4 hover:text-black/85 dark:text-white/55 dark:hover:bg-white/6 dark:hover:text-white/90"
               }`}
             >
               {tab.icon}
               <span>{tab.label}</span>
-              {"count" in tab && tab.count !== undefined && (
-                <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-1 text-xs tabular-nums">
+              {"count" in tab && tab.count !== undefined && tab.count > 0 && (
+                <span className="text-xs text-black/35 tabular-nums dark:text-white/35">
                   {tab.count}
                 </span>
               )}
@@ -557,25 +539,36 @@ export function TaskPanel({
       </div>
 
       {panelTab === "details" ? (
-        <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        <div className="flex-1 space-y-5 overflow-y-auto p-4">
           {/* Editable Summary */}
           {editingSummary ? (
-            <input
-              type="text"
-              autoFocus
-              aria-label="Edit summary"
-              value={summaryInput}
-              onChange={(e) => setSummaryInput(e.target.value)}
-              onBlur={commitSummary}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitSummary();
-                if (e.key === "Escape") {
-                  setSummaryInput(activeIssue.summary);
-                  setEditingSummary(false);
-                }
-              }}
-              className="w-full rounded-lg border border-brand-500 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-lg font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500/25 transition-colors"
-            />
+            <div className="-mx-2.5 grid w-[calc(100%+1.25rem)]">
+              <div
+                aria-hidden="true"
+                className="invisible col-start-1 row-start-1 rounded-lg border border-transparent px-2.5 py-1.5 text-lg leading-snug font-semibold break-words whitespace-pre-wrap"
+              >
+                {`${summaryInput}\u200b`}
+              </div>
+              <textarea
+                rows={1}
+                autoFocus
+                aria-label="Edit summary"
+                value={summaryInput}
+                onChange={(e) => setSummaryInput(e.target.value)}
+                onBlur={commitSummary}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    commitSummary();
+                  }
+                  if (e.key === "Escape") {
+                    setSummaryInput(activeIssue.summary);
+                    setEditingSummary(false);
+                  }
+                }}
+                className="col-start-1 row-start-1 h-full w-full resize-none overflow-hidden rounded-lg border border-transparent bg-black/4 px-2.5 py-1.5 text-lg leading-snug font-semibold text-black/85 transition-colors outline-none hover:bg-black/6 dark:bg-white/6 dark:text-white/90 dark:hover:bg-white/8"
+              />
+            </div>
           ) : (
             <h2
               onClick={() => {
@@ -583,7 +576,7 @@ export function TaskPanel({
                 setEditingSummary(true);
               }}
               title="Click to edit summary"
-              className="text-lg font-semibold leading-snug text-slate-900 dark:text-slate-100 cursor-text rounded px-1 -mx-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/50"
+              className="-mx-2.5 w-[calc(100%+1.25rem)] cursor-text rounded-lg border border-transparent px-2.5 py-1.5 text-lg leading-snug font-semibold break-words text-slate-900 hover:bg-slate-100/70 dark:text-slate-100 dark:hover:bg-slate-800/50"
             >
               {activeIssue.summary}
             </h2>
@@ -592,10 +585,10 @@ export function TaskPanel({
           {/* Properties Grid */}
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Status</div>
+              <div className="mb-1 text-slate-500 dark:text-slate-400">Status</div>
               <Select
                 ariaLabel="Issue Status"
-                triggerClassName="h-9 rounded-lg"
+                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.status.id}
                 onChange={(val) => {
                   const target = transitions.find((t) => t.to.id === val)?.to;
@@ -618,16 +611,14 @@ export function TaskPanel({
             </div>
 
             <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Priority</div>
+              <div className="mb-1 text-slate-500 dark:text-slate-400">Priority</div>
               <Select
                 ariaLabel="Issue Priority"
-                triggerClassName="h-9 rounded-lg"
+                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.priority?.name ?? ""}
                 onChange={(name) => {
                   if (!name) return;
-                  const prioObj = availablePriorities.find(
-                    (p) => p.name === name,
-                  );
+                  const prioObj = availablePriorities.find((p) => p.name === name);
                   onUpdateIssue(
                     activeIssue.key,
                     { priorityName: name },
@@ -640,7 +631,13 @@ export function TaskPanel({
                         {
                           value: "",
                           label: "None",
-                          icon: <Minus className="h-3.5 w-3.5 text-slate-400" />,
+                          icon: (
+                            <IconMinus
+                              size={14}
+                              stroke={1.65}
+                              className="h-3.5 w-3.5 text-slate-400"
+                            />
+                          ),
                         },
                       ]
                     : []),
@@ -650,19 +647,12 @@ export function TaskPanel({
                     icon: <PriorityBadge priority={p} showLabel={false} />,
                   })),
                   ...(activeIssue.priority &&
-                  !availablePriorities.some(
-                    (p) => p.name === activeIssue.priority?.name,
-                  )
+                  !availablePriorities.some((p) => p.name === activeIssue.priority?.name)
                     ? [
                         {
                           value: activeIssue.priority.name,
                           label: activeIssue.priority.name,
-                          icon: (
-                            <PriorityBadge
-                              priority={activeIssue.priority}
-                              showLabel={false}
-                            />
-                          ),
+                          icon: <PriorityBadge priority={activeIssue.priority} showLabel={false} />,
                         },
                       ]
                     : []),
@@ -671,10 +661,10 @@ export function TaskPanel({
             </div>
 
             <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Assignee</div>
+              <div className="mb-1 text-slate-500 dark:text-slate-400">Assignee</div>
               <AssigneePicker
                 projectKey={projectKey}
-                triggerClassName="h-9 rounded-lg"
+                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.assignee}
                 currentUser={currentUser}
                 onSelect={(user: JiraUser | null) =>
@@ -688,49 +678,41 @@ export function TaskPanel({
             </div>
 
             <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Reporter</div>
-              <div className="h-9 w-full inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3 text-sm font-medium text-slate-700 dark:text-slate-200">
-                <span className="shrink-0 inline-flex items-center justify-center">
+              <div className="mb-1 text-slate-500 dark:text-slate-400">Reporter</div>
+              <div className="inline-flex h-9 w-full items-center gap-1.5 rounded-lg border border-transparent bg-black/[0.04] px-3 text-sm font-medium text-black/80 dark:bg-white/[0.05] dark:text-white/85">
+                <span className="inline-flex shrink-0 items-center justify-center">
                   <UserAvatar user={activeIssue.reporter} sizeClass="h-4 w-4" />
                 </span>
-                <span className="truncate">
-                  {activeIssue.reporter?.displayName ?? "Unknown"}
-                </span>
+                <span className="truncate">{activeIssue.reporter?.displayName ?? "Unknown"}</span>
               </div>
             </div>
 
             <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Sprint</div>
+              <div className="mb-1 text-slate-500 dark:text-slate-400">Sprint</div>
               <Select
                 ariaLabel="Issue Sprint"
-                triggerClassName="h-9 rounded-lg"
+                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.sprint ? String(activeIssue.sprint.id) : ""}
                 onChange={(val) => {
                   const sid = val ? Number(val) : null;
-                  const sprintObj = sid
-                    ? availableSprints.find((s) => s.id === sid)
-                    : undefined;
-                  onUpdateIssue(
-                    activeIssue.key,
-                    { sprintId: sid },
-                    { sprint: sprintObj },
-                  );
+                  const sprintObj = sid ? availableSprints.find((s) => s.id === sid) : undefined;
+                  onUpdateIssue(activeIssue.key, { sprintId: sid }, { sprint: sprintObj });
                 }}
                 options={[
                   {
                     value: "",
                     label: "Backlog",
-                    icon: <Inbox className="h-3.5 w-3.5 text-slate-400" />,
+                    icon: (
+                      <IconInbox size={14} stroke={1.65} className="h-3.5 w-3.5 text-slate-400" />
+                    ),
                   },
                   ...availableSprints.map((s) => ({
                     value: String(s.id),
                     label: s.name,
                     icon: (
                       <span
-                        className={`h-2 w-2 rounded-full inline-block ${
-                          s.state === "active"
-                            ? "bg-emerald-500"
-                            : "bg-slate-400"
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          s.state === "active" ? "bg-emerald-500" : "bg-slate-400"
                         }`}
                       />
                     ),
@@ -740,7 +722,7 @@ export function TaskPanel({
             </div>
 
             <div>
-              <div className="text-slate-500 dark:text-slate-400 mb-1">Story Points</div>
+              <div className="mb-1 text-slate-500 dark:text-slate-400">Story Points</div>
               <Input
                 type="number"
                 size="sm"
@@ -758,7 +740,7 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="h-9 rounded-lg font-medium"
+                className="h-9 rounded-lg border-transparent bg-black/[0.04] font-medium hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08]"
               />
             </div>
           </div>
@@ -772,7 +754,7 @@ export function TaskPanel({
                   <button
                     type="button"
                     onClick={() => onOpenParent(activeIssue.epicKey!)}
-                    className="text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
+                    className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
                   >
                     Open {activeIssue.epicKey}
                   </button>
@@ -780,7 +762,10 @@ export function TaskPanel({
               </div>
               <Select
                 ariaLabel="Epic"
-                triggerClassName="h-9 rounded-lg"
+                searchable
+                searchPlaceholder="Search epic..."
+                emptyMessage="No matching epics"
+                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.epicKey ?? ""}
                 onChange={(val) => {
                   const chosen = availableEpics.find((e) => e.key === val);
@@ -797,12 +782,17 @@ export function TaskPanel({
                   {
                     value: "",
                     label: "None",
-                    icon: <Minus className="h-3.5 w-3.5 text-slate-400" />,
+                    icon: (
+                      <IconMinus size={14} stroke={1.65} className="h-3.5 w-3.5 text-slate-400" />
+                    ),
                   },
                   ...availableEpics.map((ep) => ({
                     value: ep.key,
                     label: ep.summary || ep.key,
-                    icon: <Zap className="h-3.5 w-3.5 text-violet-500" />,
+                    keywords: ep.key,
+                    icon: (
+                      <IconBolt size={14} stroke={1.65} className="h-3.5 w-3.5 text-violet-500" />
+                    ),
                   })),
                 ]}
               />
@@ -832,7 +822,7 @@ export function TaskPanel({
                         setDescMode("edit");
                       }
                     }}
-                    className="text-brand-700 dark:text-brand-400 hover:underline"
+                    className="text-brand-700 hover:underline dark:text-brand-400"
                   >
                     {descMode === "edit" ? "Preview" : "Write"}
                   </button>
@@ -848,7 +838,7 @@ export function TaskPanel({
                     setDescMode("edit");
                     setEditingDesc(true);
                   }}
-                  className="text-xs font-medium text-brand-700 dark:text-brand-400 hover:underline"
+                  className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-400"
                 >
                   Edit
                 </button>
@@ -863,9 +853,7 @@ export function TaskPanel({
                     editorKey={`${activeIssue.key}-${descMode}`}
                     initialHtml={descriptionHtml}
                     ariaLabel="Description editor"
-                    onChange={(html) =>
-                      scheduleDescDraftSync(activeIssue.key, html)
-                    }
+                    onChange={(html) => scheduleDescDraftSync(activeIssue.key, html)}
                     onBlur={(html) => {
                       if (
                         pendingDescDraftRef.current?.key === activeIssue.key ||
@@ -885,7 +873,7 @@ export function TaskPanel({
                     }}
                   />
                 ) : (
-                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/30 p-3">
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-950/30">
                     {descriptionHtml && descriptionHtml !== "<p><br></p>" ? (
                       <RichTextView
                         adf={htmlToAdf(descriptionHtml)}
@@ -893,9 +881,7 @@ export function TaskPanel({
                         onOpenAttachment={(att) => void handlePreviewImage(att)}
                       />
                     ) : (
-                      <span className="text-xs italic text-slate-400">
-                        Nothing to preview.
-                      </span>
+                      <span className="text-xs text-slate-400 italic">Nothing to preview.</span>
                     )}
                   </div>
                 )}
@@ -919,17 +905,13 @@ export function TaskPanel({
                   >
                     Cancel
                   </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={saveDescription}
-                  >
+                  <Button variant="primary" size="sm" onClick={saveDescription}>
                     Save
                   </Button>
                 </div>
               </div>
             ) : hasDescriptionContent ? (
-              <div className="rounded-lg border border-transparent bg-slate-50/50 dark:bg-slate-950/30 p-3 text-slate-700 dark:text-slate-300">
+              <div className="rounded-lg border border-transparent bg-slate-50/50 p-3 text-slate-700 dark:bg-slate-950/30 dark:text-slate-300">
                 {isAdfDocument(effectiveDescription) ? (
                   <RichTextView
                     adf={effectiveDescription}
@@ -947,8 +929,8 @@ export function TaskPanel({
             ) : !hasDescriptionContent &&
               detailsQuery.isLoading &&
               activeIssue.description === undefined ? (
-              <div className="flex items-center gap-2 text-sm text-slate-400 py-2">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <div className="flex items-center gap-2 py-2 text-sm text-slate-400">
+                <IconLoader2 size={14} stroke={1.65} className="h-3.5 w-3.5 animate-spin" />
                 Loading description...
               </div>
             ) : (
@@ -958,7 +940,7 @@ export function TaskPanel({
                   setDescMode("edit");
                   setEditingDesc(true);
                 }}
-                className="text-sm italic text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                className="text-sm text-slate-400 italic hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
               >
                 Add a description...
               </button>
@@ -978,10 +960,10 @@ export function TaskPanel({
           )}
         </div>
       ) : panelTab === "attachments" ? (
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
           {detailsQuery.isLoading ? (
-            <div className="flex items-center gap-2 text-xs text-slate-500 py-8 justify-center">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-500">
+              <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
               Loading attachments...
             </div>
           ) : detailsQuery.isError ? (

@@ -4,8 +4,6 @@ mod error;
 mod jira_client;
 
 use commands::HttpState;
-use reqwest::Client;
-use std::time::Duration;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -94,21 +92,119 @@ fn add_dev_badge(icon: &tauri::image::Image<'_>) -> tauri::image::Image<'static>
     tauri::image::Image::new_owned(rgba, w, h)
 }
 
+#[cfg(target_os = "macos")]
+fn build_macos_template_tray_icon() -> tauri::image::Image<'static> {
+    // 36x36 (@2x for 18pt macOS menu bar) monochrome alpha mask with 4x4 supersampling.
+    const SIZE: usize = 36;
+    const SUB: usize = 4;
+    let mut rgba = vec![0u8; SIZE * SIZE * 4];
+
+    fn in_rounded_rect(x: f32, y: f32, rx0: f32, ry0: f32, w: f32, h: f32, r: f32) -> bool {
+        if x < rx0 || x > rx0 + w || y < ry0 || y > ry0 + h {
+            return false;
+        }
+        let r = r.min(w * 0.5).min(h * 0.5);
+        let cx = x.clamp(rx0 + r, rx0 + w - r);
+        let cy = y.clamp(ry0 + r, ry0 + h - r);
+        let dx = x - cx;
+        let dy = y - cy;
+        dx * dx + dy * dy <= r * r
+    }
+
+    for py in 0..SIZE {
+        for px in 0..SIZE {
+            let mut hits = 0u32;
+            for sy in 0..SUB {
+                for sx in 0..SUB {
+                    let x = px as f32 + (sx as f32 + 0.5) / SUB as f32;
+                    let y = py as f32 + (sy as f32 + 0.5) / SUB as f32;
+
+                    // Outer rounded square (4..32, radius 6) with 3 board bars cut out.
+                    let in_outer = in_rounded_rect(x, y, 4.0, 4.0, 28.0, 28.0, 6.0);
+                    let in_bar1 = in_rounded_rect(x, y, 8.5, 9.5, 5.2, 17.0, 1.4);
+                    let in_bar2 = in_rounded_rect(x, y, 15.4, 9.5, 5.2, 12.2, 1.4);
+                    let in_bar3 = in_rounded_rect(x, y, 22.3, 9.5, 5.2, 7.8, 1.4);
+
+                    let mut solid = in_outer && !in_bar1 && !in_bar2 && !in_bar3;
+                    if cfg!(debug_assertions) {
+                        // Bottom-right "D" badge (with transparent cutout) to distinguish dev builds.
+                        let in_cutout = in_rounded_rect(x, y, 20.8, 19.3, 14.4, 16.4, 4.0);
+                        if in_cutout {
+                            let in_d_outer = ((23.0..=28.0).contains(&x)
+                                && (21.5..=33.5).contains(&y))
+                                || in_rounded_rect(x, y, 23.0, 21.5, 10.0, 12.0, 5.0);
+                            let in_d_hole = ((25.5..=28.0).contains(&x)
+                                && (24.0..=31.0).contains(&y))
+                                || in_rounded_rect(x, y, 25.5, 24.0, 5.0, 7.0, 2.4);
+                            solid = in_d_outer && !in_d_hole;
+                        }
+                    }
+
+                    if solid {
+                        hits += 1;
+                    }
+                }
+            }
+            let alpha = ((hits * 255) / (SUB * SUB) as u32) as u8;
+            let idx = (py * SIZE + px) * 4;
+            rgba[idx] = 0;
+            rgba[idx + 1] = 0;
+            rgba[idx + 2] = 0;
+            rgba[idx + 3] = alpha;
+        }
+    }
+
+    tauri::image::Image::new_owned(rgba, SIZE as u32, SIZE as u32)
+}
+
+#[cfg(all(target_os = "macos", debug_assertions))]
+fn set_macos_dock_icon(icon: &tauri::image::Image<'_>) {
+    use objc2::{AnyThread, MainThreadMarker};
+    use objc2_app_kit::{NSApplication, NSBitmapImageRep, NSCalibratedRGBColorSpace, NSImage};
+    use objc2_foundation::NSSize;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let w = icon.width() as isize;
+    let h = icon.height() as isize;
+    let src = icon.rgba();
+
+    unsafe {
+        if let Some(rep) = NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            w,
+            h,
+            8,
+            4,
+            true,
+            false,
+            NSCalibratedRGBColorSpace,
+            w * 4,
+            32,
+        ) {
+            let dst_ptr = rep.bitmapData();
+            if !dst_ptr.is_null() {
+                std::ptr::copy_nonoverlapping(src.as_ptr(), dst_ptr, src.len());
+                let ns_image =
+                    NSImage::initWithSize(NSImage::alloc(), NSSize::new(w as f64, h as f64));
+                ns_image.addRepresentation(&rep);
+                NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&ns_image));
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(20))
-        .build()
-        .expect("Failed to build reqwest client");
-
-    let builder = tauri::Builder::default().plugin(tauri_plugin_single_instance::init(
-        |app, _args, _cwd| {
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
-        },
-    ));
+        }));
 
     builder
-        .manage(HttpState(client))
+        .manage(HttpState::new().expect("Failed to build reqwest client"))
         .setup(|app| {
             let open_item = MenuItem::with_id(app, "open", "Open JiraBoard", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -123,6 +219,37 @@ pub fn run() {
             let app_icon = app.default_window_icon().map(add_dev_badge);
             #[cfg(not(debug_assertions))]
             let app_icon = app.default_window_icon().cloned();
+
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window_vibrancy::apply_vibrancy(
+                    &window,
+                    window_vibrancy::NSVisualEffectMaterial::Sidebar,
+                    None,
+                    None,
+                );
+                if let Ok(ns_win_ptr) = window.ns_window() {
+                    use objc2::{MainThreadMarker, MainThreadOnly};
+                    use objc2_app_kit::{NSToolbar, NSWindow, NSWindowToolbarStyle};
+                    use objc2_foundation::NSString;
+
+                    unsafe {
+                        if let Some(mtm) = MainThreadMarker::new() {
+                            let ns_window = &*(ns_win_ptr as *const NSWindow);
+                            let toolbar_id = NSString::from_str("main-toolbar");
+                            let toolbar =
+                                NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &toolbar_id);
+                            ns_window.setToolbar(Some(&toolbar));
+                            ns_window.setToolbarStyle(NSWindowToolbarStyle::Unified);
+
+                            #[cfg(debug_assertions)]
+                            if let Some(ref icon) = app_icon {
+                                set_macos_dock_icon(icon);
+                            }
+                        }
+                    }
+                }
+            }
 
             if cfg!(debug_assertions) {
                 if let Some(window) = app.get_webview_window("main") {
@@ -153,6 +280,11 @@ pub fn run() {
                     }
                 });
 
+            #[cfg(target_os = "macos")]
+            {
+                tray_builder = tray_builder.icon_templated(build_macos_template_tray_icon());
+            }
+            #[cfg(not(target_os = "macos"))]
             if let Some(icon) = app_icon {
                 tray_builder = tray_builder.icon(icon);
             }
@@ -190,6 +322,23 @@ pub fn run() {
             commands::search_assignable_users,
             commands::open_external_url,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            #[cfg(all(target_os = "macos", debug_assertions))]
+            if let tauri::RunEvent::Ready = event {
+                if let Some(icon) = app.default_window_icon().map(add_dev_badge) {
+                    set_macos_dock_icon(&icon);
+                }
+            }
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } = event
+            {
+                show_main_window(app);
+            }
+            let _ = (app, event);
+        });
 }

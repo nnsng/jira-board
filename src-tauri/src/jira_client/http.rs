@@ -100,7 +100,10 @@ pub(super) async fn send_json(
     api_token: &str,
 ) -> Result<Value, AppError> {
     let resp = req
-        .header(AUTHORIZATION, auth_header_value(deployment_type, email, api_token))
+        .header(
+            AUTHORIZATION,
+            auth_header_value(deployment_type, email, api_token),
+        )
         .header(ACCEPT, "application/json")
         .send()
         .await
@@ -127,7 +130,10 @@ pub(super) async fn send_empty(
     api_token: &str,
 ) -> Result<(), AppError> {
     let resp = req
-        .header(AUTHORIZATION, auth_header_value(deployment_type, email, api_token))
+        .header(
+            AUTHORIZATION,
+            auth_header_value(deployment_type, email, api_token),
+        )
         .header(ACCEPT, "application/json")
         .send()
         .await

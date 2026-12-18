@@ -1,9 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  DEFAULT_FILTERS,
-  extractFilterFacets,
-  filterIssues,
-} from "../hooks/useIssueFilters";
+
+import { DEFAULT_FILTERS, extractFilterFacets, filterIssues } from "../hooks/useIssueFilters";
 import type { JiraIssue } from "../types/jira";
 
 const SAMPLE_ISSUES: JiraIssue[] = [
@@ -58,21 +55,15 @@ describe("useIssueFilters", () => {
     ).toEqual(["PROJ-2"]);
 
     expect(
-      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, epicKey: "EPIC-2" }).map(
-        (i) => i.key,
-      ),
+      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, epicKey: "EPIC-2" }).map((i) => i.key),
     ).toEqual(["PROJ-2"]);
 
     expect(
-      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, search: "login Auth" }).map(
-        (i) => i.key,
-      ),
+      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, search: "login Auth" }).map((i) => i.key),
     ).toEqual(["PROJ-1"]);
 
     expect(
-      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, statusId: "20" }).map(
-        (i) => i.key,
-      ),
+      filterIssues(SAMPLE_ISSUES, { ...DEFAULT_FILTERS, statusId: "20" }).map((i) => i.key),
     ).toEqual(["PROJ-2"]);
 
     const withDoneAndUnassigned: JiraIssue[] = [

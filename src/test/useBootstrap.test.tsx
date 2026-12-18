@@ -1,18 +1,13 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import {
-  bootstrapBacklogQueryKey,
-  bootstrapQueryKey,
-  useBootstrap,
-} from "../hooks/useBootstrap";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+import { bootstrapBacklogQueryKey, bootstrapQueryKey, useBootstrap } from "../hooks/useBootstrap";
 import * as tauri from "../lib/tauri";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     fetchProjectBootstrap: vi.fn(),
@@ -113,10 +108,7 @@ describe("useBootstrap", () => {
     await waitFor(() => {
       expect(result.current.data?.issues).toHaveLength(2);
     });
-    expect(result.current.data?.issues.map((i) => i.key)).toEqual([
-      "PROJ-1",
-      "PROJ-2",
-    ]);
+    expect(result.current.data?.issues.map((i) => i.key)).toEqual(["PROJ-1", "PROJ-2"]);
     expect(result.current.data?.issues[0].summary).toBe("Open sprint issue");
   });
 
@@ -157,10 +149,7 @@ describe("useBootstrap", () => {
     await result.current.refetch();
 
     await waitFor(() => {
-      expect(result.current.data?.issues.map((i) => i.key)).toEqual([
-        "PROJ-1",
-        "PROJ-2",
-      ]);
+      expect(result.current.data?.issues.map((i) => i.key)).toEqual(["PROJ-1", "PROJ-2"]);
     });
   });
 

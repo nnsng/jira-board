@@ -1,5 +1,6 @@
+import { IconPhoto } from "@tabler/icons-react";
 import { Fragment, type ReactNode } from "react";
-import { Image as ImageIcon } from "lucide-react";
+
 import { isAdfDocument, type AdfNode } from "../lib/adf";
 import { openExternalUrl } from "../lib/tauri";
 import type { JiraAttachment } from "../types/jira";
@@ -17,18 +18,14 @@ interface InlineImageButtonProps {
   onOpenAttachment?: (attachment: JiraAttachment) => void;
 }
 
-function InlineImageButton({
-  attachment,
-  label,
-  onOpenAttachment,
-}: InlineImageButtonProps) {
+function InlineImageButton({ attachment, label, onOpenAttachment }: InlineImageButtonProps) {
   return (
     <button
       type="button"
       onClick={() => onOpenAttachment?.(attachment)}
-      className="inline-flex items-center gap-1 rounded bg-blue-50 dark:bg-blue-950/60 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline mx-0.5"
+      className="mx-0.5 inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 hover:underline dark:bg-blue-950/60 dark:text-blue-300"
     >
-      <ImageIcon className="h-3 w-3 shrink-0" />
+      <IconPhoto size={12} stroke={1.65} className="h-3 w-3 shrink-0" />
       {label}
     </button>
   );
@@ -49,7 +46,7 @@ function ExternalLink({ href, children }: ExternalLinkProps) {
         e.preventDefault();
         void openExternalUrl(href);
       }}
-      className="text-brand-600 dark:text-brand-400 hover:underline break-all"
+      className="break-all text-brand-600 hover:underline dark:text-brand-400"
     >
       {children}
     </a>
@@ -126,7 +123,7 @@ function renderInlineTokens(
       nodes.push(
         <span
           key={`mention-${keyIdx++}`}
-          className="inline-block rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300"
+          className="inline-block rounded bg-slate-200/80 px-1.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-slate-800 dark:text-blue-300"
         >
           @{g.mention}
         </span>,
@@ -157,7 +154,7 @@ function renderInlineTokens(
       nodes.push(
         <code
           key={`code-${keyIdx++}`}
-          className="rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-xs"
+          className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-xs dark:bg-slate-800"
         >
           {g.wikiCode ?? g.mdCode}
         </code>,
@@ -264,12 +261,11 @@ function renderAdfInlineNodes(nodes?: AdfNode[]): ReactNode[] {
       return <br key={`br-${idx}`} />;
     }
     if (node.type === "mention") {
-      const label =
-        typeof node.attrs?.text === "string" ? node.attrs.text : "@user";
+      const label = typeof node.attrs?.text === "string" ? node.attrs.text : "@user";
       return (
         <span
           key={`m-${idx}`}
-          className="inline-block rounded bg-slate-200/80 dark:bg-slate-800 px-1.5 py-0.2 text-xs font-medium text-blue-700 dark:text-blue-300"
+          className="py-0.2 inline-block rounded bg-slate-200/80 px-1.5 text-xs font-medium text-blue-700 dark:bg-slate-800 dark:text-blue-300"
         >
           {label}
         </span>
@@ -287,16 +283,12 @@ function renderAdfInlineNodes(nodes?: AdfNode[]): ReactNode[] {
     }
     if (node.type === "text") {
       const marks = node.marks ?? [];
-      const hasLinkOrCode = marks.some(
-        (m) => m.type === "link" || m.type === "code",
-      );
-      let content: ReactNode = hasLinkOrCode
-        ? (node.text ?? "")
-        : renderAdfLinks(node.text ?? "");
+      const hasLinkOrCode = marks.some((m) => m.type === "link" || m.type === "code");
+      let content: ReactNode = hasLinkOrCode ? (node.text ?? "") : renderAdfLinks(node.text ?? "");
       for (const mark of marks) {
         if (mark.type === "code") {
           content = (
-            <code className="rounded bg-slate-200/70 dark:bg-slate-800 px-1 py-0.5 font-mono text-xs">
+            <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-xs dark:bg-slate-800">
               {content}
             </code>
           );
@@ -324,10 +316,7 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
     case "paragraph": {
       const children = renderAdfInlineNodes(node.content);
       return (
-        <p
-          key={`p-${key}`}
-          className="text-sm leading-relaxed text-slate-700 dark:text-slate-200"
-        >
+        <p key={`p-${key}`} className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
           {children.length > 0 ? children : <br />}
         </p>
       );
@@ -348,21 +337,17 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
     }
     case "bulletList":
       return (
-        <ul key={`ul-${key}`} className="list-disc pl-5 space-y-1">
-          {(node.content ?? []).map((item, idx) =>
-            renderAdfBlockNode(item, idx),
-          )}
+        <ul key={`ul-${key}`} className="list-disc space-y-1 pl-5">
+          {(node.content ?? []).map((item, idx) => renderAdfBlockNode(item, idx))}
         </ul>
       );
     case "orderedList":
       return (
         <ol
           key={`ol-${key}`}
-          className="list-decimal pl-5 space-y-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+          className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
         >
-          {(node.content ?? []).map((item, idx) =>
-            renderAdfBlockNode(item, idx),
-          )}
+          {(node.content ?? []).map((item, idx) => renderAdfBlockNode(item, idx))}
         </ol>
       );
     case "listItem":
@@ -373,9 +358,7 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
         >
           {(node.content ?? []).map((child, idx) =>
             child.type === "paragraph" ? (
-              <Fragment key={`lip-${idx}`}>
-                {renderAdfInlineNodes(child.content)}
-              </Fragment>
+              <Fragment key={`lip-${idx}`}>{renderAdfInlineNodes(child.content)}</Fragment>
             ) : (
               renderAdfBlockNode(child, idx)
             ),
@@ -386,11 +369,9 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
       return (
         <blockquote
           key={`q-${key}`}
-          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-sm leading-relaxed italic text-slate-600 dark:text-slate-400 space-y-1"
+          className="space-y-1 border-l-2 border-slate-300 pl-3 text-sm leading-relaxed text-slate-600 italic dark:border-slate-700 dark:text-slate-400"
         >
-          {(node.content ?? []).map((child, idx) =>
-            renderAdfBlockNode(child, idx),
-          )}
+          {(node.content ?? []).map((child, idx) => renderAdfBlockNode(child, idx))}
         </blockquote>
       );
     case "codeBlock": {
@@ -398,19 +379,14 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
       return (
         <pre
           key={`pre-${key}`}
-          className="rounded-md bg-slate-900 text-slate-100 p-2.5 text-xs font-mono overflow-x-auto"
+          className="overflow-x-auto rounded-md bg-slate-900 p-2.5 font-mono text-xs text-slate-100"
         >
           <code>{code}</code>
         </pre>
       );
     }
     case "rule":
-      return (
-        <hr
-          key={`hr-${key}`}
-          className="border-slate-200 dark:border-slate-800 my-2"
-        />
-      );
+      return <hr key={`hr-${key}`} className="my-2 border-slate-200 dark:border-slate-800" />;
     default:
       if (node.content) {
         return (
@@ -450,10 +426,7 @@ export function RichTextView({
 
     if (!line.trim() || line.trim() === "\\\\") {
       let blankCount = 0;
-      while (
-        i < lines.length &&
-        (!lines[i].trim() || lines[i].trim() === "\\\\")
-      ) {
+      while (i < lines.length && (!lines[i].trim() || lines[i].trim() === "\\\\")) {
         if (lines[i].trim() === "\\\\") {
           blankCount += 2;
         } else {
@@ -479,27 +452,16 @@ export function RichTextView({
     // Horizontal rule
     if (/^-{3,}$/.test(line.trim())) {
       blocks.push(
-        <hr
-          key={`hr-${blockKey++}`}
-          className="border-slate-200 dark:border-slate-800 my-2"
-        />,
+        <hr key={`hr-${blockKey++}`} className="my-2 border-slate-200 dark:border-slate-800" />,
       );
       i++;
       continue;
     }
 
     // Code block: ``` or {code} or {noformat}
-    if (
-      line.startsWith("```") ||
-      line.startsWith("{code") ||
-      line.trim() === "{noformat}"
-    ) {
+    if (line.startsWith("```") || line.startsWith("{code") || line.trim() === "{noformat}") {
       const isBrace = line.startsWith("{");
-      const endTag = line.startsWith("{noformat}")
-        ? "{noformat}"
-        : isBrace
-          ? "{code}"
-          : "```";
+      const endTag = line.startsWith("{noformat}") ? "{noformat}" : isBrace ? "{code}" : "```";
       const codeLines: string[] = [];
       i++;
       while (i < lines.length && !lines[i].trim().startsWith(endTag)) {
@@ -510,7 +472,7 @@ export function RichTextView({
       blocks.push(
         <pre
           key={`pre-${blockKey++}`}
-          className="rounded-md bg-slate-900 dark:bg-slate-950 dark:border dark:border-slate-800 text-slate-100 p-2.5 text-xs font-mono overflow-x-auto"
+          className="overflow-x-auto rounded-md bg-slate-900 p-2.5 font-mono text-xs text-slate-100 dark:border dark:border-slate-800 dark:bg-slate-950"
         >
           <code>{codeLines.join("\n")}</code>
         </pre>,
@@ -522,12 +484,9 @@ export function RichTextView({
     const jiraHeading = /^h([1-6])\.\s+(.+)$/.exec(line);
     const mdHeading = /^(#{1,6})\s+(.+)$/.exec(line);
     if (jiraHeading || mdHeading) {
-      const level = jiraHeading
-        ? Number(jiraHeading[1])
-        : mdHeading![1].length;
+      const level = jiraHeading ? Number(jiraHeading[1]) : mdHeading![1].length;
       const content = jiraHeading ? jiraHeading[2] : mdHeading![2];
-      const sizeClass =
-        level <= 2 ? "text-sm font-semibold" : "text-xs font-semibold";
+      const sizeClass = level <= 2 ? "text-sm font-semibold" : "text-xs font-semibold";
       blocks.push(
         <div key={`h-${blockKey++}`} className={`${sizeClass} pt-1`}>
           {renderInlineTokens(content, attachments, onOpenAttachment)}
@@ -556,10 +515,10 @@ export function RichTextView({
               style={{ paddingLeft: `${(item.depth - 1) * 16}px` }}
               className="flex items-start gap-2 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
             >
-              <span className="text-slate-400 select-none mt-0.5">
+              <span className="mt-0.5 text-slate-400 select-none">
                 {item.depth > 1 ? "◦" : "•"}
               </span>
-              <span className="flex-1 min-w-0">
+              <span className="min-w-0 flex-1">
                 {renderInlineTokens(item.content, attachments, onOpenAttachment)}
               </span>
             </li>
@@ -582,12 +541,10 @@ export function RichTextView({
       blocks.push(
         <ol
           key={`ol-${blockKey++}`}
-          className="list-decimal list-inside space-y-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+          className="list-inside list-decimal space-y-1 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
         >
           {items.map((content, idx) => (
-            <li key={idx}>
-              {renderInlineTokens(content, attachments, onOpenAttachment)}
-            </li>
+            <li key={idx}>{renderInlineTokens(content, attachments, onOpenAttachment)}</li>
           ))}
         </ol>,
       );
@@ -599,7 +556,7 @@ export function RichTextView({
       blocks.push(
         <blockquote
           key={`q-${blockKey++}`}
-          className="border-l-2 border-slate-300 dark:border-slate-700 pl-3 text-sm leading-relaxed italic text-slate-600 dark:text-slate-400"
+          className="border-l-2 border-slate-300 pl-3 text-sm leading-relaxed text-slate-600 italic dark:border-slate-700 dark:text-slate-400"
         >
           {renderInlineTokens(line.slice(2), attachments, onOpenAttachment)}
         </blockquote>,
@@ -610,7 +567,10 @@ export function RichTextView({
 
     // Regular paragraph line
     blocks.push(
-      <p key={`p-${blockKey++}`} className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+      <p
+        key={`p-${blockKey++}`}
+        className="text-sm leading-relaxed text-slate-700 dark:text-slate-200"
+      >
         {renderInlineTokens(line, attachments, onOpenAttachment)}
       </p>,
     );

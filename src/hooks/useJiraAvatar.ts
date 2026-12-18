@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import { fetchAvatar } from "../lib/tauri";
 
 const avatarCache = new Map<string, string | null>();
@@ -25,28 +26,24 @@ function loadAvatar(url: string): Promise<string | null> {
 }
 
 export function useJiraAvatar(avatarUrl?: string): string | null {
-  const [dataUrl, setDataUrl] = useState<string | null>(() =>
-    avatarUrl ? (avatarCache.get(avatarUrl) ?? null) : null,
-  );
+  const [resolved, setResolved] = useState<{
+    url: string;
+    dataUrl: string | null;
+  } | null>(null);
 
   useEffect(() => {
-    if (!avatarUrl) {
-      setDataUrl(null);
-      return;
-    }
-    if (avatarCache.has(avatarUrl)) {
-      setDataUrl(avatarCache.get(avatarUrl) ?? null);
-      return;
-    }
+    if (!avatarUrl || avatarCache.has(avatarUrl)) return;
 
     let active = true;
-    void loadAvatar(avatarUrl).then((resolved) => {
-      if (active) setDataUrl(resolved);
+    void loadAvatar(avatarUrl).then((dataUrl) => {
+      if (active) setResolved({ url: avatarUrl, dataUrl });
     });
     return () => {
       active = false;
     };
   }, [avatarUrl]);
 
-  return dataUrl;
+  if (!avatarUrl) return null;
+  if (avatarCache.has(avatarUrl)) return avatarCache.get(avatarUrl) ?? null;
+  return resolved?.url === avatarUrl ? resolved.dataUrl : null;
 }

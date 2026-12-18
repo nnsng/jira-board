@@ -1,19 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+import { buildStorySwimlanes } from "../components/KanbanBoard";
+import { orderWithSubtasks } from "../components/ListView";
 import { bootstrapQueryKey } from "../hooks/useBootstrap";
 import { issueDetailsQueryKey } from "../hooks/useIssueDetails";
 import { useUpdateIssue } from "../hooks/useIssueMutations";
-import { orderWithSubtasks } from "../components/ListView";
-import { buildStorySwimlanes } from "../components/KanbanBoard";
 import * as tauri from "../lib/tauri";
 import type { BootstrapData, IssueDetails, JiraIssue } from "../types/jira";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     updateIssue: vi.fn(),
@@ -70,10 +69,7 @@ describe("useUpdateIssue rollback", () => {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     );
 
-    const { result } = renderHook(
-      () => useUpdateIssue("PROJ", onErrorToast),
-      { wrapper },
-    );
+    const { result } = renderHook(() => useUpdateIssue("PROJ", onErrorToast), { wrapper });
 
     await act(async () => {
       result.current.mutate({
@@ -87,12 +83,10 @@ describe("useUpdateIssue rollback", () => {
     });
 
     expect(
-      queryClient.getQueryData<BootstrapData>(bootstrapQueryKey("PROJ"))
-        ?.issues[0].description,
+      queryClient.getQueryData<BootstrapData>(bootstrapQueryKey("PROJ"))?.issues[0].description,
     ).toEqual(originalDoc);
     expect(
-      queryClient.getQueryData<IssueDetails>(issueDetailsQueryKey("PROJ-1"))
-        ?.description,
+      queryClient.getQueryData<IssueDetails>(issueDetailsQueryKey("PROJ-1"))?.description,
     ).toEqual(originalDoc);
   });
 });
@@ -127,16 +121,9 @@ describe("orderWithSubtasks", () => {
     };
 
     const ordered = orderWithSubtasks([parent, sub2, sub3]);
-    expect(ordered.map((o) => o.issue.key)).toEqual([
-      "PROJ-1",
-      "PROJ-3",
-      "PROJ-2",
-    ]);
+    expect(ordered.map((o) => o.issue.key)).toEqual(["PROJ-1", "PROJ-3", "PROJ-2"]);
 
     const { swimlanes } = buildStorySwimlanes([parent, sub2, sub3]);
-    expect(swimlanes[0]?.items.map((i) => i.key)).toEqual([
-      "PROJ-3",
-      "PROJ-2",
-    ]);
+    expect(swimlanes[0]?.items.map((i) => i.key)).toEqual(["PROJ-3", "PROJ-2"]);
   });
 });

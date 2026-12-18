@@ -1,12 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { SetupScreen } from "../components/SetupScreen";
 import * as tauri from "../lib/tauri";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     testConnection: vi.fn(),
@@ -40,9 +39,7 @@ describe("SetupScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: /test connection/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "Connected as Jane Doe",
-      );
+      expect(screen.getByRole("status")).toHaveTextContent("Connected as Jane Doe");
     });
   });
 
@@ -108,19 +105,13 @@ describe("SetupScreen", () => {
   it("updates placeholders when switching to Data Center", () => {
     render(<SetupScreen onConfigured={vi.fn()} />);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: "Data Center / Server (PAT)" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Data Center / Server (PAT)" }));
 
-    expect(
-      screen.getByRole("heading", { name: "Connect to Jira" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByLabelText("Personal Access Token (PAT)"),
-    ).toHaveAttribute("placeholder", "Enter your Personal Access Token");
-    expect(screen.getByLabelText("Jira Domain")).toHaveAttribute(
+    expect(screen.getByRole("heading", { name: "Connect to Jira" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Personal Access Token (PAT)")).toHaveAttribute(
       "placeholder",
-      "jira.company.com",
+      "Enter your Personal Access Token",
     );
+    expect(screen.getByLabelText("Jira Domain")).toHaveAttribute("placeholder", "jira.company.com");
   });
 });

@@ -1,7 +1,6 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
+
 import type { AdfDocument } from "../lib/adf";
-import { bootstrapQueryKey } from "./useBootstrap";
-import { issueDetailsQueryKey } from "./useIssueDetails";
 import {
   addComment,
   addWorklog,
@@ -25,6 +24,8 @@ import type {
   PartialIssueFields,
   WorklogPayload,
 } from "../types/jira";
+import { bootstrapQueryKey } from "./useBootstrap";
+import { issueDetailsQueryKey } from "./useIssueDetails";
 
 interface UpdateIssueVars {
   issueKey: string;
@@ -32,10 +33,7 @@ interface UpdateIssueVars {
   optimisticPatch?: Partial<JiraIssue>;
 }
 
-export function useUpdateIssue(
-  projectKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useUpdateIssue(projectKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = bootstrapQueryKey(projectKey);
 
@@ -44,77 +42,63 @@ export function useUpdateIssue(
     Error,
     UpdateIssueVars,
     { previous?: BootstrapData; previousDetails?: IssueDetails }
-  >(
-    {
-      mutationFn: ({ issueKey, fields }) => updateIssue(issueKey, fields),
-      onMutate: async ({ issueKey, fields, optimisticPatch }) => {
-        await queryClient.cancelQueries({ queryKey });
-        const previous = queryClient.getQueryData<BootstrapData>(queryKey);
-        const detailsKey = issueDetailsQueryKey(issueKey);
-        const previousDetails =
-          fields.description !== undefined
-            ? queryClient.getQueryData<IssueDetails>(detailsKey)
-            : undefined;
-        if (previous) {
-          queryClient.setQueryData<BootstrapData>(queryKey, {
-            ...previous,
-            issues: previous.issues.map((issue) => {
-              if (issue.key !== issueKey) return issue;
-              return {
-                ...issue,
-                ...(fields.summary !== undefined
-                  ? { summary: fields.summary }
-                  : {}),
-                ...(fields.description !== undefined
-                  ? { description: fields.description }
-                  : {}),
-                ...(fields.epicKey !== undefined
-                  ? {
-                      epicKey: fields.epicKey ?? undefined,
-                      ...(fields.epicKey === null
-                        ? { epicSummary: undefined }
-                        : {}),
-                    }
-                  : {}),
-                ...(fields.storyPoints !== undefined
-                  ? { storyPoints: fields.storyPoints ?? undefined }
-                  : {}),
-                ...optimisticPatch,
-              };
-            }),
-          });
-        }
-        if (fields.description !== undefined) {
-          queryClient.setQueryData<IssueDetails>(detailsKey, (prev) =>
-            prev ? { ...prev, description: fields.description } : prev,
-          );
-        }
-        return { previous, previousDetails };
-      },
-      onError: (err, vars, context) => {
-        if (context?.previous) {
-          queryClient.setQueryData(queryKey, context.previous);
-        }
-        if (context?.previousDetails !== undefined) {
-          queryClient.setQueryData(
-            issueDetailsQueryKey(vars.issueKey),
-            context.previousDetails,
-          );
-        }
-        onErrorToast(parseAppError(err).message);
-      },
-      onSettled: () => {},
-      onSuccess: (_data, vars) => {
-        void syncSingleIssueInBootstrap(queryClient, vars.issueKey);
-      },
+  >({
+    mutationFn: ({ issueKey, fields }) => updateIssue(issueKey, fields),
+    onMutate: async ({ issueKey, fields, optimisticPatch }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previous = queryClient.getQueryData<BootstrapData>(queryKey);
+      const detailsKey = issueDetailsQueryKey(issueKey);
+      const previousDetails =
+        fields.description !== undefined
+          ? queryClient.getQueryData<IssueDetails>(detailsKey)
+          : undefined;
+      if (previous) {
+        queryClient.setQueryData<BootstrapData>(queryKey, {
+          ...previous,
+          issues: previous.issues.map((issue) => {
+            if (issue.key !== issueKey) return issue;
+            return {
+              ...issue,
+              ...(fields.summary !== undefined ? { summary: fields.summary } : {}),
+              ...(fields.description !== undefined ? { description: fields.description } : {}),
+              ...(fields.epicKey !== undefined
+                ? {
+                    epicKey: fields.epicKey ?? undefined,
+                    ...(fields.epicKey === null ? { epicSummary: undefined } : {}),
+                  }
+                : {}),
+              ...(fields.storyPoints !== undefined
+                ? { storyPoints: fields.storyPoints ?? undefined }
+                : {}),
+              ...optimisticPatch,
+            };
+          }),
+        });
+      }
+      if (fields.description !== undefined) {
+        queryClient.setQueryData<IssueDetails>(detailsKey, (prev) =>
+          prev ? { ...prev, description: fields.description } : prev,
+        );
+      }
+      return { previous, previousDetails };
     },
-  );
+    onError: (err, vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKey, context.previous);
+      }
+      if (context?.previousDetails !== undefined) {
+        queryClient.setQueryData(issueDetailsQueryKey(vars.issueKey), context.previousDetails);
+      }
+      onErrorToast(parseAppError(err).message);
+    },
+    onSettled: () => {},
+    onSuccess: (_data, vars) => {
+      void syncSingleIssueInBootstrap(queryClient, vars.issueKey);
+    },
+  });
 }
 
-export function useAddComment(
-  issueKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useAddComment(issueKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 
@@ -133,28 +117,18 @@ export function useAddComment(
   });
 }
 
-export function useUpdateComment(
-  issueKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useUpdateComment(issueKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 
-  return useMutation<
-    JiraComment,
-    Error,
-    { commentId: string; bodyAdf: AdfDocument }
-  >({
-    mutationFn: ({ commentId, bodyAdf }) =>
-      updateComment(issueKey, commentId, bodyAdf),
+  return useMutation<JiraComment, Error, { commentId: string; bodyAdf: AdfDocument }>({
+    mutationFn: ({ commentId, bodyAdf }) => updateComment(issueKey, commentId, bodyAdf),
     onSuccess: (updated) => {
       queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
         prev
           ? {
               ...prev,
-              comments: prev.comments.map((c) =>
-                c.id === updated.id ? updated : c,
-              ),
+              comments: prev.comments.map((c) => (c.id === updated.id ? updated : c)),
             }
           : prev,
       );
@@ -166,10 +140,7 @@ export function useUpdateComment(
   });
 }
 
-export function useDeleteComment(
-  issueKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useDeleteComment(issueKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 
@@ -192,10 +163,7 @@ export function useDeleteComment(
   });
 }
 
-export function useCreateIssue(
-  projectKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useCreateIssue(projectKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = bootstrapQueryKey(projectKey);
 
@@ -221,56 +189,41 @@ export function useCreateIssue(
   });
 }
 
-async function syncSingleIssueInBootstrap(
-  queryClient: QueryClient,
-  issueKey: string,
-) {
+async function syncSingleIssueInBootstrap(queryClient: QueryClient, issueKey: string) {
   try {
     const freshIssue = await getIssue(issueKey);
-    queryClient.setQueriesData<BootstrapData>(
-      { queryKey: ["bootstrap"] },
-      (prev) => {
-        if (!prev) return prev;
-        let changed = false;
-        const nextIssues = prev.issues.map((item) => {
-          if (item.key !== issueKey) return item;
-          changed = true;
-          return freshIssue;
-        });
-        return changed ? { ...prev, issues: nextIssues } : prev;
-      },
-    );
+    queryClient.setQueriesData<BootstrapData>({ queryKey: ["bootstrap"] }, (prev) => {
+      if (!prev) return prev;
+      let changed = false;
+      const nextIssues = prev.issues.map((item) => {
+        if (item.key !== issueKey) return item;
+        changed = true;
+        return freshIssue;
+      });
+      return changed ? { ...prev, issues: nextIssues } : prev;
+    });
   } catch {
     // Keep optimistic state if background single-issue sync fails
   }
 }
 
-async function syncWorklogsAndTimeTracking(
-  queryClient: QueryClient,
-  issueKey: string,
-) {
+async function syncWorklogsAndTimeTracking(queryClient: QueryClient, issueKey: string) {
   try {
     const details = await getIssueDetails(issueKey);
-    queryClient.setQueryData<IssueDetails>(
-      issueDetailsQueryKey(issueKey),
-      details,
-    );
-    queryClient.setQueriesData<BootstrapData>(
-      { queryKey: ["bootstrap"] },
-      (prev) => {
-        if (!prev) return prev;
-        let changed = false;
-        const nextIssues = prev.issues.map((item) => {
-          if (item.key !== issueKey) return item;
-          changed = true;
-          return {
-            ...item,
-            timeTracking: details.timeTracking,
-          };
-        });
-        return changed ? { ...prev, issues: nextIssues } : prev;
-      },
-    );
+    queryClient.setQueryData<IssueDetails>(issueDetailsQueryKey(issueKey), details);
+    queryClient.setQueriesData<BootstrapData>({ queryKey: ["bootstrap"] }, (prev) => {
+      if (!prev) return prev;
+      let changed = false;
+      const nextIssues = prev.issues.map((item) => {
+        if (item.key !== issueKey) return item;
+        changed = true;
+        return {
+          ...item,
+          timeTracking: details.timeTracking,
+        };
+      });
+      return changed ? { ...prev, issues: nextIssues } : prev;
+    });
   } catch {
     void queryClient.invalidateQueries({
       queryKey: issueDetailsQueryKey(issueKey),
@@ -279,10 +232,7 @@ async function syncWorklogsAndTimeTracking(
   }
 }
 
-export function useAddWorklog(
-  issueKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useAddWorklog(issueKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 
@@ -302,28 +252,18 @@ export function useAddWorklog(
   });
 }
 
-export function useUpdateWorklog(
-  issueKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useUpdateWorklog(issueKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 
-  return useMutation<
-    JiraWorklog,
-    Error,
-    { worklogId: string; payload: WorklogPayload }
-  >({
-    mutationFn: ({ worklogId, payload }) =>
-      updateWorklog(issueKey, worklogId, payload),
+  return useMutation<JiraWorklog, Error, { worklogId: string; payload: WorklogPayload }>({
+    mutationFn: ({ worklogId, payload }) => updateWorklog(issueKey, worklogId, payload),
     onSuccess: (updated) => {
       queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
         prev
           ? {
               ...prev,
-              worklogs: (prev.worklogs ?? []).map((w) =>
-                w.id === updated.id ? updated : w,
-              ),
+              worklogs: (prev.worklogs ?? []).map((w) => (w.id === updated.id ? updated : w)),
             }
           : prev,
       );
@@ -335,10 +275,7 @@ export function useUpdateWorklog(
   });
 }
 
-export function useDeleteWorklog(
-  issueKey: string,
-  onErrorToast: (message: string) => void,
-) {
+export function useDeleteWorklog(issueKey: string, onErrorToast: (message: string) => void) {
   const queryClient = useQueryClient();
   const queryKey = issueDetailsQueryKey(issueKey);
 

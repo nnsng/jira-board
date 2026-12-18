@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { IconLoader2 } from "@tabler/icons-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { AppShell } from "./components/AppShell";
+import { SetupScreen } from "./components/SetupScreen";
 import { getConfig } from "./lib/tauri";
 import { applyTheme } from "./lib/theme";
 import type { AppConfig } from "./types/config";
-import { SetupScreen } from "./components/SetupScreen";
-import { AppShell } from "./components/AppShell";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -54,8 +55,8 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center gap-2 text-sm text-slate-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
+      <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-slate-500">
+        <IconLoader2 size={16} stroke={1.65} className="h-4 w-4 animate-spin" />
         Starting JiraBoard...
       </div>
     );

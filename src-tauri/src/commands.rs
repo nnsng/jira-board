@@ -30,12 +30,62 @@ fn avatar_cache_path(app: &tauri::AppHandle, avatar_url: &str) -> Option<PathBuf
 fn load_jira_credentials(app: &tauri::AppHandle) -> Result<(AppConfig, String), AppError> {
     let cfg = load_config(app)?
         .ok_or_else(|| AppError::ConfigError("No Jira configuration found.".into()))?;
-    let api_token = load_api_token(&cfg.email)?
-        .ok_or_else(|| AppError::AuthError("No Jira API token found in Credential Manager.".into()))?;
+    let api_token = load_api_token(&cfg.email)?.ok_or_else(|| {
+        AppError::AuthError("No Jira API token found in Credential Manager.".into())
+    })?;
     Ok((cfg, api_token))
 }
 
-pub struct HttpState(pub Client);
+fn build_http_client(proxy_url: Option<&str>) -> Result<Client, AppError> {
+    let mut builder = Client::builder().timeout(Duration::from_secs(20));
+    if let Some(raw_proxy) = proxy_url.map(str::trim).filter(|s| !s.is_empty()) {
+        let proxy = reqwest::Proxy::all(raw_proxy)
+            .map_err(|e| AppError::ConfigError(format!("Invalid proxy URL '{raw_proxy}': {e}")))?;
+        builder = builder.proxy(proxy);
+    }
+    builder
+        .build()
+        .map_err(|e| AppError::NetworkError(format!("Failed to build HTTP client: {e}")))
+}
+
+pub struct HttpState {
+    inner: std::sync::RwLock<(Option<String>, Client)>,
+}
+
+impl HttpState {
+    pub fn new() -> Result<Self, AppError> {
+        let client = build_http_client(None)?;
+        Ok(Self {
+            inner: std::sync::RwLock::new((None, client)),
+        })
+    }
+
+    pub fn client_for(&self, proxy_url: Option<&str>) -> Result<Client, AppError> {
+        let normalized = proxy_url
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if let Ok(guard) = self.inner.read() {
+            if guard.0 == normalized {
+                return Ok(guard.1.clone());
+            }
+        }
+        let client = build_http_client(normalized.as_deref())?;
+        if let Ok(mut guard) = self.inner.write() {
+            *guard = (normalized, client.clone());
+        }
+        Ok(client)
+    }
+}
+
+fn load_jira_context(
+    app: &tauri::AppHandle,
+    http: &HttpState,
+) -> Result<(AppConfig, String, Client), AppError> {
+    let (cfg, api_token) = load_jira_credentials(app)?;
+    let client = http.client_for(cfg.proxy_url.as_deref())?;
+    Ok((cfg, api_token, client))
+}
 
 #[tauri::command]
 pub fn get_config(app: tauri::AppHandle) -> Result<Option<AppConfig>, AppError> {
@@ -82,9 +132,11 @@ pub async fn test_connection(
     deployment_type: Option<DeploymentType>,
     email: String,
     api_token: String,
+    proxy_url: Option<String>,
 ) -> Result<TestConnectionResult, AppError> {
+    let client = http.client_for(proxy_url.as_deref())?;
     jira_client::test_connection(
-        &http.0,
+        &client,
         &jira_domain,
         deployment_type.unwrap_or_default(),
         &email,
@@ -99,10 +151,10 @@ pub async fn fetch_project_bootstrap(
     http: State<'_, HttpState>,
     project_key: String,
 ) -> Result<BootstrapData, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
 
     jira_client::fetch_project_bootstrap(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -118,9 +170,9 @@ pub async fn get_issue_transitions(
     http: State<'_, HttpState>,
     issue_key: String,
 ) -> Result<Vec<JiraTransition>, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::get_issue_transitions(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -137,9 +189,9 @@ pub async fn transition_issue(
     issue_key: String,
     transition_id: String,
 ) -> Result<(), AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::transition_issue(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -175,9 +227,9 @@ pub async fn fetch_avatar(
         }
     }
 
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     let data_url = jira_client::fetch_avatar_data_url(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -211,9 +263,9 @@ pub async fn save_attachment(
         return Ok(false);
     };
 
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     let bytes = jira_client::fetch_attachment_bytes(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -235,9 +287,9 @@ pub async fn get_issue(
     http: State<'_, HttpState>,
     issue_key: String,
 ) -> Result<JiraIssue, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::get_issue(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -253,9 +305,9 @@ pub async fn get_issue_details(
     http: State<'_, HttpState>,
     issue_key: String,
 ) -> Result<IssueDetails, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::get_issue_details(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -272,9 +324,9 @@ pub async fn update_issue(
     issue_key: String,
     fields: PartialIssueFields,
 ) -> Result<(), AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::update_issue(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -292,9 +344,9 @@ pub async fn add_comment(
     issue_key: String,
     body_adf: serde_json::Value,
 ) -> Result<JiraComment, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::add_comment(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -313,9 +365,9 @@ pub async fn update_comment(
     comment_id: String,
     body_adf: serde_json::Value,
 ) -> Result<JiraComment, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::update_comment(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -334,9 +386,9 @@ pub async fn delete_comment(
     issue_key: String,
     comment_id: String,
 ) -> Result<(), AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::delete_comment(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -354,9 +406,9 @@ pub async fn add_worklog(
     issue_key: String,
     payload: WorklogPayload,
 ) -> Result<JiraWorklog, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::add_worklog(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -375,9 +427,9 @@ pub async fn update_worklog(
     worklog_id: String,
     payload: WorklogPayload,
 ) -> Result<JiraWorklog, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::update_worklog(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -396,9 +448,9 @@ pub async fn delete_worklog(
     issue_key: String,
     worklog_id: String,
 ) -> Result<(), AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::delete_worklog(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -415,9 +467,9 @@ pub async fn create_issue(
     http: State<'_, HttpState>,
     payload: CreateIssuePayload,
 ) -> Result<JiraIssue, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::create_issue(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -434,10 +486,10 @@ pub async fn search_assignable_users(
     query: String,
     project_key: Option<String>,
 ) -> Result<Vec<JiraUser>, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     let key = project_key.unwrap_or(cfg.active_project_key);
     jira_client::search_assignable_users(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -454,9 +506,9 @@ pub async fn fetch_project_backlog(
     http: State<'_, HttpState>,
     project_key: String,
 ) -> Result<Vec<JiraIssue>, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
     jira_client::fetch_project_backlog(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -473,10 +525,10 @@ pub async fn fetch_sprint_issues(
     project_key: String,
     sprint_id: u64,
 ) -> Result<Vec<JiraIssue>, AppError> {
-    let (cfg, api_token) = load_jira_credentials(&app)?;
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
 
     jira_client::fetch_sprint_issues(
-        &http.0,
+        &client,
         &cfg.jira_domain,
         cfg.deployment_type,
         &cfg.email,
@@ -506,8 +558,17 @@ pub fn open_external_url(url: String) -> Result<(), AppError> {
         return Ok(());
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| AppError::IoError(format!("Failed to open browser: {e}")))?;
+        Ok(())
+    }
+
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
     Err(AppError::IoError(
-        "Opening external URLs is only supported on Windows.".into(),
+        "Opening external URLs is only supported on Windows and macOS.".into(),
     ))
 }

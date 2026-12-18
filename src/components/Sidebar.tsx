@@ -1,200 +1,144 @@
 import {
-  Kanban,
-  Layers,
-  UserCheck,
-  Settings,
-  PanelLeftClose,
-  PanelLeftOpen,
-  FolderKanban,
-  Keyboard,
-} from "lucide-react";
-import { useJiraAvatar } from "../hooks/useJiraAvatar";
-import type { ProjectConfig } from "../types/config";
+  IconKeyboard,
+  IconLayoutKanban,
+  IconSettings,
+  IconStack2,
+  IconUserCheck,
+  type Icon,
+} from "@tabler/icons-react";
+
+import { formatShortcut, isMacOS } from "../lib/platform";
 import type { JiraUser } from "../types/jira";
-import { Select } from "./ui/Select";
 import { UserAvatar } from "./UserAvatar";
 
 export type WorkspaceView = "board" | "sprint" | "my-issues";
 
 interface SidebarProps {
   collapsed: boolean;
-  onToggleCollapse: () => void;
   activeView: WorkspaceView;
   onSelectView: (view: WorkspaceView) => void;
   onOpenSettings: () => void;
   onOpenShortcuts?: () => void;
-  projects: ProjectConfig[];
-  activeProjectKey: string;
-  projectAvatars?: Record<string, string | undefined>;
-  onSwitchProject: (projectKey: string) => void;
   currentUser?: JiraUser;
 }
 
-function ProjectIcon({ avatarUrl }: { avatarUrl?: string }) {
-  const resolved = useJiraAvatar(avatarUrl);
-  if (resolved) {
-    return (
-      <img
-        src={resolved}
-        alt=""
-        className="h-4 w-4 shrink-0 rounded-sm object-cover"
-      />
-    );
-  }
-  return <FolderKanban className="h-3.5 w-3.5 text-brand-500 shrink-0" />;
-}
-
-const NAV_ITEMS: { id: WorkspaceView; label: string; icon: typeof Kanban }[] = [
-  { id: "board", label: "Board", icon: Kanban },
-  { id: "sprint", label: "Sprint & Backlog", icon: Layers },
-  { id: "my-issues", label: "My Issues", icon: UserCheck },
+const NAV_ITEMS: {
+  id: WorkspaceView;
+  label: string;
+  shortcut: string;
+  icon: Icon;
+}[] = [
+  { id: "board", label: "Board", shortcut: "1", icon: IconLayoutKanban },
+  { id: "sprint", label: "Sprint & Backlog", shortcut: "2", icon: IconStack2 },
+  { id: "my-issues", label: "My Issues", shortcut: "3", icon: IconUserCheck },
 ];
 
 export function Sidebar({
   collapsed,
-  onToggleCollapse,
   activeView,
   onSelectView,
   onOpenSettings,
   onOpenShortcuts,
-  projects,
-  activeProjectKey,
-  projectAvatars,
-  onSwitchProject,
   currentUser,
 }: SidebarProps) {
+  const mac = isMacOS();
+  const itemClass = `w-full h-9 px-2.5 rounded-lg flex items-center justify-start ${
+    collapsed ? "gap-0" : "gap-2.5"
+  } text-sm select-none cursor-pointer overflow-hidden`;
+  const iconClass = "w-[18px] h-[18px] shrink-0";
+  const labelClass = `overflow-hidden whitespace-nowrap transition-opacity duration-150 ${
+    collapsed ? "opacity-0 w-0" : "opacity-100"
+  }`;
+
   return (
     <aside
       data-testid="sidebar"
-      className={`shrink-0 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col transition-colors duration-150 ${
-        collapsed ? "w-14" : "w-56"
+      data-platform={mac ? "macos" : "windows"}
+      style={{
+        fontFamily: mac
+          ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif'
+          : '"Segoe UI Variable", "Segoe UI", sans-serif',
+      }}
+      className={`flex shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-out select-none ${
+        collapsed ? "w-13" : "w-57"
       }`}
     >
-      <div
-        data-tauri-drag-region
-        className="h-12 px-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
-      >
-        {!collapsed && (
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="h-8 w-8 inline-flex items-center justify-center shrink-0">
-              <img src="/jira-icon.svg" alt="" className="h-5 w-5" />
-            </span>
-            <span className="font-semibold text-sm tracking-tight truncate">
-              JiraBoard
-            </span>
-            {import.meta.env.DEV && (
-              <span
-                title="Running in Vite/Tauri dev mode"
-                className="rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:border-amber-700/80 dark:bg-amber-950/70 dark:text-amber-300 shrink-0"
-              >
-                DEV
-              </span>
-            )}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          title={collapsed ? "Expand Sidebar (Ctrl+S)" : "Collapse Sidebar (Ctrl+S)"}
-          aria-label="Toggle Sidebar"
-          className="group h-8 w-8 inline-flex items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-        >
-          {collapsed ? (
-            <>
-              <img
-                src="/jira-icon.svg"
-                alt=""
-                className="h-5 w-5 group-hover:hidden group-focus-visible:hidden"
-              />
-              <PanelLeftOpen className="h-4 w-4 hidden group-hover:block group-focus-visible:block" />
-            </>
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
-        </button>
-      </div>
-
-      {!collapsed && projects.length > 1 && (
-        <div className="p-2.5 border-b border-slate-200 dark:border-slate-800">
-          <label className="block text-xs font-medium text-slate-400 dark:text-slate-500 mb-1 px-1">
-            Project
-          </label>
-          <Select
-            ariaLabel="Project Switcher"
-            value={activeProjectKey}
-            onChange={onSwitchProject}
-            options={projects.map((p) => ({
-              value: p.projectKey,
-              label: p.label ? `${p.label} (${p.projectKey})` : p.projectKey,
-              icon: <ProjectIcon avatarUrl={projectAvatars?.[p.projectKey]} />,
-            }))}
-          />
-        </div>
-      )}
-
-      <nav className="flex-1 p-2 space-y-1">
-        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+      {/* Navigation Items */}
+      <nav className="no-scrollbar flex-1 scrollbar-gutter-auto space-y-1 overflow-y-auto px-2 pt-1">
+        {NAV_ITEMS.map(({ id, label, shortcut, icon: Icon }) => {
           const active = activeView === id;
           return (
             <button
               key={id}
               type="button"
+              aria-label={label}
+              title={`${label} (${formatShortcut(shortcut)})`}
               onClick={() => onSelectView(id)}
-              title={collapsed ? label : undefined}
-              className={`w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+              className={`${itemClass} ${
                 active
-                  ? "bg-brand-50 text-brand-800 dark:bg-brand-950/60 dark:text-brand-300"
-                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  ? "bg-white font-medium text-black/90 shadow-[0_1px_2px_rgba(0,0,0,0.07)] dark:bg-white/14 dark:text-white"
+                  : "font-normal text-black/65 hover:bg-black/5 hover:text-black/90 dark:text-white/65 dark:hover:bg-white/6 dark:hover:text-white/90"
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span className="truncate">{label}</span>}
+              <Icon size={18} stroke={1.65} className={iconClass} />
+              <span className={labelClass}>{label}</span>
             </button>
           );
         })}
       </nav>
 
-      <div className="p-2 border-t border-slate-200 dark:border-slate-800 space-y-1">
+      {/* Bottom Section */}
+      <div className="shrink-0 space-y-1 px-2 py-2">
         {onOpenShortcuts && (
           <button
             type="button"
+            aria-label="Shortcuts"
+            title={collapsed ? "Shortcuts (?)" : undefined}
             onClick={onOpenShortcuts}
-            title={collapsed ? "Keyboard Shortcuts (?)" : undefined}
-            className="w-full h-9 flex items-center justify-between gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className={`${itemClass} font-normal text-black/65 hover:bg-black/5 hover:text-black/90 dark:text-white/65 dark:hover:bg-white/6 dark:hover:text-white/90`}
           >
-            <span className="flex items-center gap-2.5">
-              <Keyboard className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Shortcuts</span>}
+            <IconKeyboard size={18} stroke={1.65} className={iconClass} />
+            <span
+              className={`overflow-hidden text-left whitespace-nowrap transition-opacity duration-150 ${
+                collapsed ? "w-0 opacity-0" : "flex-1 opacity-100"
+              }`}
+            >
+              Shortcuts
             </span>
-            {!collapsed && (
-              <kbd className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-1.5 py-0.5 text-xs font-mono text-slate-400 dark:text-slate-500">
-                ?
-              </kbd>
-            )}
+            <kbd
+              className={`shrink-0 overflow-hidden rounded-sm bg-black/5 font-mono text-xs text-black/45 transition-opacity duration-150 dark:bg-white/8 dark:text-white/45 ${
+                collapsed ? "w-0 px-0 opacity-0" : "px-1.5 py-px opacity-100"
+              }`}
+            >
+              ?
+            </kbd>
           </button>
         )}
 
         <button
           type="button"
-          onClick={onOpenSettings}
+          aria-label="Settings"
           title={collapsed ? "Settings" : undefined}
-          className="w-full h-9 flex items-center gap-2.5 rounded-lg px-3 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          onClick={onOpenSettings}
+          className={`${itemClass} font-normal text-black/65 hover:bg-black/5 hover:text-black/90 dark:text-white/65 dark:hover:bg-white/6 dark:hover:text-white/90`}
         >
-          <Settings className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>Settings</span>}
+          <IconSettings size={18} stroke={1.65} className={iconClass} />
+          <span className={labelClass}>Settings</span>
         </button>
 
         {currentUser && (
           <div
             title={currentUser.displayName}
-            className="h-9 flex items-center gap-2.5 rounded-lg px-2"
+            className={`flex h-9 w-full items-center justify-start rounded-lg px-2 ${
+              collapsed ? "gap-0" : "gap-2.5"
+            } cursor-default overflow-hidden transition-colors duration-100 select-none hover:bg-black/5 dark:hover:bg-white/6`}
           >
-            <UserAvatar user={currentUser} sizeClass="h-6 w-6" />
-            {!collapsed && (
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
-                {currentUser.displayName}
-              </span>
-            )}
+            <UserAvatar user={currentUser} sizeClass="h-5 w-5" />
+            <span
+              className={`truncate text-sm font-medium text-black/85 dark:text-white/85 ${labelClass}`}
+            >
+              {currentUser.displayName}
+            </span>
           </div>
         )}
       </div>

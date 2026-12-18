@@ -1,24 +1,22 @@
+import {
+  IconPlus,
+  IconTrash,
+  IconLoader2,
+  IconDeviceDesktop,
+  IconSun,
+  IconMoon,
+  IconSettings,
+  IconPlug,
+} from "@tabler/icons-react";
 import { useState, type FormEvent } from "react";
-import {
-  Plus,
-  Trash2,
-  Loader2,
-  Monitor,
-  Sun,
-  Moon,
-  Settings,
-  Plug,
-} from "lucide-react";
-import {
-  ConnectionFeedbackBanner,
-  JiraDeploymentToggle,
-} from "./JiraConnectionParts";
-import { Button } from "./ui/Button";
-import { Input } from "./ui/Input";
-import { Modal } from "./ui/Modal";
+
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
 import type { AppConfig, DeploymentType, ProjectConfig, ThemeMode } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
+import { ConnectionFeedbackBanner, JiraDeploymentToggle } from "./JiraConnectionParts";
+import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
+import { Modal } from "./ui/Modal";
 
 interface SettingsModalProps {
   config: AppConfig;
@@ -34,17 +32,14 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
   const [email, setEmail] = useState(config.email);
   const [apiToken, setApiToken] = useState("");
   const [projects, setProjects] = useState<ProjectConfig[]>(config.projects);
-  const [activeProjectKey, setActiveProjectKey] = useState(
-    config.activeProjectKey,
-  );
+  const [activeProjectKey, setActiveProjectKey] = useState(config.activeProjectKey);
   const [theme, setTheme] = useState<ThemeMode>(config.theme);
+  const [proxyUrl, setProxyUrl] = useState(config.proxyUrl ?? "");
 
   const [newProjectKey, setNewProjectKey] = useState("");
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [testResult, setTestResult] = useState<TestConnectionResult | null>(
-    null,
-  );
+  const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
   const [error, setError] = useState<AppError | null>(null);
 
   function handleAddProject() {
@@ -71,12 +66,7 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
     setTestResult(null);
     setTesting(true);
     try {
-      const res = await testConnection(
-        jiraDomain,
-        email,
-        apiToken,
-        deploymentType,
-      );
+      const res = await testConnection(jiraDomain, email, apiToken, deploymentType, proxyUrl);
       setTestResult(res);
     } catch (err) {
       setError(parseAppError(err));
@@ -95,6 +85,7 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
       projects,
       activeProjectKey,
       theme,
+      proxyUrl: proxyUrl.trim() || undefined,
     };
 
     setSaving(true);
@@ -112,212 +103,236 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
   return (
     <Modal
       title="Settings"
-      icon={<Settings className="h-4 w-4 text-brand-500 shrink-0" />}
+      icon={<IconSettings size={16} stroke={1.65} className="h-4 w-4 shrink-0 text-brand-500" />}
       onClose={onClose}
       closeLabel="Close settings"
     >
-      <form
-        onSubmit={handleSave}
-        className="max-h-[75vh] overflow-y-auto p-4 space-y-4"
-      >
-          <JiraDeploymentToggle
-            value={deploymentType}
-            onChange={setDeploymentType}
-            showIcons
+      <form onSubmit={handleSave} className="max-h-[75vh] space-y-4 overflow-y-auto p-4">
+        <JiraDeploymentToggle value={deploymentType} onChange={setDeploymentType} showIcons />
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Jira Domain
+            </label>
+            <Input
+              type="text"
+              required
+              value={jiraDomain}
+              onChange={(e) => setJiraDomain(e.target.value)}
+              className="rounded-lg border border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+              Email
+            </label>
+            <Input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="rounded-lg border border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+            {deploymentType === "datacenter"
+              ? "Update Personal Access Token (leave blank to keep existing)"
+              : "Update API Token (leave blank to keep existing)"}
+          </label>
+          <div className="flex gap-2">
+            <Input
+              type="password"
+              placeholder={
+                deploymentType === "datacenter"
+                  ? "Enter new Personal Access Token"
+                  : "Enter new API token"
+              }
+              value={apiToken}
+              onChange={(e) => setApiToken(e.target.value)}
+              className="flex-1 rounded-lg border border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8"
+            />
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={handleTestToken}
+              disabled={testing || !apiToken.trim()}
+              className="shrink-0 rounded-lg border-transparent bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10"
+            >
+              {testing ? (
+                <IconLoader2 size={14} stroke={1.65} className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <IconPlug size={14} stroke={1.65} className="h-3.5 w-3.5" />
+              )}
+              {testing ? "Testing..." : "Test Connection"}
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+            HTTP / SOCKS Proxy URL (optional, e.g. SSH tunnel)
+          </label>
+          <Input
+            type="text"
+            placeholder="http://127.0.0.1:8888"
+            value={proxyUrl}
+            onChange={(e) => setProxyUrl(e.target.value)}
+            className="rounded-lg border border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8"
           />
+        </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Jira Domain
-              </label>
-              <Input
-                type="text"
-                required
-                value={jiraDomain}
-                onChange={(e) => setJiraDomain(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-                Email
-              </label>
-              <Input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              {deploymentType === "datacenter"
-                ? "Update Personal Access Token (leave blank to keep existing)"
-                : "Update API Token (leave blank to keep existing)"}
-            </label>
-            <div className="flex gap-2">
-              <Input
-                type="password"
-                placeholder={
-                  deploymentType === "datacenter"
-                    ? "Enter new Personal Access Token"
-                    : "Enter new API token"
-                }
-                value={apiToken}
-                onChange={(e) => setApiToken(e.target.value)}
-                className="flex-1"
-              />
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={handleTestToken}
-                disabled={testing || !apiToken.trim()}
-                className="shrink-0"
-              >
-                {testing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Plug className="h-3.5 w-3.5" />
-                )}
-                {testing ? "Testing..." : "Test Connection"}
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Projects
-            </label>
-            <div className="space-y-1.5 max-h-32 overflow-y-auto">
-              {projects.map((p) => {
-                const checked = activeProjectKey === p.projectKey;
-                return (
-                  <div
-                    key={p.projectKey}
-                    className={`flex items-center justify-between h-10 rounded-lg border px-3 text-sm transition-colors ${
-                      checked
-                        ? "border-brand-500/60 bg-brand-50/50 dark:border-brand-500/50 dark:bg-brand-950/30"
-                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-600"
-                    }`}
-                  >
-                    <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
-                      <input
-                        type="radio"
-                        name="active-project"
-                        checked={checked}
-                        onChange={() => setActiveProjectKey(p.projectKey)}
-                        className="peer sr-only"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500/25 ${
-                          checked
-                            ? "border-brand-500 bg-brand-500"
-                            : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950"
-                        }`}
-                      >
-                        {checked && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                        )}
-                      </span>
-                      <span className="font-medium text-slate-900 dark:text-slate-100 truncate">
-                        {p.projectKey}
-                      </span>
-                    </label>
-                    {projects.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveProject(p.projectKey)}
-                        className="text-slate-400 hover:text-red-500 transition-colors"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex gap-2">
-              <Input
-                type="text"
-                placeholder="Key (e.g. OPS)"
-                value={newProjectKey}
-                onChange={(e) => setNewProjectKey(e.target.value)}
-                className="flex-1"
-              />
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={handleAddProject}
-                className="shrink-0"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
-              Theme
-            </span>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  {
-                    value: "system",
-                    label: "System",
-                    icon: <Monitor className="h-3.5 w-3.5 text-slate-500 shrink-0" />,
-                  },
-                  {
-                    value: "light",
-                    label: "Light",
-                    icon: <Sun className="h-3.5 w-3.5 text-amber-500 shrink-0" />,
-                  },
-                  {
-                    value: "dark",
-                    label: "Dark",
-                    icon: <Moon className="h-3.5 w-3.5 text-indigo-400 shrink-0" />,
-                  },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setTheme(opt.value)}
-                  className={`h-9 rounded-lg border px-3 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors ${
-                    theme === opt.value
-                      ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300"
-                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-900"
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+            Projects
+          </label>
+          <div className="max-h-32 space-y-1.5 overflow-y-auto">
+            {projects.map((p) => {
+              const checked = activeProjectKey === p.projectKey;
+              return (
+                <div
+                  key={p.projectKey}
+                  className={`flex h-10 items-center justify-between rounded-lg border px-3 text-sm transition-colors ${
+                    checked
+                      ? "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                      : "border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8"
                   }`}
                 >
-                  {opt.icon}
-                  <span>{opt.label}</span>
-                </button>
-              ))}
-            </div>
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 select-none">
+                    <input
+                      type="radio"
+                      name="active-project"
+                      checked={checked}
+                      onChange={() => setActiveProjectKey(p.projectKey)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`peer- peer- flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                        checked
+                          ? "border-brand-500 bg-brand-500"
+                          : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-950"
+                      }`}
+                    >
+                      {checked && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                    </span>
+                    <span className="truncate font-medium text-slate-900 dark:text-slate-100">
+                      {p.projectKey}
+                    </span>
+                  </label>
+                  {projects.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveProject(p.projectKey)}
+                      className="text-slate-400 transition-colors hover:text-red-500"
+                    >
+                      <IconTrash size={14} stroke={1.65} className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
-          <ConnectionFeedbackBanner testResult={testResult} error={error} />
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <Button variant="secondary" size="md" onClick={onClose}>
-              Cancel
-            </Button>
+          <div className="flex gap-2">
+            <Input
+              type="text"
+              placeholder="Key (e.g. OPS)"
+              value={newProjectKey}
+              onChange={(e) => setNewProjectKey(e.target.value)}
+              className="flex-1 rounded-lg border border-transparent bg-black/4 hover:bg-black/6 dark:bg-white/6 dark:hover:bg-white/8"
+            />
             <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              disabled={saving}
+              variant="secondary"
+              size="lg"
+              onClick={handleAddProject}
+              className="shrink-0 rounded-lg border-transparent bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10"
             >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Save Changes
+              <IconPlus size={14} stroke={1.65} className="h-3.5 w-3.5" /> Add
             </Button>
           </div>
-        </form>
+        </div>
+
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+            Theme
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                {
+                  value: "system",
+                  label: "System",
+                  icon: (
+                    <IconDeviceDesktop
+                      size={14}
+                      stroke={1.65}
+                      className="h-3.5 w-3.5 shrink-0 text-slate-500"
+                    />
+                  ),
+                },
+                {
+                  value: "light",
+                  label: "Light",
+                  icon: (
+                    <IconSun
+                      size={14}
+                      stroke={1.65}
+                      className="h-3.5 w-3.5 shrink-0 text-amber-500"
+                    />
+                  ),
+                },
+                {
+                  value: "dark",
+                  label: "Dark",
+                  icon: (
+                    <IconMoon
+                      size={14}
+                      stroke={1.65}
+                      className="h-3.5 w-3.5 shrink-0 text-indigo-400"
+                    />
+                  ),
+                },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setTheme(opt.value)}
+                className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors ${
+                  theme === opt.value
+                    ? "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                    : "border-transparent bg-black/4 text-black/70 hover:bg-black/6 dark:bg-white/6 dark:text-white/75 dark:hover:bg-white/8"
+                }`}
+              >
+                {opt.icon}
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <ConnectionFeedbackBanner testResult={testResult} error={error} />
+
+        <div className="flex justify-end gap-2 border-t border-black/6 pt-2 dark:border-white/8">
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={onClose}
+            className="rounded-lg border-transparent bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10"
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" size="md" disabled={saving}>
+            {saving && <IconLoader2 size={14} stroke={1.65} className="h-3.5 w-3.5 animate-spin" />}
+            Save Changes
+          </Button>
+        </div>
+      </form>
     </Modal>
   );
 }

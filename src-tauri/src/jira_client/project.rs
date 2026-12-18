@@ -1,6 +1,4 @@
-use super::cache::{
-    get_custom_fields, get_myself_cached, get_project_cached, get_statuses_cached,
-};
+use super::cache::{get_custom_fields, get_myself_cached, get_project_cached, get_statuses_cached};
 use super::http::{api_version, search_path, send_json};
 use super::models::{
     BootstrapData, JiraEpic, JiraIssue, JiraSprint, JiraUser, TestConnectionResult,
@@ -522,8 +520,22 @@ pub async fn fetch_project_bootstrap(
 
     let (myself_res, project, statuses_res, custom_fields, sprints, epics) = tokio::join!(
         get_myself_cached(client, &domain, deployment_type, email, api_token),
-        get_project_cached(client, &domain, deployment_type, email, api_token, project_key),
-        get_statuses_cached(client, &domain, deployment_type, email, api_token, project_key),
+        get_project_cached(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            project_key
+        ),
+        get_statuses_cached(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            project_key
+        ),
         get_custom_fields(client, &domain, deployment_type, email, api_token),
         fetch_board_sprints(
             client,
@@ -533,7 +545,14 @@ pub async fn fetch_project_bootstrap(
             api_token,
             project_key,
         ),
-        fetch_project_epics(client, &domain, deployment_type, email, api_token, project_key)
+        fetch_project_epics(
+            client,
+            &domain,
+            deployment_type,
+            email,
+            api_token,
+            project_key
+        )
     );
 
     let (sprint_field_id, story_points_field_id, epic_link_field_id) = custom_fields;
@@ -773,11 +792,7 @@ pub async fn search_assignable_users(
     let json = send_json(client.get(url), deployment_type, email, api_token).await?;
     let users = json
         .as_array()
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|u| parse_myself(u).ok())
-                .collect()
-        })
+        .map(|arr| arr.iter().filter_map(|u| parse_myself(u).ok()).collect())
         .unwrap_or_default();
     Ok(users)
 }

@@ -1,13 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
 import { SettingsModal } from "../components/SettingsModal";
 import * as tauri from "../lib/tauri";
 import type { AppConfig } from "../types/config";
 
 vi.mock("../lib/tauri", async () => {
-  const actual = await vi.importActual<typeof import("../lib/tauri")>(
-    "../lib/tauri",
-  );
+  const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
     saveConfig: vi.fn(),
@@ -34,9 +33,7 @@ describe("SettingsModal", () => {
     const onSaved = vi.fn();
     const onClose = vi.fn();
 
-    render(
-      <SettingsModal config={BASE_CONFIG} onClose={onClose} onSaved={onSaved} />,
-    );
+    render(<SettingsModal config={BASE_CONFIG} onClose={onClose} onSaved={onSaved} />);
 
     const emailInput = screen.getByDisplayValue("old@acme.com");
     fireEvent.change(emailInput, { target: { value: "new@acme.com" } });
@@ -47,9 +44,7 @@ describe("SettingsModal", () => {
         expect.objectContaining({ email: "new@acme.com" }),
         undefined,
       );
-      expect(onSaved).toHaveBeenCalledWith(
-        expect.objectContaining({ email: "new@acme.com" }),
-      );
+      expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ email: "new@acme.com" }));
       expect(onClose).toHaveBeenCalled();
     });
   });
