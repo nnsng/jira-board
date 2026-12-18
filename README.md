@@ -1,6 +1,6 @@
 # JiraBoard
 
-A fast, lightweight Windows 11 desktop app for managing Jira projects, built with **Tauri v2**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
+A fast, lightweight Windows 11 & macOS desktop app for managing Jira projects, built with **Tauri v2**, **React 19**, **TypeScript**, and **Tailwind CSS v4**.
 
 ## Features
 
@@ -20,10 +20,10 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 - **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, priority, and epic with searchable filter menus; filters persist per project and view.
 - **Command Palette (`Ctrl+K`)**: Search issues, switch projects or views, toggle themes, quick-create issues, or update status/priority/assignee on the selected issue.
 - **Multi-Project Support**: Switch between configured Jira projects from the sidebar or with `Ctrl+1..9`.
-- **Native Windows Desktop Experience**:
-  - Custom frameless window with integrated window controls.
+- **Native Desktop Experience (Windows & macOS)**:
+  - Custom frameless window on Windows and unified translucent sidebar/titlebar on macOS.
   - **System Tray** integration: closing the window hides it to the tray; left-click to restore or quit from the tray menu.
-  - **Single Instance**: Enforces a single instance per build type—re-launching focuses the existing window, while development builds (`JiraBoard [DEV]` with a `DEV` icon badge and `com.dxc.snguyen70.jiraboard.dev` identifier) run side-by-side with release builds.
+  - **Single Instance**: Enforces a single instance per build type—re-launching focuses the existing window, while development builds (`JiraBoard [DEV]` with a `DEV` icon badge) run side-by-side with release builds.
   - **Light / Dark / System** theme support.
 
 ## Tech Stack
@@ -37,7 +37,8 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 
 - **Node.js** (LTS recommended) & **npm**
 - **Rust & Cargo** (via [rustup](https://rustup.rs/))
-- **Microsoft Edge WebView2** & **Visual Studio C++ Build Tools** (per [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/))
+- **Windows**: Microsoft Edge WebView2 & Visual Studio C++ Build Tools (per [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/))
+- **macOS**: Xcode Command Line Tools (`xcode-select --install`)
 
 ## Getting Started
 
@@ -67,20 +68,22 @@ npm run dev
 npm run build
 ```
 
-- Build the Windows NSIS installer (`.exe`) with Tauri:
+- Build the native installer/bundle with Tauri (`.exe` NSIS on Windows, `.app`/`.dmg` on macOS):
 
 ```bash
 npm run tauri build
 ```
 
-The installer output is generated under `src-tauri/target/release/bundle/nsis/`.
+The bundle output is generated under `src-tauri/target/release/bundle/`.
 
-- Interactive target build (and optional `--install` flag):
+- Interactive target build (`mac-arm64`, `mac-x64`, `win-x64`, `win-arm64`, with optional `--install` flag):
 
 ```bash
 npm run build:app
 npm run build:app -- --install
 ```
+
+- **Automated CI & Releases**: Pushing to `main` runs frontend & Rust checks ([.github/workflows/ci.yml](.github/workflows/ci.yml)). Triggering **Actions → Release → Run workflow** ([.github/workflows/release.yml](.github/workflows/release.yml)) bumps the version, tags, builds `mac-arm64` / `win-x64` / `win-arm64`, and publishes a GitHub Release.
 
 ## SSH Reverse Proxy Tunnel
 

@@ -206,15 +206,15 @@ pub fn run() {
     builder
         .manage(HttpState::new().expect("Failed to build reqwest client"))
         .setup(|app| {
-            let open_item = MenuItem::with_id(app, "open", "Open JiraBoard", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
-
             let app_label = if cfg!(debug_assertions) {
                 "JiraBoard [DEV]"
             } else {
                 "JiraBoard"
             };
+            let open_item =
+                MenuItem::with_id(app, "open", format!("Open {app_label}"), true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
             #[cfg(debug_assertions)]
             let app_icon = app.default_window_icon().map(add_dev_badge);
             #[cfg(not(debug_assertions))]
