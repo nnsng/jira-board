@@ -69,7 +69,7 @@ export function ShortcutsModal({ onClose }: ShortcutsModalProps) {
       onClose={onClose}
       closeLabel="Close shortcuts"
     >
-      <div className="max-h-[70vh] space-y-5 overflow-y-auto p-4">
+      <div className="max-h-[70vh] space-y-5 overflow-y-auto p-4 select-none">
         {shortcutGroups.map((group) => (
           <section key={group.title} className="space-y-2">
             <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400">

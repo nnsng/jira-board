@@ -79,7 +79,7 @@ export function SubtaskProgressPill({
   return (
     <span
       title={title ?? `${doneCount}/${totalCount} subtasks done`}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${colorClass}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap select-none ${colorClass}`}
     >
       {content}
     </span>

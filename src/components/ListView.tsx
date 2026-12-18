@@ -180,7 +180,7 @@ export const ListView = memo(function ListView({
   }, [issues]);
 
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto bg-[#f7f7f9] p-4 dark:bg-[#1c1c1e]">
+    <div className="flex-1 space-y-4 overflow-y-auto bg-[#f7f7f9] p-4 select-none dark:bg-[#1c1c1e]">
       {!hideToolbar && (
         <div className="flex items-center justify-between">
           <span className="text-sm text-slate-500 dark:text-slate-400">

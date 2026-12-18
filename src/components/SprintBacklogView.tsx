@@ -150,7 +150,7 @@ export const SprintBacklogView = memo(function SprintBacklogView({
   const showBacklog = !selectedSprintId || selectedSprintId === "__backlog__";
 
   return (
-    <div className="flex-1 space-y-4 overflow-y-auto bg-[#f7f7f9] p-4 dark:bg-[#1c1c1e]">
+    <div className="flex-1 space-y-4 overflow-y-auto bg-[#f7f7f9] p-4 select-none dark:bg-[#1c1c1e]">
       {sprintGroups.map(({ sprint, items }) => {
         const sectionKey = `sprint-${sprint.id}`;
         const isCollapsed = Boolean(collapsedSections[sectionKey]);

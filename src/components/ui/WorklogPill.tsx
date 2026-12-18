@@ -45,7 +45,7 @@ export function WorklogPill({ timeTracking }: WorklogPillProps) {
   return (
     <span
       title={meta.tooltip}
-      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums ${meta.pillClass}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums select-none ${meta.pillClass}`}
     >
       <IconClock size={12} stroke={1.65} className={`h-3 w-3 shrink-0 ${meta.iconClass}`} />
       {timeTracking.timeSpent ?? "0m"}
