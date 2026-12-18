@@ -151,6 +151,65 @@ pub(super) async fn send_empty(
     Ok(())
 }
 
+pub(super) fn validate_https_media_url(url: &str) -> Result<(), AppError> {
+    let trimmed = url.trim();
+    let rest = trimmed
+        .strip_prefix("https://")
+        .ok_or_else(|| AppError::JiraValidationError {
+            status: 400,
+            message: "Only https:// media URLs are allowed.".into(),
+        })?;
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err(AppError::JiraValidationError {
+            status: 400,
+            message: "Invalid media URL.".into(),
+        });
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return Err(AppError::JiraValidationError {
+            status: 400,
+            message: "Invalid media URL host.".into(),
+        });
+    }
+    let host = if let Some(after_bracket) = authority.strip_prefix('[') {
+        after_bracket.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    let lower = host.to_ascii_lowercase();
+    if lower.is_empty() || lower == "localhost" || lower.ends_with(".localhost") {
+        return Err(AppError::JiraValidationError {
+            status: 400,
+            message: "Localhost media URLs are not allowed.".into(),
+        });
+    }
+    if let Ok(ip) = lower.parse::<std::net::IpAddr>() {
+        let blocked = match ip {
+            std::net::IpAddr::V4(v4) => {
+                v4.is_loopback()
+                    || v4.is_private()
+                    || v4.is_link_local()
+                    || v4.is_unspecified()
+                    || v4.is_broadcast()
+            }
+            std::net::IpAddr::V6(v6) => {
+                v6.is_loopback()
+                    || v6.is_unspecified()
+                    || (v6.segments()[0] & 0xfe00) == 0xfc00
+                    || (v6.segments()[0] & 0xffc0) == 0xfe80
+            }
+        };
+        if blocked {
+            return Err(AppError::JiraValidationError {
+                status: 400,
+                message: "Private network media URLs are not allowed.".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn fetch_binary_with_content_type(
     client: &Client,
     jira_domain: &str,
@@ -158,7 +217,9 @@ pub(super) async fn fetch_binary_with_content_type(
     email: &str,
     api_token: &str,
     url: &str,
+    max_bytes: usize,
 ) -> Result<(Vec<u8>, String), AppError> {
+    validate_https_media_url(url)?;
     let domain = normalize_domain(jira_domain);
     let expected_prefix = format!("https://{domain}/");
     let mut req = client.get(url);
@@ -169,13 +230,22 @@ pub(super) async fn fetch_binary_with_content_type(
             auth_header_value(deployment_type, email, api_token),
         );
     }
-    let resp = req
+    let mut resp = req
         .send()
         .await
         .map_err(|e| AppError::NetworkError(format!("Failed to fetch binary: {e}")))?;
 
     if !resp.status().is_success() {
         return Err(classify_http_error(resp.status(), ""));
+    }
+
+    if let Some(len) = resp.content_length() {
+        if len > max_bytes as u64 {
+            return Err(AppError::JiraValidationError {
+                status: 413,
+                message: format!("File is too large (max {} MB).", max_bytes / (1024 * 1024)),
+            });
+        }
     }
 
     let content_type = resp
@@ -186,14 +256,25 @@ pub(super) async fn fetch_binary_with_content_type(
         .split(';')
         .next()
         .unwrap_or("application/octet-stream")
-        .to_string();
+        .trim()
+        .to_ascii_lowercase();
 
-    let bytes = resp
-        .bytes()
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| AppError::NetworkError(format!("Failed to read bytes: {e}")))?;
+        .map_err(|e| AppError::NetworkError(format!("Failed to read bytes: {e}")))?
+    {
+        if bytes.len() + chunk.len() > max_bytes {
+            return Err(AppError::JiraValidationError {
+                status: 413,
+                message: format!("File is too large (max {} MB).", max_bytes / (1024 * 1024)),
+            });
+        }
+        bytes.extend_from_slice(&chunk);
+    }
 
-    Ok((bytes.to_vec(), content_type))
+    Ok((bytes, content_type))
 }
 
 #[cfg(test)]
@@ -225,5 +306,21 @@ mod tests {
             classify_http_error(StatusCode::BAD_GATEWAY, "upstream error"),
             AppError::NetworkError(_)
         ));
+    }
+
+    #[test]
+    fn validates_https_media_urls_against_ssrf() {
+        assert!(
+            validate_https_media_url("https://acme.atlassian.net/secure/attachment/1/img.png")
+                .is_ok()
+        );
+        assert!(validate_https_media_url("http://acme.atlassian.net/img.png").is_err());
+        assert!(validate_https_media_url("https://localhost/img.png").is_err());
+        assert!(validate_https_media_url("https://127.0.0.1:8080/img.png").is_err());
+        assert!(validate_https_media_url("https://169.254.169.254/latest/meta-data").is_err());
+        assert!(validate_https_media_url("https://10.0.0.1/secret").is_err());
+        assert!(validate_https_media_url("https://192.168.1.1/secret").is_err());
+        assert!(validate_https_media_url("https://[::1]/secret").is_err());
+        assert!(validate_https_media_url("https://user@evil.com/img.png").is_err());
     }
 }

@@ -539,15 +539,37 @@ pub async fn fetch_sprint_issues(
     .await
 }
 
-#[tauri::command]
-pub fn open_external_url(url: String) -> Result<(), AppError> {
+fn validate_external_url(url: &str) -> Result<&str, AppError> {
     let trimmed = url.trim();
-    if !trimmed.starts_with("https://") && !trimmed.starts_with("http://") {
-        return Err(AppError::JiraValidationError {
+    let rest = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .ok_or_else(|| AppError::JiraValidationError {
             status: 400,
             message: "Only http:// and https:// URLs can be opened externally.".into(),
+        })?;
+    if trimmed
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '`'))
+    {
+        return Err(AppError::JiraValidationError {
+            status: 400,
+            message: "External URL contains invalid characters.".into(),
         });
     }
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if host.is_empty() {
+        return Err(AppError::JiraValidationError {
+            status: 400,
+            message: "External URL must include a host.".into(),
+        });
+    }
+    Ok(trimmed)
+}
+
+#[tauri::command]
+pub fn open_external_url(url: String) -> Result<(), AppError> {
+    let trimmed = validate_external_url(&url)?;
 
     #[cfg(target_os = "windows")]
     {
@@ -571,4 +593,20 @@ pub fn open_external_url(url: String) -> Result<(), AppError> {
     Err(AppError::IoError(
         "Opening external URLs is only supported on Windows and macOS.".into(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_external_url;
+
+    #[test]
+    fn validates_external_urls() {
+        assert!(validate_external_url("https://acme.atlassian.net/browse/PROJ-1").is_ok());
+        assert!(validate_external_url("http://localhost:3000").is_ok());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("file:///C:/Windows/System32/calc.exe").is_err());
+        assert!(validate_external_url("https://example.com/a b").is_err());
+        assert!(validate_external_url("https://example.com/\"test").is_err());
+        assert!(validate_external_url("https://").is_err());
+    }
 }

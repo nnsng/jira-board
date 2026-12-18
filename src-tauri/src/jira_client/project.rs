@@ -4,7 +4,7 @@ use super::models::{
     BootstrapData, JiraEpic, JiraIssue, JiraSprint, JiraUser, TestConnectionResult,
 };
 use super::parsers::{parse_epics, parse_issues_search, parse_myself, parse_sprint_value};
-use crate::config::{normalize_domain, DeploymentType};
+use crate::config::{normalize_domain, validate_domain, DeploymentType};
 use crate::error::AppError;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::Client;
@@ -18,12 +18,9 @@ pub async fn test_connection(
     email: &str,
     api_token: &str,
 ) -> Result<TestConnectionResult, AppError> {
-    let domain = normalize_domain(jira_domain);
+    let domain = validate_domain(jira_domain)?;
     let email_required = matches!(deployment_type, DeploymentType::Cloud);
-    if domain.is_empty()
-        || api_token.trim().is_empty()
-        || (email_required && email.trim().is_empty())
-    {
+    if api_token.trim().is_empty() || (email_required && email.trim().is_empty()) {
         return Err(AppError::JiraValidationError {
             status: 400,
             message: "Jira domain, credentials, and API token are required.".into(),

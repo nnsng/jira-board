@@ -5,7 +5,7 @@ A fast, lightweight Windows 11 desktop app for managing Jira projects, built wit
 ## Features
 
 - **Jira Cloud & Data Center Support**: Supports both Jira Cloud (API Token) and Data Center / Server (PAT) and connects directly via the Jira REST API.
-- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** (via `keyring`), preserved across email updates in Settings, and never written to `config.json` on disk.
+- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** / macOS Keychain (via `keyring`), preserved across email updates in Settings, and never written to `config.json` on disk (`config.json` uses `0600` permissions on Unix/macOS). Media previews and external URLs are validated against SSRF, oversized downloads, and unsafe MIME types.
 - **Multiple Workspace Views**:
   - **Board**: Kanban board with workflow-ordered status columns, Story swimlanes preserving Jira subtask order, and quick status transitions.
   - **Sprint & Backlog**: Manage active/future sprints and project backlog, dynamically reloading issues when switching sprints in Jira rank order.
@@ -97,6 +97,12 @@ Or pass the target and port directly:
 ```bash
 npm run tunnel -- -t <local_user>@<local_ip> -p 8888
 ```
+
+By default, [scripts/proxy.mjs](scripts/proxy.mjs) blocks loopback/private network targets and restricts forwarding to ports `443,80`. You can further lock it down in `.env`:
+
+- `PROXY_ALLOWED_HOSTS`: comma-separated host allowlist (supports `*.domain.com` wildcards)
+- `PROXY_ALLOWED_PORTS`: comma-separated allowed target ports (default: `443,80`)
+- `PROXY_TOKEN`: optional bearer/basic token required via `Proxy-Authorization`
 
 See [docs/ssh-proxy-tunnel.md](docs/ssh-proxy-tunnel.md) for the full setup and troubleshooting guide.
 

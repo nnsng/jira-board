@@ -4,6 +4,24 @@ use crate::error::AppError;
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use reqwest::Client;
 
+const MAX_ATTACHMENT_BYTES: usize = 50 * 1024 * 1024;
+const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
+
+pub(super) fn is_safe_raster_image_mime(content_type: &str) -> bool {
+    matches!(
+        content_type,
+        "image/png"
+            | "image/jpeg"
+            | "image/jpg"
+            | "image/webp"
+            | "image/gif"
+            | "image/avif"
+            | "image/bmp"
+            | "image/x-icon"
+            | "image/vnd.microsoft.icon"
+    )
+}
+
 pub async fn fetch_attachment_bytes(
     client: &Client,
     jira_domain: &str,
@@ -19,12 +37,11 @@ pub async fn fetch_attachment_bytes(
         email,
         api_token,
         attachment_url,
+        MAX_ATTACHMENT_BYTES,
     )
     .await?;
     Ok(bytes)
 }
-
-const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
 
 pub async fn fetch_avatar_data_url(
     client: &Client,
@@ -41,14 +58,30 @@ pub async fn fetch_avatar_data_url(
         email,
         api_token,
         avatar_url,
+        MAX_AVATAR_BYTES,
     )
     .await?;
-    if bytes.len() > MAX_AVATAR_BYTES {
+    if !is_safe_raster_image_mime(&content_type) {
         return Err(AppError::JiraValidationError {
-            status: 413,
-            message: "Image is too large to preview (max 2 MB).".into(),
+            status: 415,
+            message: format!("Unsupported image content type: {content_type}"),
         });
     }
     let b64 = BASE64.encode(&bytes);
     Ok(format!("data:{content_type};base64,{b64}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_safe_raster_image_mime;
+
+    #[test]
+    fn restricts_avatar_mime_types() {
+        assert!(is_safe_raster_image_mime("image/png"));
+        assert!(is_safe_raster_image_mime("image/jpeg"));
+        assert!(is_safe_raster_image_mime("image/webp"));
+        assert!(!is_safe_raster_image_mime("image/svg+xml"));
+        assert!(!is_safe_raster_image_mime("text/html"));
+        assert!(!is_safe_raster_image_mime("application/octet-stream"));
+    }
 }

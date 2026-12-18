@@ -56,6 +56,21 @@ pub fn normalize_domain(domain: &str) -> String {
         .to_string()
 }
 
+pub fn validate_domain(domain: &str) -> Result<String, AppError> {
+    let normalized = normalize_domain(domain);
+    if normalized.is_empty()
+        || normalized
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace())
+        || normalized.contains(['/', '\\', '?', '#', '@'])
+    {
+        return Err(AppError::ConfigError(
+            "Invalid Jira domain: enter a hostname like company.atlassian.net".into(),
+        ));
+    }
+    Ok(normalized)
+}
+
 fn config_path(app: &tauri::AppHandle) -> Result<PathBuf, AppError> {
     let dir = app
         .path()
@@ -81,7 +96,7 @@ pub fn save_config_to_path(path: &Path, config: &AppConfig) -> Result<(), AppErr
             .map_err(|e| AppError::ConfigError(format!("Failed to create config dir: {e}")))?;
     }
     let mut normalized = config.clone();
-    normalized.jira_domain = normalize_domain(&normalized.jira_domain);
+    normalized.jira_domain = validate_domain(&normalized.jira_domain)?;
     normalized.proxy_url = normalized
         .proxy_url
         .as_deref()
@@ -92,6 +107,11 @@ pub fn save_config_to_path(path: &Path, config: &AppConfig) -> Result<(), AppErr
         .map_err(|e| AppError::ConfigError(format!("Failed to serialize config: {e}")))?;
     fs::write(path, json)
         .map_err(|e| AppError::ConfigError(format!("Failed to write config file: {e}")))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
     Ok(())
 }
 
@@ -172,5 +192,17 @@ mod tests {
         assert_eq!(loaded.theme, ThemeMode::Dark);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn validates_jira_domain() {
+        assert_eq!(
+            validate_domain("https://acme.atlassian.net/").unwrap(),
+            "acme.atlassian.net"
+        );
+        assert!(validate_domain("").is_err());
+        assert!(validate_domain("user@evil.com").is_err());
+        assert!(validate_domain("acme.atlassian.net/evil").is_err());
+        assert!(validate_domain("acme.atlassian.net?x=1").is_err());
     }
 }
