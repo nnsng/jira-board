@@ -15,6 +15,7 @@ on:
 
 jobs:
   prepare:
+    name: Bump version & tag
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,6 +60,7 @@ jobs:
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
   publish-tauri:
+    name: Build (${{ matrix.name }})
     needs: prepare
     permissions:
       contents: write

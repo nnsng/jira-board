@@ -10,6 +10,7 @@ on:
 
 jobs:
   frontend:
+    name: Frontend checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,6 +38,7 @@ jobs:
         run: npm test
 
   rust:
+    name: Rust checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
