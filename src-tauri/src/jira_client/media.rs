@@ -7,7 +7,7 @@ use reqwest::Client;
 const MAX_ATTACHMENT_BYTES: usize = 50 * 1024 * 1024;
 const MAX_AVATAR_BYTES: usize = 2 * 1024 * 1024;
 
-pub(super) fn is_safe_raster_image_mime(content_type: &str) -> bool {
+pub(super) fn is_safe_avatar_image_mime(content_type: &str) -> bool {
     matches!(
         content_type,
         "image/png"
@@ -19,6 +19,8 @@ pub(super) fn is_safe_raster_image_mime(content_type: &str) -> bool {
             | "image/bmp"
             | "image/x-icon"
             | "image/vnd.microsoft.icon"
+            // Safe when rendered via <img src="data:image/svg+xml;base64,..."> (scripts are disabled by browsers).
+            | "image/svg+xml"
     )
 }
 
@@ -61,7 +63,7 @@ pub async fn fetch_avatar_data_url(
         MAX_AVATAR_BYTES,
     )
     .await?;
-    if !is_safe_raster_image_mime(&content_type) {
+    if !is_safe_avatar_image_mime(&content_type) {
         return Err(AppError::JiraValidationError {
             status: 415,
             message: format!("Unsupported image content type: {content_type}"),
@@ -73,15 +75,15 @@ pub async fn fetch_avatar_data_url(
 
 #[cfg(test)]
 mod tests {
-    use super::is_safe_raster_image_mime;
+    use super::is_safe_avatar_image_mime;
 
     #[test]
     fn restricts_avatar_mime_types() {
-        assert!(is_safe_raster_image_mime("image/png"));
-        assert!(is_safe_raster_image_mime("image/jpeg"));
-        assert!(is_safe_raster_image_mime("image/webp"));
-        assert!(!is_safe_raster_image_mime("image/svg+xml"));
-        assert!(!is_safe_raster_image_mime("text/html"));
-        assert!(!is_safe_raster_image_mime("application/octet-stream"));
+        assert!(is_safe_avatar_image_mime("image/png"));
+        assert!(is_safe_avatar_image_mime("image/jpeg"));
+        assert!(is_safe_avatar_image_mime("image/webp"));
+        assert!(is_safe_avatar_image_mime("image/svg+xml"));
+        assert!(!is_safe_avatar_image_mime("text/html"));
+        assert!(!is_safe_avatar_image_mime("application/octet-stream"));
     }
 }
