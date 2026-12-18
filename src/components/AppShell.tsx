@@ -1,5 +1,4 @@
 import {
-  IconAlertTriangle,
   IconArrowsMaximize,
   IconArrowsMinimize,
   IconCircleCheck,
@@ -630,7 +629,9 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
               disabled={isFetching}
               title={
                 connectionState === "disconnected"
-                  ? "Disconnected — Click to retry"
+                  ? error
+                    ? `${error.kind}: ${error.message}\nClick to retry`
+                    : "Disconnected — Click to retry"
                   : connectionState === "syncing"
                     ? "Syncing with Jira..."
                     : "Connected — Click to sync"
@@ -678,38 +679,6 @@ export function AppShell({ config, onConfigUpdated }: AppShellProps) {
           />
 
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-white shadow-[0_1px_4px_rgba(0,0,0,0.08),0_0_0_1px_rgba(0,0,0,0.05)] dark:bg-[#232325] dark:shadow-[0_2px_8px_rgba(0,0,0,0.35),0_0_0_1px_rgba(255,255,255,0.08)]">
-            {error && (
-              <div
-                role="alert"
-                className="flex shrink-0 items-center justify-between gap-4 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
-              >
-                <div className="flex items-center gap-2">
-                  <IconAlertTriangle size={16} stroke={1.65} className="h-4 w-4 shrink-0" />
-                  <span>
-                    <strong>{error.kind}:</strong> {error.message}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {error.kind === "AuthError" && (
-                    <button
-                      type="button"
-                      onClick={() => setSettingsOpen(true)}
-                      className="rounded-md bg-amber-600 px-2.5 py-1 font-medium text-white hover:bg-amber-700"
-                    >
-                      Update API Token
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleManualSync}
-                    className="rounded-md border border-amber-400 px-2.5 py-1 font-medium hover:bg-amber-100 dark:border-amber-700 dark:hover:bg-amber-900"
-                  >
-                    Retry
-                  </button>
-                </div>
-              </div>
-            )}
-
             {data ? (
               <div className="relative flex min-h-0 flex-1 overflow-hidden">
                 <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
