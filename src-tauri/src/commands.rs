@@ -569,6 +569,7 @@ fn validate_external_url(url: &str) -> Result<&str, AppError> {
 
 #[tauri::command]
 pub fn open_external_url(url: String) -> Result<(), AppError> {
+    #[allow(unused_variables)]
     let trimmed = validate_external_url(&url)?;
 
     #[cfg(target_os = "windows")]
