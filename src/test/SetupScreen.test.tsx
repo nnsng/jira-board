@@ -8,6 +8,7 @@ vi.mock("../lib/tauri", async () => {
   const actual = await vi.importActual<typeof import("../lib/tauri")>("../lib/tauri");
   return {
     ...actual,
+    getSavedConfig: vi.fn().mockResolvedValue(null),
     testConnection: vi.fn(),
     saveConfig: vi.fn(),
   };
@@ -113,5 +114,48 @@ describe("SetupScreen", () => {
       "Enter your Personal Access Token",
     );
     expect(screen.getByLabelText("Jira Domain")).toHaveAttribute("placeholder", "jira.company.com");
+  });
+
+  it("pre-fills saved config and preserves projects and theme when re-entering token", async () => {
+    vi.mocked(tauri.getSavedConfig).mockResolvedValueOnce({
+      jiraDomain: "saved.atlassian.net",
+      deploymentType: "cloud",
+      email: "saved@acme.com",
+      projects: [{ projectKey: "PROJ" }, { projectKey: "OTHER" }],
+      activeProjectKey: "PROJ",
+      theme: "dark",
+      proxyUrl: "http://127.0.0.1:8888",
+    });
+    vi.mocked(tauri.saveConfig).mockResolvedValueOnce(undefined);
+    const onConfigured = vi.fn();
+
+    render(<SetupScreen onConfigured={onConfigured} />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Jira Domain")).toHaveValue("saved.atlassian.net");
+      expect(screen.getByLabelText("Email")).toHaveValue("saved@acme.com");
+      expect(screen.getByLabelText("Project Key")).toHaveValue("PROJ");
+      expect(screen.getByLabelText(/Proxy URL/i)).toHaveValue("http://127.0.0.1:8888");
+    });
+
+    fireEvent.change(screen.getByLabelText("Jira API Token"), {
+      target: { value: "new-token" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /save & connect/i }));
+
+    await waitFor(() => {
+      expect(tauri.saveConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          jiraDomain: "saved.atlassian.net",
+          email: "saved@acme.com",
+          projects: [{ projectKey: "PROJ" }, { projectKey: "OTHER" }],
+          activeProjectKey: "PROJ",
+          theme: "dark",
+          proxyUrl: "http://127.0.0.1:8888",
+        }),
+        "new-token",
+      );
+      expect(onConfigured).toHaveBeenCalledTimes(1);
+    });
   });
 });

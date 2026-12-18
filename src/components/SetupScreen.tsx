@@ -1,9 +1,9 @@
 import { IconLoader2, IconShieldCheck } from "@tabler/icons-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { cn } from "../lib/cn";
 import { isMacOS } from "../lib/platform";
-import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
+import { getSavedConfig, parseAppError, saveConfig, testConnection } from "../lib/tauri";
 import type { AppConfig, DeploymentType } from "../types/config";
 import type { AppError, TestConnectionResult } from "../types/jira";
 import { ConnectionFeedbackBanner, JiraDeploymentToggle } from "./JiraConnectionParts";
@@ -16,12 +16,33 @@ interface SetupScreenProps {
 }
 
 export function SetupScreen({ onConfigured }: SetupScreenProps) {
+  const [savedConfig, setSavedConfig] = useState<AppConfig | null>(null);
   const [jiraDomain, setJiraDomain] = useState("");
   const [deploymentType, setDeploymentType] = useState<DeploymentType>("cloud");
   const [email, setEmail] = useState("");
   const [apiToken, setApiToken] = useState("");
   const [projectKey, setProjectKey] = useState("");
   const [proxyUrl, setProxyUrl] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getSavedConfig()
+      .then((cfg) => {
+        if (!active || !cfg) return;
+        setSavedConfig(cfg);
+        setJiraDomain((prev) => prev || cfg.jiraDomain);
+        setDeploymentType(cfg.deploymentType ?? "cloud");
+        setEmail((prev) => prev || cfg.email);
+        setProjectKey((prev) => prev || cfg.activeProjectKey);
+        setProxyUrl((prev) => prev || cfg.proxyUrl || "");
+      })
+      .catch(() => {
+        // Ignore if no saved config is available
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,13 +76,19 @@ export function SetupScreen({ onConfigured }: SetupScreenProps) {
       return;
     }
 
+    const existingProjects = savedConfig?.projects ?? [];
+    const hasProject = existingProjects.some((p) => p.projectKey === normalizedKey);
+    const projects = hasProject
+      ? existingProjects
+      : [...existingProjects, { projectKey: normalizedKey }];
+
     const config: AppConfig = {
       jiraDomain: jiraDomain.trim(),
       deploymentType,
       email: email.trim(),
-      projects: [{ projectKey: normalizedKey }],
+      projects,
       activeProjectKey: normalizedKey,
-      theme: "system",
+      theme: savedConfig?.theme ?? "system",
       proxyUrl: proxyUrl.trim() || undefined,
     };
 

@@ -42,6 +42,10 @@ export async function getConfig(): Promise<AppConfig | null> {
   return invoke<AppConfig | null>("get_config");
 }
 
+export async function getSavedConfig(): Promise<AppConfig | null> {
+  return invoke<AppConfig | null>("get_saved_config");
+}
+
 export async function saveConfig(config: AppConfig, apiToken?: string): Promise<void> {
   return invoke<void>("save_config", { config, apiToken });
 }

@@ -92,12 +92,16 @@ pub fn get_config(app: tauri::AppHandle) -> Result<Option<AppConfig>, AppError> 
     let Some(cfg) = load_config(&app)? else {
         return Ok(None);
     };
-    // If no token is stored in Windows Credential Manager, treat as unconfigured (Spec 01: First Launch).
-    let token = load_api_token(&cfg.email)?;
-    if token.is_none() {
-        return Ok(None);
+    // If no token is stored (or Keychain access was invalidated on rebuild/upgrade), treat as needing setup.
+    match load_api_token(&cfg.email) {
+        Ok(Some(_)) => Ok(Some(cfg)),
+        Ok(None) | Err(_) => Ok(None),
     }
-    Ok(Some(cfg))
+}
+
+#[tauri::command]
+pub fn get_saved_config(app: tauri::AppHandle) -> Result<Option<AppConfig>, AppError> {
+    load_config(&app)
 }
 
 #[tauri::command]

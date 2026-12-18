@@ -300,6 +300,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_config,
+            commands::get_saved_config,
             commands::save_config,
             commands::test_connection,
             commands::fetch_project_bootstrap,
