@@ -1,31 +1,88 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Bump version, commit, and tag
+        id: resolve
+        run: |
+          VERSION=$(npm version "${{ inputs.bump }}" --no-git-tag-version | tr -d 'v')
+          export VERSION
+          node -e '
+            const fs = require("fs");
+            const v = process.env.VERSION;
+            const tauriPath = "src-tauri/tauri.conf.json";
+            const tauri = JSON.parse(fs.readFileSync(tauriPath, "utf8"));
+            tauri.version = v;
+            fs.writeFileSync(tauriPath, JSON.stringify(tauri, null, 2) + "\n");
+
+            const cargoPath = "src-tauri/Cargo.toml";
+            const cargo = fs.readFileSync(cargoPath, "utf8").replace(
+              /^version = ".*"$/m,
+              `version = "${v}"`
+            );
+            fs.writeFileSync(cargoPath, cargo);
+          '
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
+          git commit -m "chore(release): v${VERSION}"
+          git tag "v${VERSION}"
+          git push origin HEAD:main "v${VERSION}"
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: prepare
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
-            args: "--target aarch64-apple-darwin"
-          - platform: windows-latest
-            args: ""
-          - platform: windows-latest
-            args: "--target aarch64-pc-windows-msvc"
+          - name: mac-arm64
+            platform: macos-latest
+            args: "--target aarch64-apple-darwin --bundles dmg"
+          - name: win-x64
+            platform: windows-latest
+            args: "--bundles nsis"
+          - name: win-arm64
+            platform: windows-latest
+            args: "--target aarch64-pc-windows-msvc --bundles nsis"
 
     runs-on: ${{ matrix.platform }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -41,6 +98,7 @@ jobs:
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
+          prefix-key: "v0-${{ matrix.name }}"
           workspaces: "./src-tauri -> target"
 
       - name: Install frontend dependencies
@@ -51,9 +109,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "JiraBoard ${{ github.ref_name }}"
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: "JiraBoard ${{ needs.prepare.outputs.tag }}"
           releaseBody: "See the assets to download and install JiraBoard."
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
