@@ -20,6 +20,7 @@ import type {
   IssueDetails,
   JiraComment,
   JiraIssue,
+  JiraTimeTracking,
   JiraWorklog,
   PartialIssueFields,
   WorklogPayload,
@@ -31,6 +32,24 @@ interface UpdateIssueVars {
   issueKey: string;
   fields: PartialIssueFields;
   optimisticPatch?: Partial<JiraIssue>;
+}
+
+function patchTimeTracking(
+  prev: JiraTimeTracking | undefined,
+  fields: PartialIssueFields,
+): JiraTimeTracking | undefined {
+  if (fields.originalEstimate === undefined && fields.remainingEstimate === undefined) {
+    return prev;
+  }
+  return {
+    ...prev,
+    ...(fields.originalEstimate !== undefined
+      ? { originalEstimate: fields.originalEstimate ?? undefined }
+      : {}),
+    ...(fields.remainingEstimate !== undefined
+      ? { remainingEstimate: fields.remainingEstimate ?? undefined }
+      : {}),
+  };
 }
 
 export function useUpdateIssue(projectKey: string, onErrorToast: (message: string) => void) {
@@ -48,8 +67,10 @@ export function useUpdateIssue(projectKey: string, onErrorToast: (message: strin
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<BootstrapData>(queryKey);
       const detailsKey = issueDetailsQueryKey(issueKey);
+      const hasTimeTrackingUpdate =
+        fields.originalEstimate !== undefined || fields.remainingEstimate !== undefined;
       const previousDetails =
-        fields.description !== undefined
+        fields.description !== undefined || hasTimeTrackingUpdate
           ? queryClient.getQueryData<IssueDetails>(detailsKey)
           : undefined;
       if (previous) {
@@ -70,14 +91,25 @@ export function useUpdateIssue(projectKey: string, onErrorToast: (message: strin
               ...(fields.storyPoints !== undefined
                 ? { storyPoints: fields.storyPoints ?? undefined }
                 : {}),
+              ...(hasTimeTrackingUpdate
+                ? { timeTracking: patchTimeTracking(issue.timeTracking, fields) }
+                : {}),
               ...optimisticPatch,
             };
           }),
         });
       }
-      if (fields.description !== undefined) {
+      if (fields.description !== undefined || hasTimeTrackingUpdate) {
         queryClient.setQueryData<IssueDetails>(detailsKey, (prev) =>
-          prev ? { ...prev, description: fields.description } : prev,
+          prev
+            ? {
+                ...prev,
+                ...(fields.description !== undefined ? { description: fields.description } : {}),
+                ...(hasTimeTrackingUpdate
+                  ? { timeTracking: patchTimeTracking(prev.timeTracking, fields) }
+                  : {}),
+              }
+            : prev,
         );
       }
       return { previous, previousDetails };
@@ -94,6 +126,12 @@ export function useUpdateIssue(projectKey: string, onErrorToast: (message: strin
     onSettled: () => {},
     onSuccess: (_data, vars) => {
       void syncSingleIssueInBootstrap(queryClient, vars.issueKey);
+      if (
+        vars.fields.originalEstimate !== undefined ||
+        vars.fields.remainingEstimate !== undefined
+      ) {
+        void syncWorklogsAndTimeTracking(queryClient, vars.issueKey);
+      }
     },
   });
 }

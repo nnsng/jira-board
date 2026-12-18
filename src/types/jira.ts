@@ -162,6 +162,8 @@ export interface PartialIssueFields {
   epicKey?: string | null;
   storyPoints?: number | null;
   sprintId?: number | null;
+  originalEstimate?: string | null;
+  remainingEstimate?: string | null;
 }
 
 export interface CreateIssuePayload {

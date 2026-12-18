@@ -40,6 +40,10 @@ interface WorklogTabProps {
   onAddWorklog?: (payload: WorklogPayload) => Promise<void>;
   onUpdateWorklog?: (worklogId: string, payload: WorklogPayload) => Promise<void>;
   onDeleteWorklog?: (worklogId: string) => Promise<void>;
+  onUpdateTimeTracking?: (fields: {
+    originalEstimate?: string | null;
+    remainingEstimate?: string | null;
+  }) => void;
 }
 
 export function WorklogTab({
@@ -55,6 +59,7 @@ export function WorklogTab({
   onAddWorklog,
   onUpdateWorklog,
   onDeleteWorklog,
+  onUpdateTimeTracking,
 }: WorklogTabProps) {
   const [startedInput, setStartedInput] = useState(() => toLocalDateTimeInputValue(new Date()));
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +74,12 @@ export function WorklogTab({
   // Delete confirmation state
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Time tracking (estimate & remaining) edit state
+  const [editingTimeTracking, setEditingTimeTracking] = useState(false);
+  const [origEstimateInput, setOrigEstimateInput] = useState("");
+  const [remEstimateInput, setRemEstimateInput] = useState("");
+  const [timeTrackingError, setTimeTrackingError] = useState<string | null>(null);
 
   const totalLoggedSeconds =
     timeTracking?.timeSpentSeconds ?? worklogs.reduce((acc, w) => acc + w.timeSpentSeconds, 0);
@@ -140,6 +151,36 @@ export function WorklogTab({
     }
   }
 
+  function startEditTimeTracking() {
+    setOrigEstimateInput(timeTracking?.originalEstimate ?? "");
+    setRemEstimateInput(timeTracking?.remainingEstimate ?? "");
+    setTimeTrackingError(null);
+    setEditingTimeTracking(true);
+  }
+
+  function handleSaveTimeTracking() {
+    if (!onUpdateTimeTracking) return;
+    const trimmedOrig = origEstimateInput.trim();
+    const trimmedRem = remEstimateInput.trim();
+    if (
+      (trimmedOrig && !isValidJiraDuration(trimmedOrig)) ||
+      (trimmedRem && !isValidJiraDuration(trimmedRem))
+    ) {
+      setTimeTrackingError("Use Jira format like 1h 30m, 45m, or 1d (or leave blank to clear).");
+      return;
+    }
+    const prevOrig = timeTracking?.originalEstimate ?? "";
+    const prevRem = timeTracking?.remainingEstimate ?? "";
+    const patch: { originalEstimate?: string | null; remainingEstimate?: string | null } = {};
+    if (trimmedOrig !== prevOrig) patch.originalEstimate = trimmedOrig || null;
+    if (trimmedRem !== prevRem) patch.remainingEstimate = trimmedRem || null;
+    if (Object.keys(patch).length > 0) {
+      onUpdateTimeTracking(patch);
+    }
+    setTimeTrackingError(null);
+    setEditingTimeTracking(false);
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {/* Time Tracking Summary */}
@@ -152,26 +193,109 @@ export function WorklogTab({
               {loggedLabel}
             </strong>
           </span>
-          <div className="flex items-center gap-3">
-            {timeTracking?.remainingEstimate && (
+          <div className="flex items-center gap-2">
+            {(timeTracking?.remainingEstimate || onUpdateTimeTracking) && (
               <span>
                 Remaining:{" "}
                 <strong className="text-slate-800 dark:text-slate-200">
-                  {timeTracking.remainingEstimate}
+                  {timeTracking?.remainingEstimate ?? "—"}
                 </strong>
               </span>
             )}
-            {timeTracking?.originalEstimate && (
+            {(timeTracking?.originalEstimate || onUpdateTimeTracking) && (
               <span>
                 Estimate:{" "}
                 <strong className="text-slate-800 dark:text-slate-200">
-                  {timeTracking.originalEstimate}
+                  {timeTracking?.originalEstimate ?? "—"}
                 </strong>
               </span>
+            )}
+            {onUpdateTimeTracking && !editingTimeTracking && (
+              <button
+                type="button"
+                title="Edit estimate and remaining"
+                aria-label="Edit estimate and remaining"
+                onClick={startEditTimeTracking}
+                className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <IconPencil size={13} stroke={1.65} className="h-3.5 w-3.5" />
+              </button>
             )}
           </div>
         </div>
         <TimeTrackingBar progressPct={progressPct} isOverEstimate={isOverEstimate} />
+        {editingTimeTracking && (
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Original Estimate
+                </label>
+                <Input
+                  size="sm"
+                  aria-label="Original Estimate"
+                  placeholder="e.g. 4h"
+                  value={origEstimateInput}
+                  onChange={(e) => {
+                    setOrigEstimateInput(e.target.value);
+                    if (timeTrackingError) setTimeTrackingError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSaveTimeTracking();
+                    } else if (e.key === "Escape") {
+                      setEditingTimeTracking(false);
+                    }
+                  }}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Remaining
+                </label>
+                <Input
+                  size="sm"
+                  aria-label="Remaining Estimate"
+                  placeholder="e.g. 2h 30m"
+                  value={remEstimateInput}
+                  onChange={(e) => {
+                    setRemEstimateInput(e.target.value);
+                    if (timeTrackingError) setTimeTrackingError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSaveTimeTracking();
+                    } else if (e.key === "Escape") {
+                      setEditingTimeTracking(false);
+                    }
+                  }}
+                />
+              </div>
+            </div>
+            {timeTrackingError && (
+              <p className="text-xs text-red-600 dark:text-red-400">{timeTrackingError}</p>
+            )}
+            <div className="flex justify-end gap-1.5">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setTimeTrackingError(null);
+                  setEditingTimeTracking(false);
+                }}
+              >
+                <IconX size={14} stroke={1.65} className="h-3.5 w-3.5" />
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleSaveTimeTracking}>
+                <IconCheck size={14} stroke={1.65} className="h-3.5 w-3.5" />
+                Save
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Worklog List */}

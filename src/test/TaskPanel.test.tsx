@@ -551,4 +551,62 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
       }),
     });
   });
+
+  it("validates and saves edited original estimate and remaining estimate", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const onUpdateIssue = vi.fn();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={onUpdateIssue}
+          onAddComment={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Worklog/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Initial investigation")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByLabelText("Edit estimate and remaining"));
+
+    const origInput = screen.getByLabelText("Original Estimate");
+    const remInput = screen.getByLabelText("Remaining Estimate");
+    expect(origInput).toHaveValue("4h");
+    expect(remInput).toHaveValue("2h 30m");
+
+    // Invalid format shows error and does not save
+    fireEvent.change(origInput, { target: { value: "invalid" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByText(/Use Jira format/i)).toBeInTheDocument();
+    expect(onUpdateIssue).not.toHaveBeenCalled();
+
+    // Valid values save only changed fields
+    fireEvent.change(origInput, { target: { value: "6h" } });
+    fireEvent.change(remInput, { target: { value: "3h" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(onUpdateIssue).toHaveBeenCalledWith("PROJ-1", {
+      originalEstimate: "6h",
+      remainingEstimate: "3h",
+    });
+  });
 });

@@ -180,6 +180,28 @@ pub async fn update_issue(
         };
         map.insert("assignee".into(), val);
     }
+    if fields.original_estimate.is_some() || fields.remaining_estimate.is_some() {
+        let mut tt = serde_json::Map::new();
+        if let Some(orig_opt) = fields.original_estimate {
+            let val = orig_opt
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| Value::String(s.to_string()))
+                .unwrap_or_else(|| Value::String(String::new()));
+            tt.insert("originalEstimate".into(), val);
+        }
+        if let Some(rem_opt) = fields.remaining_estimate {
+            let val = rem_opt
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| Value::String(s.to_string()))
+                .unwrap_or_else(|| Value::String(String::new()));
+            tt.insert("remainingEstimate".into(), val);
+        }
+        map.insert("timetracking".into(), Value::Object(tt));
+    }
 
     // Detect custom field IDs if story_points, sprint_id, or epic_key are being updated
     if fields.story_points.is_some() || fields.sprint_id.is_some() || fields.epic_key.is_some() {

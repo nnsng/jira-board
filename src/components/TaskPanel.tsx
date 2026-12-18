@@ -1024,6 +1024,7 @@ export function TaskPanel({
         />
       ) : (
         <WorklogTab
+          key={activeIssue.key}
           isLoading={detailsQuery.isLoading}
           isError={detailsQuery.isError}
           errorMessage={detailsQuery.error?.message}
@@ -1033,6 +1034,7 @@ export function TaskPanel({
           draftTime={currentDraft.worklogTime ?? ""}
           onUpdateDraft={(patch) => onUpdateDraft(activeIssue.key, patch)}
           onPreviewAttachment={(att) => void handlePreviewImage(att)}
+          onUpdateTimeTracking={(fields) => onUpdateIssue(activeIssue.key, fields)}
           onAddWorklog={async (payload) => {
             if (onAddWorklog) {
               await onAddWorklog(activeIssue.key, payload);

@@ -224,6 +224,8 @@ pub struct PartialIssueFields {
     pub epic_key: Option<Option<String>>,
     pub story_points: Option<Option<f64>>,
     pub sprint_id: Option<Option<u64>>,
+    pub original_estimate: Option<Option<String>>,
+    pub remaining_estimate: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
