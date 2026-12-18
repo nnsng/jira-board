@@ -5,7 +5,7 @@ A fast, lightweight Windows 11 & macOS desktop app for managing Jira projects, b
 ## Features
 
 - **Jira Cloud & Data Center Support**: Supports both Jira Cloud (API Token) and Data Center / Server (PAT) and connects directly via the Jira REST API.
-- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** / macOS Keychain (via `keyring`), preserved across email updates in Settings, and never written to `config.json` on disk (`config.json` uses `0600` permissions on Unix/macOS). Media previews and external URLs are validated against SSRF, oversized downloads, and unsafe MIME types.
+- **Secure Credential Storage**: API tokens are stored in **Windows Credential Manager** / macOS Keychain (via `keyring`), preserved across email updates in Settings, and never written to `config.json` on disk (`config.json` uses `0600` permissions on Unix/macOS). If Keychain access is invalidated (for example, after an unsigned macOS rebuild or upgrade), the setup screen pre-fills your saved connection details and preserves configured projects and theme so you only need to re-enter your token. Media previews and external URLs are validated against SSRF, oversized downloads, and unsafe MIME types.
 - **Multiple Workspace Views**:
   - **Board**: Kanban board with workflow-ordered status columns, Story swimlanes preserving Jira subtask order, and quick status transitions.
   - **Sprint & Backlog**: Manage active/future sprints and project backlog, dynamically reloading issues when switching sprints in Jira rank order.
@@ -16,22 +16,22 @@ A fast, lightweight Windows 11 & macOS desktop app for managing Jira projects, b
   - Preview (up to 2 MB) and download issue attachments (with an interactive image preview modal).
   - Update Status, Priority, Assignee (with searchable user picker and quick current-user selection), Sprint, Epic, and navigate to parent issues.
   - **Subtasks**: View child subtasks in Jira order with progress indicators, open them in tabs, and create subtasks with optional original estimates directly from the Task Panel (`+ Add subtask`), right-click context menu, or Command Palette (`Ctrl+K`).
-  - **Worklog & Time Tracking**: View time-tracking progress, log time with quick duration presets (`15m`, `30m`, `1h`, `2h`, `4h`), and edit or delete worklogs.
+  - **Worklog & Time Tracking**: View time-tracking progress, edit **Original Estimate** and **Remaining Estimate** inline, log time with quick duration presets (`15m`, `30m`, `1h`, `2h`, `4h`), and edit or delete worklogs.
 - **Flexible Filtering (`FilterBar`)**: Filter issues by search query, status, assignee, unassigned, issue type, priority, and epic with searchable filter menus; filters persist per project and view.
 - **Command Palette (`Ctrl+K`)**: Search issues, switch projects or views, toggle themes, quick-create issues, or update status/priority/assignee on the selected issue.
 - **Multi-Project Support**: Switch between configured Jira projects from the sidebar or with `Ctrl+1..9`.
 - **Native Desktop Experience (Windows & macOS)**:
   - Custom frameless window on Windows and unified translucent sidebar/titlebar on macOS.
-  - **System Tray** integration: closing the window hides it to the tray; left-click to restore or quit from the tray menu.
+  - **System Tray & Installer**: Closing the window hides it to the tray (left-click to restore or quit from the tray menu); on Windows, the NSIS pre-install hook automatically closes any running tray instance before upgrading.
   - **Single Instance**: Enforces a single instance per build type—re-launching focuses the existing window, while development builds (`JiraBoard [DEV]` with a `DEV` icon badge) run side-by-side with release builds.
-  - **Light / Dark / System** theme support.
+  - **Connection Status & Themes**: Live connection status pill in the top bar (with error details in the Disconnected tooltip) and **Light / Dark / System** theme support.
 
 ## Tech Stack
 
 - **Desktop & Backend**: [Tauri v2](https://v2.tauri.app/), Rust (`reqwest`, `tokio`, `serde`, `keyring`, `tauri-plugin-single-instance`)
 - **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS v4
-- **State & UI**: TanStack React Query v5, `cmdk`, `lucide-react`
-- **Testing**: Vitest 3, React Testing Library, `jsdom`
+- **State & UI**: TanStack React Query v5, `cmdk`, `@tabler/icons-react`
+- **Testing & Tooling**: Vitest 5, React Testing Library, `jsdom`, `oxlint`, `oxfmt`
 
 ## Prerequisites
 
@@ -109,11 +109,15 @@ By default, [scripts/proxy.mjs](scripts/proxy.mjs) blocks loopback/private netwo
 
 See [docs/ssh-proxy-tunnel.md](docs/ssh-proxy-tunnel.md) for the full setup and troubleshooting guide.
 
-## Testing & Type Checking
+## Testing, Linting & Type Checking
 
 ```bash
 # Run TypeScript type check
 npm run typecheck
+
+# Run frontend linter and formatter check
+npm run lint
+npm run fmt:check
 
 # Run frontend unit tests (Vitest)
 npm test
@@ -121,8 +125,10 @@ npm test
 # Run Vitest in watch mode
 npm run test:watch
 
-# Run Rust unit tests (inside src-tauri)
+# Run Rust unit tests, clippy, and rustfmt check
 cd src-tauri && cargo test
+npm run rust:lint
+npm run rust:fmt:check
 ```
 
 ## Keyboard Shortcuts
@@ -162,11 +168,13 @@ jira-board/
 ├── src-tauri/              # Rust backend (Tauri v2)
 │   ├── src/
 │   │   ├── commands.rs     # Tauri IPC commands exposed to the frontend
-│   │   ├── config.rs       # config.json persistence & Windows Credential Manager keyring
+│   │   ├── config.rs       # config.json persistence & Keychain / Credential Manager keyring
 │   │   ├── error.rs        # Structured error types
 │   │   ├── jira_client/    # Modular Jira REST API client (issues, comments, worklogs, media, cache)
 │   │   ├── lib.rs          # Tauri app setup, system tray, dev badge & single-instance plugin
 │   │   └── main.rs         # Desktop entry point
+│   ├── windows/
+│   │   └── hooks.nsh       # NSIS pre-install hook (closes running tray instance on upgrade)
 │   ├── Cargo.toml
 │   ├── tauri.conf.json
 │   └── tauri.dev.conf.json
