@@ -545,7 +545,7 @@ export function TaskPanel({
             <div className="-mx-2.5 grid w-[calc(100%+1.25rem)]">
               <div
                 aria-hidden="true"
-                className="invisible col-start-1 row-start-1 rounded-lg border border-transparent px-2.5 py-1.5 text-lg leading-snug font-semibold break-words whitespace-pre-wrap"
+                className="invisible col-start-1 row-start-1 rounded-lg border border-transparent px-2.5 py-1.5 text-lg leading-snug font-semibold wrap-break-word whitespace-pre-wrap"
               >
                 {`${summaryInput}\u200b`}
               </div>
@@ -576,7 +576,7 @@ export function TaskPanel({
                 setEditingSummary(true);
               }}
               title="Click to edit summary"
-              className="-mx-2.5 w-[calc(100%+1.25rem)] cursor-text rounded-lg border border-transparent px-2.5 py-1.5 text-lg leading-snug font-semibold break-words text-slate-900 hover:bg-slate-100/70 dark:text-slate-100 dark:hover:bg-slate-800/50"
+              className="-mx-2.5 w-[calc(100%+1.25rem)] cursor-text rounded-lg border border-transparent px-2.5 py-1.5 text-lg leading-snug font-semibold wrap-break-word text-slate-900 hover:bg-slate-100/70 dark:text-slate-100 dark:hover:bg-slate-800/50"
             >
               {activeIssue.summary}
             </h2>
@@ -588,7 +588,7 @@ export function TaskPanel({
               <div className="mb-1 text-slate-500 dark:text-slate-400">Status</div>
               <Select
                 ariaLabel="Issue Status"
-                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
+                triggerClassName="h-9 rounded-lg bg-black/4 hover:bg-black/7 dark:bg-white/5 dark:hover:bg-white/8 border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.status.id}
                 onChange={(val) => {
                   const target = transitions.find((t) => t.to.id === val)?.to;
@@ -614,7 +614,7 @@ export function TaskPanel({
               <div className="mb-1 text-slate-500 dark:text-slate-400">Priority</div>
               <Select
                 ariaLabel="Issue Priority"
-                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
+                triggerClassName="h-9 rounded-lg bg-black/4 hover:bg-black/7 dark:bg-white/5 dark:hover:bg-white/8 border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.priority?.name ?? ""}
                 onChange={(name) => {
                   if (!name) return;
@@ -664,7 +664,7 @@ export function TaskPanel({
               <div className="mb-1 text-slate-500 dark:text-slate-400">Assignee</div>
               <AssigneePicker
                 projectKey={projectKey}
-                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
+                triggerClassName="h-9 rounded-lg bg-black/4 hover:bg-black/7 dark:bg-white/5 dark:hover:bg-white/8 border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.assignee}
                 currentUser={currentUser}
                 onSelect={(user: JiraUser | null) =>
@@ -679,7 +679,7 @@ export function TaskPanel({
 
             <div>
               <div className="mb-1 text-slate-500 dark:text-slate-400">Reporter</div>
-              <div className="inline-flex h-9 w-full items-center gap-1.5 rounded-lg border border-transparent bg-black/[0.04] px-3 text-sm font-medium text-black/80 dark:bg-white/[0.05] dark:text-white/85">
+              <div className="inline-flex h-9 w-full items-center gap-1.5 rounded-lg border border-transparent bg-black/4 px-3 text-sm font-medium text-black/80 dark:bg-white/5 dark:text-white/85">
                 <span className="inline-flex shrink-0 items-center justify-center">
                   <UserAvatar user={activeIssue.reporter} sizeClass="h-4 w-4" />
                 </span>
@@ -691,7 +691,7 @@ export function TaskPanel({
               <div className="mb-1 text-slate-500 dark:text-slate-400">Sprint</div>
               <Select
                 ariaLabel="Issue Sprint"
-                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
+                triggerClassName="h-9 rounded-lg bg-black/4 hover:bg-black/7 dark:bg-white/5 dark:hover:bg-white/8 border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.sprint ? String(activeIssue.sprint.id) : ""}
                 onChange={(val) => {
                   const sid = val ? Number(val) : null;
@@ -740,7 +740,7 @@ export function TaskPanel({
                     });
                   }
                 }}
-                className="h-9 rounded-lg border-transparent bg-black/[0.04] font-medium hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08]"
+                className="h-9 rounded-lg border-transparent bg-black/4 font-medium hover:bg-black/7 dark:bg-white/5 dark:hover:bg-white/8"
               />
             </div>
           </div>
@@ -765,7 +765,7 @@ export function TaskPanel({
                 searchable
                 searchPlaceholder="Search epic..."
                 emptyMessage="No matching epics"
-                triggerClassName="h-9 rounded-lg bg-black/[0.04] hover:bg-black/[0.07] dark:bg-white/[0.05] dark:hover:bg-white/[0.08] border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
+                triggerClassName="h-9 rounded-lg bg-black/4 hover:bg-black/7 dark:bg-white/5 dark:hover:bg-white/8 border-transparent hover:border-transparent dark:border-transparent dark:hover:border-transparent shadow-none"
                 value={activeIssue.epicKey ?? ""}
                 onChange={(val) => {
                   const chosen = availableEpics.find((e) => e.key === val);

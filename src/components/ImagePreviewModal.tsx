@@ -151,7 +151,7 @@ export function ImagePreviewModal({ attachment, dataUrl, onClose }: ImagePreview
               </button>
 
               <span
-                className="min-w-[42px] text-center text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200"
+                className="min-w-10.5 text-center text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200"
                 aria-label="Current zoom"
               >
                 {zoomLabel}

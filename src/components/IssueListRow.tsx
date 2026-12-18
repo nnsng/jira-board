@@ -45,7 +45,7 @@ export function IssueListRow({
       onClick={(e) => onSelect(issue.key, isModKey(e))}
       className={cn(
         "@container flex cursor-pointer items-center justify-between gap-4 py-3 pr-3.5 pl-3.5 text-sm transition-colors hover:bg-black/3 dark:hover:bg-white/4",
-        isNestedChild && "ml-[58px]",
+        isNestedChild && "ml-14.5",
         className,
       )}
     >

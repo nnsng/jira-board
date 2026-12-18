@@ -284,7 +284,7 @@ export function CommandPalette({
               {matchingIssues.length > 0 && (
                 <Command.Group
                   heading={tokens.length > 0 ? "Matching Issues" : "Recent Issues"}
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+                  className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-slate-400"
                 >
                   {matchingIssues.map((issue) => (
                     <Command.Item
@@ -317,7 +317,7 @@ export function CommandPalette({
               {contextIssue && (
                 <Command.Group
                   heading={`Current Issue (${contextIssue.key})`}
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+                  className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-slate-400"
                 >
                   {matchesQuery("change status transition", tokens) && (
                     <PaletteActionItem
@@ -437,7 +437,7 @@ export function CommandPalette({
 
               <Command.Group
                 heading="Navigation & Actions"
-                className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+                className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-slate-400"
               >
                 {matchesQuery("go to board kanban", tokens) && (
                   <PaletteActionItem
@@ -604,7 +604,7 @@ export function CommandPalette({
           {mode === "status" && contextIssue && (
             <Command.Group
               heading={`Status for ${contextIssue.key}`}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+              className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-slate-400"
             >
               {statusOptions.map((st) => (
                 <Command.Item
@@ -631,7 +631,7 @@ export function CommandPalette({
           {mode === "priority" && contextIssue && (
             <Command.Group
               heading={`Priority for ${contextIssue.key}`}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+              className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-slate-400"
             >
               {priorityOptions.map((p) => (
                 <Command.Item
@@ -658,7 +658,7 @@ export function CommandPalette({
           {mode === "assignee" && contextIssue && (
             <Command.Group
               heading={`Assignee for ${contextIssue.key}`}
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-slate-400"
+              className="**:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:py-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-slate-400"
             >
               {matchesQuery("unassigned", tokens) && (
                 <Command.Item
