@@ -1,6 +1,6 @@
 [package]
 name = "jira-board"
-version = "0.1.1"
+version = "0.1.2"
 description = "Fast, lightweight Windows 11 desktop app for managing Jira projects"
 authors = ["Ngoc Sang Nguyen <sangngoc.nguyen@dxc.com>"]
 edition = "2021"
