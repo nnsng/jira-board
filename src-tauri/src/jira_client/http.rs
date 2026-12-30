@@ -151,7 +151,29 @@ pub(super) async fn send_empty(
     Ok(())
 }
 
-pub(super) fn validate_https_media_url(url: &str) -> Result<(), AppError> {
+fn is_blocked_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => {
+            v4.is_loopback()
+                || v4.is_private()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+        }
+        std::net::IpAddr::V6(v6) => {
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00
+                || (v6.segments()[0] & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+/// Validates the URL shape and rejects hosts that are literally private/loopback
+/// addresses. Returns the extracted host so the caller can also check where it
+/// *resolves* to (see `host_resolves_to_blocked_ip`), since a hostname can point
+/// to a private address without failing this literal check (DNS rebinding).
+pub(super) fn validate_https_media_url(url: &str) -> Result<String, AppError> {
     let trimmed = url.trim();
     let rest = trimmed
         .strip_prefix("https://")
@@ -185,26 +207,42 @@ pub(super) fn validate_https_media_url(url: &str) -> Result<(), AppError> {
         });
     }
     if let Ok(ip) = lower.parse::<std::net::IpAddr>() {
-        let blocked = match ip {
-            std::net::IpAddr::V4(v4) => {
-                v4.is_loopback()
-                    || v4.is_private()
-                    || v4.is_link_local()
-                    || v4.is_unspecified()
-                    || v4.is_broadcast()
-            }
-            std::net::IpAddr::V6(v6) => {
-                v6.is_loopback()
-                    || v6.is_unspecified()
-                    || (v6.segments()[0] & 0xfe00) == 0xfc00
-                    || (v6.segments()[0] & 0xffc0) == 0xfe80
-            }
-        };
-        if blocked {
+        if is_blocked_ip(ip) {
             return Err(AppError::JiraValidationError {
                 status: 400,
                 message: "Private network media URLs are not allowed.".into(),
             });
+        }
+    }
+    Ok(lower)
+}
+
+/// Resolves `host` and reports whether any address it resolves to is a
+/// private/loopback/link-local address. A hostname can pass the literal-IP
+/// check above yet still resolve (including via DNS rebinding) to an internal
+/// address, so this closes that gap for real network requests. Resolution
+/// failure is not treated as blocked; the actual connection attempt will
+/// surface the real error.
+const DNS_LOOKUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+async fn host_resolves_to_blocked_ip(host: &str) -> Result<(), AppError> {
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        // Already checked literally in validate_https_media_url.
+        return Ok(());
+    }
+    // A slow or non-responding nameserver (e.g. a domain set up by a hostile
+    // comment author) must not hang this check indefinitely; treat a timeout
+    // the same as a resolution failure (fail open, let the request itself fail).
+    if let Ok(Ok(addrs)) =
+        tokio::time::timeout(DNS_LOOKUP_TIMEOUT, tokio::net::lookup_host((host, 443))).await
+    {
+        for addr in addrs {
+            if is_blocked_ip(addr.ip()) {
+                return Err(AppError::JiraValidationError {
+                    status: 400,
+                    message: "Media URL host resolves to a private network address.".into(),
+                });
+            }
         }
     }
     Ok(())
@@ -219,7 +257,8 @@ pub(super) async fn fetch_binary_with_content_type(
     url: &str,
     max_bytes: usize,
 ) -> Result<(Vec<u8>, String), AppError> {
-    validate_https_media_url(url)?;
+    let host = validate_https_media_url(url)?;
+    host_resolves_to_blocked_ip(&host).await?;
     let domain = normalize_domain(jira_domain);
     let expected_prefix = format!("https://{domain}/");
     let mut req = client.get(url);
@@ -322,5 +361,13 @@ mod tests {
         assert!(validate_https_media_url("https://192.168.1.1/secret").is_err());
         assert!(validate_https_media_url("https://[::1]/secret").is_err());
         assert!(validate_https_media_url("https://user@evil.com/img.png").is_err());
+    }
+
+    #[tokio::test]
+    async fn blocks_hostnames_that_resolve_to_loopback() {
+        // "localhost" resolves via the OS hosts file (no network needed) to a
+        // loopback address, exercising the same rebinding-style check a
+        // hostile hostname pointed at a private IP would hit.
+        assert!(host_resolves_to_blocked_ip("localhost").await.is_err());
     }
 }
