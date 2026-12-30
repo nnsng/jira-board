@@ -733,6 +733,24 @@ pub fn parse_time_tracking(value: &Value) -> Option<JiraTimeTracking> {
     Some(tt)
 }
 
+pub fn parse_attachment(att: &Value) -> Option<JiraAttachment> {
+    Some(JiraAttachment {
+        id: att.get("id")?.as_str()?.to_string(),
+        filename: att.get("filename")?.as_str()?.to_string(),
+        mime_type: att
+            .get("mimeType")
+            .and_then(|v| v.as_str())
+            .unwrap_or("application/octet-stream")
+            .to_string(),
+        size: att.get("size").and_then(|v| v.as_u64()).unwrap_or(0),
+        content: att.get("content")?.as_str()?.to_string(),
+        thumbnail: att
+            .get("thumbnail")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string()),
+    })
+}
+
 pub fn parse_issue_details(value: &Value) -> IssueDetails {
     let comments = value
         .get("fields")
@@ -746,27 +764,7 @@ pub fn parse_issue_details(value: &Value) -> IssueDetails {
         .get("fields")
         .and_then(|f| f.get("attachment"))
         .and_then(|arr| arr.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|att| {
-                    Some(JiraAttachment {
-                        id: att.get("id")?.as_str()?.to_string(),
-                        filename: att.get("filename")?.as_str()?.to_string(),
-                        mime_type: att
-                            .get("mimeType")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("application/octet-stream")
-                            .to_string(),
-                        size: att.get("size").and_then(|v| v.as_u64()).unwrap_or(0),
-                        content: att.get("content")?.as_str()?.to_string(),
-                        thumbnail: att
-                            .get("thumbnail")
-                            .and_then(|v| v.as_str())
-                            .map(|s| s.to_string()),
-                    })
-                })
-                .collect()
-        })
+        .map(|arr| arr.iter().filter_map(parse_attachment).collect())
         .unwrap_or_default();
 
     let description = value
@@ -895,6 +893,21 @@ mod tests {
         let details = parse_issue_details(&raw);
         assert_eq!(details.comments.len(), 1);
         assert_eq!(details.comments[0].author.display_name, "Alice");
+    }
+
+    #[test]
+    fn parses_attachment_from_upload_response_array() {
+        let raw = json!([
+            {
+                "id": "10001",
+                "filename": "notes.json",
+                "mimeType": "application/json",
+                "size": 42,
+                "content": "https://example.atlassian.net/rest/api/3/attachment/content/10001"
+            }
+        ]);
+        let attachment = raw.as_array().unwrap().first().and_then(parse_attachment);
+        assert_eq!(attachment.unwrap().filename, "notes.json");
     }
 
     #[test]

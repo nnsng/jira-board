@@ -27,6 +27,7 @@ import { formatShortcut } from "../lib/platform";
 export interface RichTextEditorHandle {
   getHtml: () => string;
   focus: () => void;
+  insertText: (text: string) => void;
 }
 
 interface RichTextEditorProps {
@@ -202,6 +203,7 @@ export function RichTextEditor({
   useImperativeHandle(ref, () => ({
     getHtml: () => editorRef.current?.innerHTML ?? "",
     focus: () => editorRef.current?.focus(),
+    insertText: (text: string) => exec("insertText", text),
   }));
 
   useEffect(() => {

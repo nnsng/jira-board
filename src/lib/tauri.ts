@@ -6,6 +6,7 @@ import type {
   BootstrapData,
   CreateIssuePayload,
   IssueDetails,
+  JiraAttachment,
   JiraComment,
   JiraIssue,
   JiraTransition,
@@ -93,6 +94,10 @@ export async function fetchAvatar(avatarUrl: string): Promise<string> {
   return invoke<string>("fetch_avatar", { avatarUrl });
 }
 
+export async function fetchAttachmentText(attachmentUrl: string): Promise<string> {
+  return invoke<string>("fetch_attachment_text", { attachmentUrl });
+}
+
 export async function saveAttachment(
   attachmentUrl: string,
   defaultFilename: string,
@@ -101,6 +106,10 @@ export async function saveAttachment(
     attachmentUrl,
     defaultFilename,
   });
+}
+
+export async function uploadAttachment(issueKey: string): Promise<JiraAttachment | null> {
+  return invoke<JiraAttachment | null>("upload_attachment", { issueKey });
 }
 
 export async function getIssue(issueKey: string): Promise<JiraIssue> {

@@ -38,6 +38,36 @@ describe("RichTextView", () => {
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ filename: "error.png" }));
   });
 
+  it("renders a Jira wiki attachment reference [^file] for a non-image file as a clickable chip", () => {
+    const onOpen = vi.fn();
+    render(
+      <RichTextView
+        text="Log Ref : [^ASETEMP-1958.json]"
+        attachments={[
+          {
+            id: "att-1",
+            filename: "ASETEMP-1958.json",
+            mimeType: "application/json",
+            size: 1400,
+            content: "https://jira.dxc.com/secure/attachment/att-1/ASETEMP-1958.json",
+          },
+        ]}
+        onOpenAttachment={onOpen}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /ASETEMP-1958\.json/i }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "att-1" }));
+  });
+
+  it("leaves a Jira wiki attachment reference as plain text when no attachment matches", () => {
+    const { container } = render(
+      <RichTextView text="Log Ref : [^missing-file.json]" attachments={[]} />,
+    );
+    expect(container.textContent).toContain("[^missing-file.json]");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("renders Jira bracket links [https://...] and bare URLs as clickable links", () => {
     render(
       <RichTextView
@@ -136,5 +166,56 @@ describe("RichTextView", () => {
       "href",
       "https://github.dxc.com/repo",
     );
+  });
+
+  it("renders an inline ADF media node pasted into the editor as a clickable attachment", () => {
+    const onOpen = vi.fn();
+    render(
+      <RichTextView
+        adf={{
+          version: 1,
+          type: "doc",
+          content: [
+            {
+              type: "mediaSingle",
+              content: [{ type: "media", attrs: { id: "att-1", type: "file" } }],
+            },
+          ],
+        }}
+        attachments={[
+          {
+            id: "att-1",
+            filename: "screenshot.png",
+            mimeType: "image/png",
+            size: 2048,
+            content: "https://jira.dxc.com/secure/attachment/att-1/screenshot.png",
+          },
+        ]}
+        onOpenAttachment={onOpen}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /screenshot\.png/i }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: "att-1" }));
+  });
+
+  it("renders nothing for an ADF media node with no matching attachment", () => {
+    const { container } = render(
+      <RichTextView
+        adf={{
+          version: 1,
+          type: "doc",
+          content: [
+            {
+              type: "mediaSingle",
+              content: [{ type: "media", attrs: { id: "missing" } }],
+            },
+          ],
+        }}
+        attachments={[]}
+      />,
+    );
+
+    expect(container.querySelectorAll("button").length).toBe(0);
   });
 });

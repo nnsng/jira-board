@@ -46,6 +46,10 @@ vi.mock("../lib/tauri", async () => {
       },
     }),
     updateIssue: vi.fn(),
+    fetchAttachmentText: vi.fn(),
+    saveAttachment: vi.fn(),
+    fetchAvatar: vi.fn(),
+    uploadAttachment: vi.fn(),
   };
 });
 
@@ -608,5 +612,121 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
       originalEstimate: "6h",
       remainingEstimate: "3h",
     });
+  });
+
+  it("previews a JSON attachment as text instead of downloading it", async () => {
+    vi.mocked(tauri.getIssueDetails).mockResolvedValueOnce({
+      comments: [],
+      attachments: [
+        {
+          id: "att-1",
+          filename: "ASETEMP-1958.json",
+          mimeType: "application/json",
+          size: 1400,
+          content: "https://acme.atlassian.net/secure/attachment/att-1/ASETEMP-1958.json",
+        },
+      ],
+      worklogs: [],
+    });
+    const fetchAttachmentTextMock = vi
+      .mocked(tauri.fetchAttachmentText)
+      .mockResolvedValue('{"hello":"world"}');
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Attachments/i }));
+    await waitFor(() => {
+      expect(screen.getByText("ASETEMP-1958.json")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("ASETEMP-1958.json"));
+
+    expect(fetchAttachmentTextMock).toHaveBeenCalledWith(
+      "https://acme.atlassian.net/secure/attachment/att-1/ASETEMP-1958.json",
+    );
+    await waitFor(() => {
+      expect(screen.getByText('{"hello":"world"}')).toBeInTheDocument();
+    });
+    expect(tauri.saveAttachment).not.toHaveBeenCalled();
+  });
+
+  it("opens the text preview for a [^file] wiki attachment reference in the description", async () => {
+    vi.mocked(tauri.getIssueDetails).mockResolvedValueOnce({
+      description: "Log Ref : [^ASETEMP-1958.json]",
+      comments: [],
+      attachments: [
+        {
+          id: "att-1",
+          filename: "ASETEMP-1958.json",
+          mimeType: "application/json",
+          size: 1400,
+          content: "https://acme.atlassian.net/secure/attachment/att-1/ASETEMP-1958.json",
+        },
+      ],
+      worklogs: [],
+    });
+    vi.mocked(tauri.fetchAttachmentText).mockResolvedValue('{"hello":"world"}');
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /ASETEMP-1958\.json/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /ASETEMP-1958\.json/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('{"hello":"world"}')).toBeInTheDocument();
+    });
+    expect(tauri.saveAttachment).not.toHaveBeenCalled();
+    expect(tauri.fetchAvatar).not.toHaveBeenCalled();
   });
 });

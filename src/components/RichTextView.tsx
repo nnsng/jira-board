@@ -1,4 +1,4 @@
-import { IconPhoto } from "@tabler/icons-react";
+import { IconPaperclip, IconPhoto } from "@tabler/icons-react";
 import { Fragment, type ReactNode } from "react";
 
 import { isAdfDocument, type AdfNode } from "../lib/adf";
@@ -19,13 +19,14 @@ interface InlineImageButtonProps {
 }
 
 function InlineImageButton({ attachment, label, onOpenAttachment }: InlineImageButtonProps) {
+  const Icon = attachment.mimeType.startsWith("image/") ? IconPhoto : IconPaperclip;
   return (
     <button
       type="button"
       onClick={() => onOpenAttachment?.(attachment)}
       className="mx-0.5 inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-xs font-medium text-blue-700 hover:underline dark:bg-blue-950/60 dark:text-blue-300"
     >
-      <IconPhoto size={12} stroke={1.65} className="h-3 w-3 shrink-0" />
+      <Icon size={12} stroke={1.65} className="h-3 w-3 shrink-0" />
       {label}
     </button>
   );
@@ -59,9 +60,9 @@ function renderInlineTokens(
   onOpenAttachment?: (attachment: JiraAttachment) => void,
 ): ReactNode[] {
   const cleanedLine = line.replace(/\{color(?::[^}]*)?\}/g, "");
-  // Match: !file.png|opts!, ![alt](url), [~user], [label|url], [label](url), [url], {{code}}, `code`, bare url, **bold**, *bold*, ~~strike~~, _italic_
+  // Match: !file.png|opts!, ![alt](url), [^file.ext], [~user], [label|url], [label](url), [url], {{code}}, `code`, bare url, **bold**, *bold*, ~~strike~~, _italic_
   const tokenRegex =
-    /!(?<wikiImg>[^!\n]+?)!|!\[(?<mdImgAlt>[^\]]*)\]\((?<mdImgUrl>[^)]+)\)|\[~(?<mention>[^\]]+)\]|\[(?<jLabel>[^\]|]+)\|(?<jUrl>[^\]]+)\]|\[(?<mdLabel>[^\]]+)\]\((?<mdUrl>https?:\/\/[^)]+)\)|\[(?<jBracketUrl>https?:\/\/[^\]\s|]+)\]|\{\{(?<wikiCode>[^}]+)\}\}|`(?<mdCode>[^`]+)`|(?<bareUrl>https?:\/\/[^\s<>()\]]+)|\*\*(?<boldDouble>[^*\n]+)\*\*|\*(?<boldSingle>[^*\n]+)\*|~~(?<strike>[^~\n]+)~~|_(?<italic>[^_\n]+)_/g;
+    /!(?<wikiImg>[^!\n]+?)!|!\[(?<mdImgAlt>[^\]]*)\]\((?<mdImgUrl>[^)]+)\)|\[\^(?<attachmentRef>[^\]]+)\]|\[~(?<mention>[^\]]+)\]|\[(?<jLabel>[^\]|]+)\|(?<jUrl>[^\]]+)\]|\[(?<mdLabel>[^\]]+)\]\((?<mdUrl>https?:\/\/[^)]+)\)|\[(?<jBracketUrl>https?:\/\/[^\]\s|]+)\]|\{\{(?<wikiCode>[^}]+)\}\}|`(?<mdCode>[^`]+)`|(?<bareUrl>https?:\/\/[^\s<>()\]]+)|\*\*(?<boldDouble>[^*\n]+)\*\*|\*(?<boldSingle>[^*\n]+)\*|~~(?<strike>[^~\n]+)~~|_(?<italic>[^_\n]+)_/g;
 
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
@@ -118,6 +119,23 @@ function renderInlineTokens(
           onOpenAttachment={onOpenAttachment}
         />,
       );
+    } else if (g.attachmentRef !== undefined) {
+      // Jira wiki attachment link (any file type, not just images): [^file.ext]
+      const rawRef = g.attachmentRef.trim();
+      const matchedAtt = attachments.find((a) => a.filename === rawRef);
+      if (matchedAtt) {
+        nodes.push(
+          <InlineImageButton
+            key={`attref-${keyIdx++}`}
+            attachment={matchedAtt}
+            label={matchedAtt.filename}
+            onOpenAttachment={onOpenAttachment}
+          />,
+        );
+      } else {
+        // No matching attachment on this issue: keep the original text as-is.
+        nodes.push(`[^${g.attachmentRef}]`);
+      }
     } else if (g.mention !== undefined) {
       // Jira mention: [~username]
       nodes.push(
@@ -311,7 +329,12 @@ function renderAdfInlineNodes(nodes?: AdfNode[]): ReactNode[] {
   });
 }
 
-function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
+function renderAdfBlockNode(
+  node: AdfNode,
+  key: number,
+  attachments: JiraAttachment[],
+  onOpenAttachment?: (attachment: JiraAttachment) => void,
+): ReactNode {
   switch (node.type) {
     case "paragraph": {
       const children = renderAdfInlineNodes(node.content);
@@ -338,7 +361,9 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
     case "bulletList":
       return (
         <ul key={`ul-${key}`} className="list-disc space-y-1 pl-5">
-          {(node.content ?? []).map((item, idx) => renderAdfBlockNode(item, idx))}
+          {(node.content ?? []).map((item, idx) =>
+            renderAdfBlockNode(item, idx, attachments, onOpenAttachment),
+          )}
         </ul>
       );
     case "orderedList":
@@ -347,7 +372,9 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
           key={`ol-${key}`}
           className="list-decimal space-y-1 pl-5 text-sm leading-relaxed text-slate-700 dark:text-slate-200"
         >
-          {(node.content ?? []).map((item, idx) => renderAdfBlockNode(item, idx))}
+          {(node.content ?? []).map((item, idx) =>
+            renderAdfBlockNode(item, idx, attachments, onOpenAttachment),
+          )}
         </ol>
       );
     case "listItem":
@@ -360,7 +387,7 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
             child.type === "paragraph" ? (
               <Fragment key={`lip-${idx}`}>{renderAdfInlineNodes(child.content)}</Fragment>
             ) : (
-              renderAdfBlockNode(child, idx)
+              renderAdfBlockNode(child, idx, attachments, onOpenAttachment)
             ),
           )}
         </li>
@@ -371,7 +398,9 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
           key={`q-${key}`}
           className="space-y-1 border-l-2 border-slate-300 pl-3 text-sm leading-relaxed text-slate-600 italic dark:border-slate-700 dark:text-slate-400"
         >
-          {(node.content ?? []).map((child, idx) => renderAdfBlockNode(child, idx))}
+          {(node.content ?? []).map((child, idx) =>
+            renderAdfBlockNode(child, idx, attachments, onOpenAttachment),
+          )}
         </blockquote>
       );
     case "codeBlock": {
@@ -387,11 +416,38 @@ function renderAdfBlockNode(node: AdfNode, key: number): ReactNode {
     }
     case "rule":
       return <hr key={`hr-${key}`} className="my-2 border-slate-200 dark:border-slate-800" />;
+    case "mediaSingle":
+    case "mediaGroup":
+      return (
+        <Fragment key={`media-wrap-${key}`}>
+          {(node.content ?? []).map((child, idx) =>
+            renderAdfBlockNode(child, idx, attachments, onOpenAttachment),
+          )}
+        </Fragment>
+      );
+    case "media": {
+      // Inline images pasted/dragged directly into Jira's editor reference an
+      // attachment by id instead of embedding a URL; render the same
+      // click-to-preview control used for wiki/markdown image references.
+      const mediaId = typeof node.attrs?.id === "string" ? node.attrs.id : undefined;
+      const matchedAtt = mediaId ? attachments.find((a) => a.id === mediaId) : undefined;
+      if (!matchedAtt) return null;
+      return (
+        <InlineImageButton
+          key={`media-${key}`}
+          attachment={matchedAtt}
+          label={matchedAtt.filename}
+          onOpenAttachment={onOpenAttachment}
+        />
+      );
+    }
     default:
       if (node.content) {
         return (
           <Fragment key={`blk-${key}`}>
-            {node.content.map((c, idx) => renderAdfBlockNode(c, idx))}
+            {node.content.map((c, idx) =>
+              renderAdfBlockNode(c, idx, attachments, onOpenAttachment),
+            )}
           </Fragment>
         );
       }
@@ -408,7 +464,9 @@ export function RichTextView({
   if (isAdfDocument(adf)) {
     return (
       <div className="space-y-2">
-        {adf.content.map((node, idx) => renderAdfBlockNode(node, idx))}
+        {adf.content.map((node, idx) =>
+          renderAdfBlockNode(node, idx, attachments, onOpenAttachment),
+        )}
       </div>
     );
   }

@@ -24,12 +24,19 @@ import {
   useDeleteWorklog,
   useUpdateComment,
   useUpdateWorklog,
+  useUploadAttachment,
 } from "../hooks/useIssueMutations";
 import { useIssueTransitions } from "../hooks/useIssueQueries";
 import { useJiraAvatar } from "../hooks/useJiraAvatar";
 import { adfToHtml, adfToMarkdown, htmlToAdf, isAdfDocument, type AdfDocument } from "../lib/adf";
 import { sortSubtasksByParentOrder } from "../lib/issue";
-import { fetchAvatar, openExternalUrl, parseAppError, saveAttachment } from "../lib/tauri";
+import {
+  fetchAttachmentText,
+  fetchAvatar,
+  openExternalUrl,
+  parseAppError,
+  saveAttachment,
+} from "../lib/tauri";
 import type {
   CreateIssuePayload,
   JiraAttachment,
@@ -52,6 +59,7 @@ import { RichTextView } from "./RichTextView";
 import { StatusIcon, formatStatusTitleCase } from "./StatusBadge";
 import { TaskCommentsTab } from "./TaskCommentsTab";
 import { TaskSubtasksSection } from "./TaskSubtasksSection";
+import { TextPreviewModal } from "./TextPreviewModal";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { Select } from "./ui/Select";
@@ -105,16 +113,30 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+const TEXT_PREVIEW_EXTENSIONS = new Set(["txt", "json", "log", "csv", "xml", "md", "yaml", "yml"]);
+
+function isTextPreviewable(attachment: JiraAttachment): boolean {
+  if (attachment.mimeType.startsWith("text/")) return true;
+  if (attachment.mimeType === "application/json" || attachment.mimeType === "application/xml") {
+    return true;
+  }
+  const ext = attachment.filename.split(".").pop()?.toLowerCase();
+  return Boolean(ext && TEXT_PREVIEW_EXTENSIONS.has(ext));
+}
+
 function AttachmentCard({
   attachment,
   onPreviewImage,
+  onPreviewText,
   onErrorToast,
 }: {
   attachment: JiraAttachment;
   onPreviewImage: (att: JiraAttachment) => void;
+  onPreviewText: (att: JiraAttachment) => void;
   onErrorToast?: (message: string) => void;
 }) {
   const isImage = attachment.mimeType.startsWith("image/");
+  const isText = !isImage && isTextPreviewable(attachment);
   const thumbDataUrl = useJiraAvatar(isImage ? attachment.thumbnail : undefined);
   const [downloading, setDownloading] = useState(false);
 
@@ -127,6 +149,12 @@ function AttachmentCard({
     } finally {
       setDownloading(false);
     }
+  }
+
+  function handleOpen() {
+    if (isImage) onPreviewImage(attachment);
+    else if (isText) onPreviewText(attachment);
+    else void handleDownload();
   }
 
   return (
@@ -145,14 +173,18 @@ function AttachmentCard({
         </button>
       ) : (
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-          <IconPaperclip size={16} stroke={1.65} className="h-4 w-4" />
+          {isText ? (
+            <IconFileText size={16} stroke={1.65} className="h-4 w-4" />
+          ) : (
+            <IconPaperclip size={16} stroke={1.65} className="h-4 w-4" />
+          )}
         </div>
       )}
 
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          onClick={() => (isImage ? onPreviewImage(attachment) : void handleDownload())}
+          onClick={handleOpen}
           className="block w-full truncate text-left font-medium hover:underline"
         >
           {attachment.filename}
@@ -223,6 +255,9 @@ export function TaskPanel({
   };
   const [previewAttachment, setPreviewAttachment] = useState<JiraAttachment | null>(null);
   const [previewDataUrl, setPreviewDataUrl] = useState<string | null>(null);
+  const [previewTextAttachment, setPreviewTextAttachment] = useState<JiraAttachment | null>(null);
+  const [previewTextContent, setPreviewTextContent] = useState<string | null>(null);
+  const [previewTextError, setPreviewTextError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -248,6 +283,7 @@ export function TaskPanel({
   const addWorklogMutation = useAddWorklog(activeIssueKey, onErrorToast);
   const updateWorklogMutation = useUpdateWorklog(activeIssueKey, onErrorToast);
   const deleteWorklogMutation = useDeleteWorklog(activeIssueKey, onErrorToast);
+  const uploadAttachmentMutation = useUploadAttachment(activeIssueKey, onErrorToast);
 
   useEffect(() => {
     return () => {
@@ -343,6 +379,15 @@ export function TaskPanel({
     setEditingDesc(false);
   }
 
+  async function handleAttachToDescription() {
+    const attachment = await uploadAttachmentMutation.mutateAsync();
+    if (!attachment) return;
+    descEditorRef.current?.insertText(`[^${attachment.filename}] `);
+    if (descEditorRef.current) {
+      onUpdateDraft(activeIssue.key, { description: descEditorRef.current.getHtml() });
+    }
+  }
+
   const isCurrentSubtask = activeIssue ? isSubtaskIssue(activeIssue) : false;
   const subtasks =
     activeIssue && !isCurrentSubtask
@@ -361,6 +406,32 @@ export function TaskPanel({
     } catch (err) {
       setPreviewDataUrl(null);
       onErrorToast?.(parseAppError(err).message);
+    }
+  }
+
+  async function handlePreviewText(att: JiraAttachment) {
+    setPreviewTextAttachment(att);
+    setPreviewTextContent(null);
+    setPreviewTextError(null);
+    try {
+      const text = await fetchAttachmentText(att.content);
+      setPreviewTextContent(text);
+    } catch (err) {
+      setPreviewTextError(parseAppError(err).message);
+    }
+  }
+
+  // Inline attachment references in descriptions/comments/worklogs (wiki `[^file]`,
+  // markdown images, or ADF media) can point to any file type, not just images.
+  function handleOpenAttachment(att: JiraAttachment) {
+    if (att.mimeType.startsWith("image/")) {
+      void handlePreviewImage(att);
+    } else if (isTextPreviewable(att)) {
+      void handlePreviewText(att);
+    } else {
+      saveAttachment(att.content, att.filename).catch((err: unknown) => {
+        onErrorToast?.(parseAppError(err).message);
+      });
     }
   }
 
@@ -806,7 +877,22 @@ export function TaskPanel({
                 Description
               </span>
               {editingDesc ? (
-                <div className="flex items-center gap-2 text-xs font-medium">
+                <div className="flex items-center gap-3 text-xs font-medium">
+                  {descMode === "edit" && (
+                    <button
+                      type="button"
+                      disabled={uploadAttachmentMutation.isPending}
+                      onClick={() => void handleAttachToDescription()}
+                      className="flex items-center gap-1 text-slate-500 hover:underline disabled:opacity-50 dark:text-slate-400"
+                    >
+                      {uploadAttachmentMutation.isPending ? (
+                        <IconLoader2 size={12} stroke={1.65} className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <IconPaperclip size={12} stroke={1.65} className="h-3 w-3" />
+                      )}
+                      Attach
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -878,7 +964,7 @@ export function TaskPanel({
                       <RichTextView
                         adf={htmlToAdf(descriptionHtml)}
                         attachments={detailsQuery.data?.attachments}
-                        onOpenAttachment={(att) => void handlePreviewImage(att)}
+                        onOpenAttachment={handleOpenAttachment}
                       />
                     ) : (
                       <span className="text-xs text-slate-400 italic">Nothing to preview.</span>
@@ -916,13 +1002,13 @@ export function TaskPanel({
                   <RichTextView
                     adf={effectiveDescription}
                     attachments={detailsQuery.data?.attachments}
-                    onOpenAttachment={(att) => void handlePreviewImage(att)}
+                    onOpenAttachment={handleOpenAttachment}
                   />
                 ) : (
                   <RichTextView
                     text={baseDescriptionMd}
                     attachments={detailsQuery.data?.attachments}
-                    onOpenAttachment={(att) => void handlePreviewImage(att)}
+                    onOpenAttachment={handleOpenAttachment}
                   />
                 )}
               </div>
@@ -976,6 +1062,7 @@ export function TaskPanel({
                 key={att.id}
                 attachment={att}
                 onPreviewImage={(a) => void handlePreviewImage(a)}
+                onPreviewText={(a) => void handlePreviewText(a)}
                 onErrorToast={onErrorToast}
               />
             ))
@@ -999,7 +1086,7 @@ export function TaskPanel({
               comment: next || undefined,
             })
           }
-          onPreviewAttachment={(att) => void handlePreviewImage(att)}
+          onPreviewAttachment={handleOpenAttachment}
           onAddComment={async (bodyAdf) => {
             if (onAddComment) {
               await onAddComment(activeIssue.key, bodyAdf);
@@ -1021,6 +1108,7 @@ export function TaskPanel({
               await deleteCommentMutation.mutateAsync(commentId);
             }
           }}
+          onUploadAttachment={() => uploadAttachmentMutation.mutateAsync()}
         />
       ) : (
         <WorklogTab
@@ -1033,7 +1121,7 @@ export function TaskPanel({
           attachments={detailsQuery.data?.attachments}
           draftTime={currentDraft.worklogTime ?? ""}
           onUpdateDraft={(patch) => onUpdateDraft(activeIssue.key, patch)}
-          onPreviewAttachment={(att) => void handlePreviewImage(att)}
+          onPreviewAttachment={handleOpenAttachment}
           onUpdateTimeTracking={(fields) => onUpdateIssue(activeIssue.key, fields)}
           onAddWorklog={async (payload) => {
             if (onAddWorklog) {
@@ -1064,6 +1152,15 @@ export function TaskPanel({
           attachment={previewAttachment}
           dataUrl={previewDataUrl}
           onClose={() => setPreviewAttachment(null)}
+        />
+      )}
+
+      {previewTextAttachment && (
+        <TextPreviewModal
+          attachment={previewTextAttachment}
+          content={previewTextContent}
+          error={previewTextError}
+          onClose={() => setPreviewTextAttachment(null)}
         />
       )}
     </aside>

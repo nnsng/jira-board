@@ -13,11 +13,13 @@ import {
   updateComment,
   updateIssue,
   updateWorklog,
+  uploadAttachment,
 } from "../lib/tauri";
 import type {
   BootstrapData,
   CreateIssuePayload,
   IssueDetails,
+  JiraAttachment,
   JiraComment,
   JiraIssue,
   JiraTimeTracking,
@@ -147,6 +149,26 @@ export function useAddComment(issueKey: string, onErrorToast: (message: string) 
         prev
           ? { ...prev, comments: [...prev.comments, created] }
           : { comments: [created], attachments: [] },
+      );
+    },
+    onError: (err) => {
+      onErrorToast(parseAppError(err).message);
+    },
+  });
+}
+
+export function useUploadAttachment(issueKey: string, onErrorToast: (message: string) => void) {
+  const queryClient = useQueryClient();
+  const queryKey = issueDetailsQueryKey(issueKey);
+
+  return useMutation<JiraAttachment | null, Error, void>({
+    mutationFn: () => uploadAttachment(issueKey),
+    onSuccess: (created) => {
+      if (!created) return;
+      queryClient.setQueryData<IssueDetails>(queryKey, (prev) =>
+        prev
+          ? { ...prev, attachments: [...prev.attachments, created] }
+          : { comments: [], attachments: [created] },
       );
     },
     onError: (err) => {

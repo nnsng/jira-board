@@ -1,8 +1,8 @@
-import { IconLoader2, IconPencil, IconSend, IconTrash } from "@tabler/icons-react";
+import { IconLoader2, IconPaperclip, IconPencil, IconSend, IconTrash } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 
 import { useAssignableUsers } from "../hooks/useIssueQueries";
-import { adfToMarkdown, markdownToAdf, type AdfDocument } from "../lib/adf";
+import { adfToMarkdown, isAdfDocument, markdownToAdf, type AdfDocument } from "../lib/adf";
 import { formatShortcut, isModKey } from "../lib/platform";
 import { formatDisplayDateTime } from "../lib/worklog";
 import type { JiraAttachment, JiraComment, JiraUser } from "../types/jira";
@@ -27,6 +27,7 @@ interface TaskCommentsTabProps {
   onAddComment: (bodyAdf: AdfDocument) => Promise<void>;
   onUpdateComment?: (commentId: string, bodyAdf: AdfDocument) => Promise<void>;
   onDeleteComment?: (commentId: string) => Promise<void>;
+  onUploadAttachment?: () => Promise<JiraAttachment | null>;
 }
 
 function detectMentionAtCursor(text: string, cursorPos: number) {
@@ -57,8 +58,10 @@ export function TaskCommentsTab({
   onAddComment,
   onUpdateComment,
   onDeleteComment,
+  onUploadAttachment,
 }: TaskCommentsTabProps) {
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [commentMentions, setCommentMentions] = useState<JiraUser[]>([]);
   const [mentionMatch, setMentionMatch] = useState<{
     start: number;
@@ -134,6 +137,20 @@ export function TaskCommentsTab({
       setConfirmDeleteCommentId(null);
     } finally {
       setDeletingCommentId(null);
+    }
+  }
+
+  async function handleUploadAttachment() {
+    if (!onUploadAttachment) return;
+    setUploadingAttachment(true);
+    try {
+      const attachment = await onUploadAttachment();
+      if (!attachment) return;
+      const token = `[^${attachment.filename}] `;
+      const needsSpace = draftComment.length > 0 && !draftComment.endsWith(" ");
+      onUpdateDraft(`${draftComment}${needsSpace ? " " : ""}${token}`);
+    } finally {
+      setUploadingAttachment(false);
     }
   }
 
@@ -266,11 +283,19 @@ export function TaskCommentsTab({
                     </div>
                   ) : (
                     <div className="pl-8 leading-relaxed text-slate-700 dark:text-slate-300">
-                      <RichTextView
-                        text={adfToMarkdown(c.body)}
-                        attachments={attachments}
-                        onOpenAttachment={onPreviewAttachment}
-                      />
+                      {isAdfDocument(c.body) ? (
+                        <RichTextView
+                          adf={c.body}
+                          attachments={attachments}
+                          onOpenAttachment={onPreviewAttachment}
+                        />
+                      ) : (
+                        <RichTextView
+                          text={adfToMarkdown(c.body)}
+                          attachments={attachments}
+                          onOpenAttachment={onPreviewAttachment}
+                        />
+                      )}
                     </div>
                   )}
                 </div>
@@ -373,15 +398,32 @@ export function TaskCommentsTab({
           <span className="text-xs text-slate-400">
             {formatShortcut("Enter")} to send · @ to mention
           </span>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={submittingComment || !draftComment.trim()}
-            onClick={() => void handleSubmitComment()}
-          >
-            <IconSend size={12} stroke={1.65} className="h-3 w-3" />
-            Comment
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {onUploadAttachment && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={uploadingAttachment}
+                onClick={() => void handleUploadAttachment()}
+                title="Attach a file"
+              >
+                {uploadingAttachment ? (
+                  <IconLoader2 size={12} stroke={1.65} className="h-3 w-3 animate-spin" />
+                ) : (
+                  <IconPaperclip size={12} stroke={1.65} className="h-3 w-3" />
+                )}
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={submittingComment || !draftComment.trim()}
+              onClick={() => void handleSubmitComment()}
+            >
+              <IconSend size={12} stroke={1.65} className="h-3 w-3" />
+              Comment
+            </Button>
+          </div>
         </div>
       </div>
 

@@ -3,8 +3,9 @@ use crate::config::{
 };
 use crate::error::AppError;
 use crate::jira_client::{
-    self, BootstrapData, CreateIssuePayload, IssueDetails, JiraComment, JiraIssue, JiraTransition,
-    JiraUser, JiraWorklog, PartialIssueFields, TestConnectionResult, WorklogPayload,
+    self, BootstrapData, CreateIssuePayload, IssueDetails, JiraAttachment, JiraComment, JiraIssue,
+    JiraTransition, JiraUser, JiraWorklog, PartialIssueFields, TestConnectionResult,
+    WorklogPayload,
 };
 use reqwest::Client;
 use std::path::PathBuf;
@@ -253,6 +254,24 @@ pub async fn fetch_avatar(
 }
 
 #[tauri::command]
+pub async fn fetch_attachment_text(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    attachment_url: String,
+) -> Result<String, AppError> {
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
+    jira_client::fetch_attachment_text(
+        &client,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &attachment_url,
+    )
+    .await
+}
+
+#[tauri::command]
 pub async fn save_attachment(
     app: tauri::AppHandle,
     http: State<'_, HttpState>,
@@ -283,6 +302,42 @@ pub async fn save_attachment(
         .map_err(|e| AppError::IoError(format!("Failed to save attachment: {e}")))?;
 
     Ok(true)
+}
+
+#[tauri::command]
+pub async fn upload_attachment(
+    app: tauri::AppHandle,
+    http: State<'_, HttpState>,
+    issue_key: String,
+) -> Result<Option<JiraAttachment>, AppError> {
+    let Some(file) = rfd::AsyncFileDialog::new().pick_file().await else {
+        return Ok(None);
+    };
+
+    let bytes = tokio::fs::read(file.path())
+        .await
+        .map_err(|e| AppError::IoError(format!("Failed to read file: {e}")))?;
+    let file_name = file
+        .path()
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("attachment")
+        .to_string();
+
+    let (cfg, api_token, client) = load_jira_context(&app, &http)?;
+    let attachment = jira_client::upload_attachment(
+        &client,
+        &cfg.jira_domain,
+        cfg.deployment_type,
+        &cfg.email,
+        &api_token,
+        &issue_key,
+        file_name,
+        bytes,
+    )
+    .await?;
+
+    Ok(Some(attachment))
 }
 
 #[tauri::command]
