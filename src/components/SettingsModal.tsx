@@ -8,7 +8,8 @@ import {
   IconSettings,
   IconPlug,
 } from "@tabler/icons-react";
-import { useState, type FormEvent } from "react";
+import { getVersion } from "@tauri-apps/api/app";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { parseAppError, saveConfig, testConnection } from "../lib/tauri";
 import type { AppConfig, DeploymentType, ProjectConfig, ThemeMode } from "../types/config";
@@ -41,6 +42,13 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState<TestConnectionResult | null>(null);
   const [error, setError] = useState<AppError | null>(null);
+  const [appVersion, setAppVersion] = useState("");
+
+  useEffect(() => {
+    getVersion()
+      .then(setAppVersion)
+      .catch(() => {});
+  }, []);
 
   function handleAddProject() {
     const key = newProjectKey.trim().toUpperCase();
@@ -318,19 +326,26 @@ export function SettingsModal({ config, onClose, onSaved }: SettingsModalProps) 
 
         <ConnectionFeedbackBanner testResult={testResult} error={error} />
 
-        <div className="flex justify-end gap-2 border-t border-black/6 pt-2 dark:border-white/8">
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={onClose}
-            className="rounded-lg border-transparent bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10"
-          >
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" size="md" disabled={saving}>
-            {saving && <IconLoader2 size={14} stroke={1.65} className="h-3.5 w-3.5 animate-spin" />}
-            Save Changes
-          </Button>
+        <div className="flex items-center justify-between gap-2 border-t border-black/6 pt-2 dark:border-white/8">
+          <span className="text-xs text-slate-400 dark:text-slate-500">
+            {appVersion && `v${appVersion}`}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={onClose}
+              className="rounded-lg border-transparent bg-black/5 hover:bg-black/8 dark:bg-white/6 dark:hover:bg-white/10"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="md" disabled={saving}>
+              {saving && (
+                <IconLoader2 size={14} stroke={1.65} className="h-3.5 w-3.5 animate-spin" />
+              )}
+              Save Changes
+            </Button>
+          </div>
         </div>
       </form>
     </Modal>
