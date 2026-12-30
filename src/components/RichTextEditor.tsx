@@ -515,7 +515,7 @@ export function RichTextEditor({
       {/* Editable Surface */}
       <div className="relative">
         {isEmpty && (
-          <div className="pointer-events-none absolute top-2.5 left-3 text-sm text-slate-400">
+          <div className="pointer-events-none absolute top-2.5 left-3 text-sm leading-relaxed text-slate-400">
             {placeholder}
           </div>
         )}
