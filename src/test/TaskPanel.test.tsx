@@ -729,4 +729,207 @@ describe("TaskPanel multi-tab drafts and optimistic updates", () => {
     expect(tauri.saveAttachment).not.toHaveBeenCalled();
     expect(tauri.fetchAvatar).not.toHaveBeenCalled();
   });
+
+  it("preserves an existing @mention as an ADF mention node when saving an unrelated comment edit", async () => {
+    vi.mocked(tauri.getIssueDetails).mockResolvedValueOnce({
+      comments: [
+        {
+          id: "c1",
+          author: { accountId: "u1", displayName: "Alice" },
+          body: {
+            version: 1,
+            type: "doc",
+            content: [
+              {
+                type: "paragraph",
+                content: [
+                  { type: "text", text: "Hello " },
+                  { type: "mention", attrs: { id: "u2", text: "@Bob" } },
+                ],
+              },
+            ],
+          },
+          created: "2026-12-12T10:00:00Z",
+        },
+      ],
+      attachments: [],
+      worklogs: [],
+    });
+    const onUpdateComment = vi.fn().mockResolvedValue(undefined);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          currentUser={{ accountId: "u1", displayName: "Alice" }}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+          onUpdateComment={onUpdateComment}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
+    const editBtn = await screen.findByRole("button", { name: "Edit comment c1" });
+    fireEvent.click(editBtn);
+
+    const editBox = screen.getByLabelText("Edit comment");
+    expect(editBox).toHaveValue("Hello @Bob");
+    fireEvent.change(editBox, { target: { value: "Hello @Bob, thanks!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(onUpdateComment).toHaveBeenCalledWith(
+        "PROJ-1",
+        "c1",
+        expect.objectContaining({
+          content: [
+            expect.objectContaining({
+              content: expect.arrayContaining([
+                { type: "mention", attrs: { id: "u2", text: "@Bob" } },
+              ]),
+            }),
+          ],
+        }),
+      );
+    });
+  });
+
+  it("renders an ADF media node in a comment as a clickable attachment instead of dropping it", async () => {
+    vi.mocked(tauri.getIssueDetails).mockResolvedValueOnce({
+      comments: [
+        {
+          id: "c1",
+          author: { accountId: "u1", displayName: "Alice" },
+          body: {
+            version: 1,
+            type: "doc",
+            content: [
+              {
+                type: "mediaSingle",
+                content: [{ type: "media", attrs: { id: "att-1", type: "file" } }],
+              },
+            ],
+          },
+          created: "2026-12-12T10:00:00Z",
+        },
+      ],
+      attachments: [
+        {
+          id: "att-1",
+          filename: "notes.json",
+          mimeType: "application/json",
+          size: 10,
+          content: "https://acme.atlassian.net/secure/attachment/att-1/notes.json",
+        },
+      ],
+      worklogs: [],
+    });
+    vi.mocked(tauri.fetchAttachmentText).mockResolvedValue("{}");
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={{}}
+          onUpdateDraft={vi.fn()}
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
+    const attachmentBtn = await screen.findByRole("button", { name: /notes\.json/i });
+    fireEvent.click(attachmentBtn);
+
+    await waitFor(() => {
+      expect(tauri.fetchAttachmentText).toHaveBeenCalledWith(
+        "https://acme.atlassian.net/secure/attachment/att-1/notes.json",
+      );
+    });
+  });
+
+  it("uploads a file from the comment box and inserts a [^filename] reference", async () => {
+    vi.mocked(tauri.uploadAttachment).mockResolvedValueOnce({
+      id: "att-2",
+      filename: "log.txt",
+      mimeType: "text/plain",
+      size: 5,
+      content: "https://acme.atlassian.net/secure/attachment/att-2/log.txt",
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    function Wrapper() {
+      const [drafts, setDrafts] = useState<Record<string, TabDraft>>({});
+      return (
+        <TaskPanel
+          projectKey="PROJ"
+          jiraDomain="acme.atlassian.net"
+          openIssues={ISSUES}
+          activeKey="PROJ-1"
+          availablePriorities={[]}
+          availableSprints={[]}
+          draftsByKey={drafts}
+          onUpdateDraft={(key, patch) =>
+            setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))
+          }
+          onSelectTab={vi.fn()}
+          onCloseTab={vi.fn()}
+          onClosePanel={vi.fn()}
+          onOpenParent={vi.fn()}
+          onTransitionStatus={vi.fn()}
+          onUpdateIssue={vi.fn()}
+          onAddComment={vi.fn()}
+        />
+      );
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Wrapper />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^comments/i }));
+    await screen.findByLabelText("Add a comment");
+    fireEvent.click(screen.getByTitle("Attach a file"));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Add a comment")).toHaveValue("[^log.txt] ");
+    });
+  });
 });

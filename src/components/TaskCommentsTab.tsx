@@ -1,8 +1,9 @@
 import { IconLoader2, IconPaperclip, IconPencil, IconSend, IconTrash } from "@tabler/icons-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from "react";
 
 import { useAssignableUsers } from "../hooks/useIssueQueries";
-import { adfToMarkdown, isAdfDocument, markdownToAdf, type AdfDocument } from "../lib/adf";
+import { adfToMarkdown, extractAdfMentions, isAdfDocument, markdownToAdf } from "../lib/adf";
+import type { AdfDocument } from "../lib/adf";
 import { formatShortcut, isModKey } from "../lib/platform";
 import { formatDisplayDateTime } from "../lib/worklog";
 import type { JiraAttachment, JiraComment, JiraUser } from "../types/jira";
@@ -30,17 +31,167 @@ interface TaskCommentsTabProps {
   onUploadAttachment?: () => Promise<JiraAttachment | null>;
 }
 
-function detectMentionAtCursor(text: string, cursorPos: number) {
+interface MentionMatch {
+  start: number;
+  end: number;
+  query: string;
+}
+
+function detectMentionAtCursor(text: string, cursorPos: number): MentionMatch | null {
   const before = text.slice(0, cursorPos);
   const match = /(?:^|\s)@([^\s@]*)$/.exec(before);
   if (!match) return null;
   const query = match[1];
   const atIndex = before.lastIndexOf("@");
+  return { start: atIndex, end: cursorPos, query };
+}
+
+/** Shared `@mention` autocomplete for a plain textarea: new comments and comment edits both use it. */
+function useMentionAutocomplete({
+  projectKey,
+  currentUser,
+  text,
+  setText,
+  textareaRef,
+}: {
+  projectKey: string;
+  currentUser?: JiraUser | null;
+  text: string;
+  setText: (value: string) => void;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+}) {
+  const [match, setMatch] = useState<MentionMatch | null>(null);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [mentions, setMentions] = useState<JiraUser[]>([]);
+
+  const { users: results, loading } = useAssignableUsers({
+    projectKey,
+    query: match?.query ?? "",
+    enabled: Boolean(match),
+    currentUser,
+    debounceMs: 150,
+  });
+
+  const [prevQuery, setPrevQuery] = useState(match?.query);
+  if (match?.query !== prevQuery) {
+    setPrevQuery(match?.query);
+    setActiveIdx(0);
+  }
+
+  function onTextChange(e: ChangeEvent<HTMLTextAreaElement>) {
+    const next = e.target.value;
+    setText(next);
+    setMatch(detectMentionAtCursor(next, e.target.selectionStart ?? next.length));
+  }
+
+  function insertMention(user: JiraUser) {
+    if (!match) return;
+    const token = `@${user.displayName} `;
+    setText(text.slice(0, match.start) + token + text.slice(match.end));
+    setMentions((prev) =>
+      prev.some((m) => m.accountId === user.accountId) ? prev : [...prev, user],
+    );
+    const nextCursor = match.start + token.length;
+    setMatch(null);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  }
+
+  /** Returns true when the keystroke was for the mention dropdown, so the caller should stop. */
+  function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>): boolean {
+    if (!match || results.length === 0 || isModKey(e)) return false;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev + 1) % results.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIdx((prev) => (prev - 1 + results.length) % results.length);
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      const selected = results[activeIdx];
+      if (selected) insertMention(selected);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      setMatch(null);
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   return {
-    start: atIndex,
-    end: cursorPos,
-    query,
+    match,
+    setMatch,
+    results,
+    loading,
+    activeIdx,
+    mentions,
+    setMentions,
+    onTextChange,
+    onKeyDown,
+    insertMention,
   };
+}
+
+function MentionDropdown({
+  match,
+  loading,
+  results,
+  activeIdx,
+  currentUser,
+  onSelect,
+  className,
+}: {
+  match: MentionMatch | null;
+  loading: boolean;
+  results: JiraUser[];
+  activeIdx: number;
+  currentUser?: JiraUser | null;
+  onSelect: (user: JiraUser) => void;
+  className: string;
+}) {
+  if (!match) return null;
+  return (
+    <div role="listbox" aria-label="Mention user" className={className}>
+      {loading && results.length === 0 ? (
+        <div className="px-2.5 py-1.5 text-xs text-slate-400">Searching users...</div>
+      ) : results.length === 0 ? (
+        <div className="px-2.5 py-1.5 text-xs text-slate-400">No matching users</div>
+      ) : (
+        results.map((u, idx) => {
+          const isActive = idx === activeIdx;
+          return (
+            <button
+              key={u.accountId}
+              type="button"
+              role="option"
+              aria-selected={isActive}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onSelect(u);
+              }}
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors ${
+                isActive
+                  ? "bg-brand-50 font-medium text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"
+                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+              }`}
+            >
+              <UserAvatar user={u} sizeClass="h-4 w-4" />
+              <span className="truncate">{u.displayName}</span>
+              {currentUser?.accountId === u.accountId && (
+                <span className="shrink-0 text-xs text-slate-400">(Me)</span>
+              )}
+            </button>
+          );
+        })
+      )}
+    </div>
+  );
 }
 
 export function TaskCommentsTab({
@@ -62,42 +213,36 @@ export function TaskCommentsTab({
 }: TaskCommentsTabProps) {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
-  const [commentMentions, setCommentMentions] = useState<JiraUser[]>([]);
-  const [mentionMatch, setMentionMatch] = useState<{
-    start: number;
-    end: number;
-    query: string;
-  } | null>(null);
-  const [mentionActiveIdx, setMentionActiveIdx] = useState(0);
   const commentTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const commentMention = useMentionAutocomplete({
+    projectKey,
+    currentUser,
+    text: draftComment,
+    setText: onUpdateDraft,
+    textareaRef: commentTextareaRef,
+  });
 
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState("");
+  const editingTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const editMention = useMentionAutocomplete({
+    projectKey,
+    currentUser,
+    text: editingCommentText,
+    setText: setEditingCommentText,
+    textareaRef: editingTextareaRef,
+  });
   const [savingCommentId, setSavingCommentId] = useState<string | null>(null);
   const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState<string | null>(null);
   const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null);
 
-  const { users: mentionResults, loading: mentionLoading } = useAssignableUsers({
-    projectKey,
-    query: mentionMatch?.query ?? "",
-    enabled: Boolean(mentionMatch),
-    currentUser,
-    debounceMs: 150,
-  });
-
   const [prevIssueKey, setPrevIssueKey] = useState(issueKey);
-  const [prevMentionQuery, setPrevMentionQuery] = useState(mentionMatch?.query);
-
   if (issueKey !== prevIssueKey) {
     setPrevIssueKey(issueKey);
-    setMentionMatch(null);
+    commentMention.setMatch(null);
     setEditingCommentId(null);
+    editMention.setMatch(null);
     setConfirmDeleteCommentId(null);
-  }
-
-  if (mentionMatch?.query !== prevMentionQuery) {
-    setPrevMentionQuery(mentionMatch?.query);
-    setMentionActiveIdx(0);
   }
 
   async function handleSubmitComment() {
@@ -105,10 +250,10 @@ export function TaskCommentsTab({
     if (!trimmed) return;
     setSubmittingComment(true);
     try {
-      await onAddComment(markdownToAdf(trimmed, commentMentions));
+      await onAddComment(markdownToAdf(trimmed, commentMention.mentions));
       onUpdateDraft("");
-      setCommentMentions([]);
-      setMentionMatch(null);
+      commentMention.setMentions([]);
+      commentMention.setMatch(null);
     } finally {
       setSubmittingComment(false);
     }
@@ -120,9 +265,11 @@ export function TaskCommentsTab({
     if (!trimmed) return;
     setSavingCommentId(commentId);
     try {
-      await onUpdateComment(commentId, markdownToAdf(trimmed));
+      await onUpdateComment(commentId, markdownToAdf(trimmed, editMention.mentions));
       setEditingCommentId(null);
       setEditingCommentText("");
+      editMention.setMentions([]);
+      editMention.setMatch(null);
     } finally {
       setSavingCommentId(null);
     }
@@ -152,26 +299,6 @@ export function TaskCommentsTab({
     } finally {
       setUploadingAttachment(false);
     }
-  }
-
-  function insertMention(user: JiraUser) {
-    if (!mentionMatch) return;
-    const token = `@${user.displayName} `;
-    const next =
-      draftComment.slice(0, mentionMatch.start) + token + draftComment.slice(mentionMatch.end);
-    onUpdateDraft(next);
-    setCommentMentions((prev) =>
-      prev.some((m) => m.accountId === user.accountId) ? prev : [...prev, user],
-    );
-    setMentionMatch(null);
-    const nextCursor = mentionMatch.start + token.length;
-    requestAnimationFrame(() => {
-      const el = commentTextareaRef.current;
-      if (el) {
-        el.focus();
-        el.setSelectionRange(nextCursor, nextCursor);
-      }
-    });
   }
 
   return (
@@ -218,6 +345,8 @@ export function TaskCommentsTab({
                               setConfirmDeleteCommentId(null);
                               setEditingCommentId(c.id);
                               setEditingCommentText(adfToMarkdown(c.body));
+                              editMention.setMentions(extractAdfMentions(c.body));
+                              editMention.setMatch(null);
                             }}
                             className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           >
@@ -239,19 +368,31 @@ export function TaskCommentsTab({
                     )}
                   </div>
                   {isEditing ? (
-                    <div className="space-y-2 pt-1 pl-8">
+                    <div className="relative space-y-2 pt-1 pl-8">
+                      <MentionDropdown
+                        match={editMention.match}
+                        loading={editMention.loading}
+                        results={editMention.results}
+                        activeIdx={editMention.activeIdx}
+                        currentUser={currentUser}
+                        onSelect={editMention.insertMention}
+                        className="absolute right-0 bottom-full left-8 z-30 mb-1 max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                      />
                       <Textarea
+                        ref={editingTextareaRef}
                         rows={3}
                         aria-label="Edit comment"
                         value={editingCommentText}
-                        onChange={(e) => setEditingCommentText(e.target.value)}
+                        onChange={editMention.onTextChange}
                         onKeyDown={(e) => {
+                          if (editMention.onKeyDown(e)) return;
                           if (isModKey(e) && e.key === "Enter") {
                             e.preventDefault();
                             void handleSaveEditedComment(c.id);
                           } else if (e.key === "Escape") {
                             setEditingCommentId(null);
                             setEditingCommentText("");
+                            editMention.setMatch(null);
                           }
                         }}
                         className="dark:bg-slate-900"
@@ -264,6 +405,7 @@ export function TaskCommentsTab({
                           onClick={() => {
                             setEditingCommentId(null);
                             setEditingCommentText("");
+                            editMention.setMatch(null);
                           }}
                         >
                           Cancel
@@ -308,46 +450,15 @@ export function TaskCommentsTab({
 
       {/* Add Comment Box */}
       <div className="relative space-y-2 border-t border-black/6 bg-black/2 p-3 dark:border-white/8 dark:bg-white/2">
-        {mentionMatch && (
-          <div
-            role="listbox"
-            aria-label="Mention user"
-            className="absolute right-3 bottom-full left-3 z-30 mb-1 max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
-          >
-            {mentionLoading && mentionResults.length === 0 ? (
-              <div className="px-2.5 py-1.5 text-xs text-slate-400">Searching users...</div>
-            ) : mentionResults.length === 0 ? (
-              <div className="px-2.5 py-1.5 text-xs text-slate-400">No matching users</div>
-            ) : (
-              mentionResults.map((u, idx) => {
-                const isActive = idx === mentionActiveIdx;
-                return (
-                  <button
-                    key={u.accountId}
-                    type="button"
-                    role="option"
-                    aria-selected={isActive}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      insertMention(u);
-                    }}
-                    className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors ${
-                      isActive
-                        ? "bg-brand-50 font-medium text-brand-700 dark:bg-brand-950/60 dark:text-brand-300"
-                        : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    <UserAvatar user={u} sizeClass="h-4 w-4" />
-                    <span className="truncate">{u.displayName}</span>
-                    {currentUser?.accountId === u.accountId && (
-                      <span className="shrink-0 text-xs text-slate-400">(Me)</span>
-                    )}
-                  </button>
-                );
-              })
-            )}
-          </div>
-        )}
+        <MentionDropdown
+          match={commentMention.match}
+          loading={commentMention.loading}
+          results={commentMention.results}
+          activeIdx={commentMention.activeIdx}
+          currentUser={currentUser}
+          onSelect={commentMention.insertMention}
+          className="absolute right-3 bottom-full left-3 z-30 mb-1 max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+        />
 
         <Textarea
           ref={commentTextareaRef}
@@ -356,38 +467,9 @@ export function TaskCommentsTab({
           placeholder="Write a comment (Markdown, @ to mention)..."
           value={draftComment}
           className="rounded-xl border border-transparent bg-black/4 dark:bg-white/6"
-          onChange={(e) => {
-            const next = e.target.value;
-            onUpdateDraft(next);
-            const pos = e.target.selectionStart ?? next.length;
-            setMentionMatch(detectMentionAtCursor(next, pos));
-          }}
+          onChange={commentMention.onTextChange}
           onKeyDown={(e) => {
-            if (mentionMatch && mentionResults.length > 0 && !isModKey(e)) {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setMentionActiveIdx((prev) => (prev + 1) % mentionResults.length);
-                return;
-              }
-              if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setMentionActiveIdx(
-                  (prev) => (prev - 1 + mentionResults.length) % mentionResults.length,
-                );
-                return;
-              }
-              if (e.key === "Enter" || e.key === "Tab") {
-                e.preventDefault();
-                const selected = mentionResults[mentionActiveIdx];
-                if (selected) insertMention(selected);
-                return;
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setMentionMatch(null);
-                return;
-              }
-            }
+            if (commentMention.onKeyDown(e)) return;
             if (isModKey(e) && e.key === "Enter") {
               e.preventDefault();
               void handleSubmitComment();

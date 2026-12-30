@@ -28,6 +28,28 @@ export function isAdfDocument(value: unknown): value is AdfDocument {
   return node.type === "doc" && Array.isArray(node.content);
 }
 
+export function extractAdfMentions(value: unknown): AdfMentionUser[] {
+  const mentions: AdfMentionUser[] = [];
+  const seen = new Set<string>();
+
+  function walk(node: unknown) {
+    if (!node || typeof node !== "object") return;
+    const n = node as AdfNode;
+    if (n.type === "mention" && typeof n.attrs?.id === "string") {
+      const accountId = n.attrs.id;
+      if (!seen.has(accountId)) {
+        seen.add(accountId);
+        const text = typeof n.attrs.text === "string" ? n.attrs.text : "";
+        mentions.push({ accountId, displayName: text.replace(/^@/, "") });
+      }
+    }
+    n.content?.forEach(walk);
+  }
+
+  walk(value);
+  return mentions;
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
