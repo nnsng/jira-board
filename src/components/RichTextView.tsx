@@ -18,6 +18,14 @@ interface InlineImageButtonProps {
   onOpenAttachment?: (attachment: JiraAttachment) => void;
 }
 
+const PANEL_CLASSES: Record<string, string> = {
+  info: "border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/40",
+  note: "border-purple-200 bg-purple-50 dark:border-purple-900 dark:bg-purple-950/40",
+  warning: "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40",
+  error: "border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40",
+  success: "border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/40",
+};
+
 function InlineImageButton({ attachment, label, onOpenAttachment }: InlineImageButtonProps) {
   const Icon = attachment.mimeType.startsWith("image/") ? IconPhoto : IconPaperclip;
   return (
@@ -416,6 +424,56 @@ function renderAdfBlockNode(
     }
     case "rule":
       return <hr key={`hr-${key}`} className="my-2 border-slate-200 dark:border-slate-800" />;
+    case "panel": {
+      const panelType = typeof node.attrs?.panelType === "string" ? node.attrs.panelType : "info";
+      return (
+        <div
+          key={`panel-${key}`}
+          className={`space-y-1 rounded-md border p-2.5 ${PANEL_CLASSES[panelType] ?? PANEL_CLASSES.info}`}
+        >
+          {(node.content ?? []).map((child, idx) =>
+            renderAdfBlockNode(child, idx, attachments, onOpenAttachment),
+          )}
+        </div>
+      );
+    }
+    case "table":
+      return (
+        <table
+          key={`table-${key}`}
+          className="my-1 w-full border-collapse text-sm text-slate-700 dark:text-slate-200"
+        >
+          <tbody>
+            {(node.content ?? []).map((row, idx) =>
+              renderAdfBlockNode(row, idx, attachments, onOpenAttachment),
+            )}
+          </tbody>
+        </table>
+      );
+    case "tableRow":
+      return (
+        <tr key={`tr-${key}`}>
+          {(node.content ?? []).map((cell, idx) =>
+            renderAdfBlockNode(cell, idx, attachments, onOpenAttachment),
+          )}
+        </tr>
+      );
+    case "tableHeader":
+    case "tableCell": {
+      const Tag = node.type === "tableHeader" ? "th" : "td";
+      return (
+        <Tag
+          key={`td-${key}`}
+          className={`border border-slate-200 p-1.5 align-top dark:border-slate-700 ${
+            node.type === "tableHeader" ? "bg-slate-50 font-semibold dark:bg-slate-900" : ""
+          }`}
+        >
+          {(node.content ?? []).map((child, idx) =>
+            renderAdfBlockNode(child, idx, attachments, onOpenAttachment),
+          )}
+        </Tag>
+      );
+    }
     case "mediaSingle":
     case "mediaGroup":
       return (

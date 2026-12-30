@@ -218,4 +218,66 @@ describe("RichTextView", () => {
 
     expect(container.querySelectorAll("button").length).toBe(0);
   });
+
+  it("renders an ADF table with header and body cells as an actual table", () => {
+    render(
+      <RichTextView
+        adf={{
+          version: 1,
+          type: "doc",
+          content: [
+            {
+              type: "table",
+              content: [
+                {
+                  type: "tableRow",
+                  content: [
+                    {
+                      type: "tableHeader",
+                      content: [{ type: "paragraph", content: [{ type: "text", text: "Name" }] }],
+                    },
+                  ],
+                },
+                {
+                  type: "tableRow",
+                  content: [
+                    {
+                      type: "tableCell",
+                      content: [{ type: "paragraph", content: [{ type: "text", text: "Alice" }] }],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+        attachments={[]}
+      />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Alice" })).toBeInTheDocument();
+  });
+
+  it("renders an ADF panel node as a highlighted box", () => {
+    const { container } = render(
+      <RichTextView
+        adf={{
+          version: 1,
+          type: "doc",
+          content: [
+            {
+              type: "panel",
+              attrs: { panelType: "warning" },
+              content: [{ type: "paragraph", content: [{ type: "text", text: "Careful here" }] }],
+            },
+          ],
+        }}
+        attachments={[]}
+      />,
+    );
+
+    expect(screen.getByText("Careful here")).toBeInTheDocument();
+    expect(container.querySelector(".border-amber-200")).not.toBeNull();
+  });
 });
